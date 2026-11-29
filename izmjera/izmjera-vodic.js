@@ -360,6 +360,9 @@ function autoStep() {
   for (const ax of ['X', 'Y']) m0.axes[ax].forEach((A, i) => { const L = A.line; if (!L || L.view || !L.segs || L.segs.length < 2) return; const rs = (L.runs || []).slice().sort((a, b) => a.a0 - b.a0);
     for (let k = 1; k < rs.length; k++) { const g0 = rs[k - 1].a1, g1 = rs[k].a0; if (g1 - g0 < 2 * E) continue; const mid = (g0 + g1) / 2;
       const side = lo => { let w = 0, s = 0; for (const sg of L.segs) { if (lo ? sg.a1 > mid : sg.a0 < mid) continue; const l = sg.a1 - sg.a0 + 1; w += l; s += l * sg.c; } return w ? s / w : null; }, cA = side(true), cB = side(false);
+      /* v2.93: u praznini je prostorija koja prolazi preko crte (poprečni zidovi na oba kraja praznine idu s obje strane crte) – to nisu isti zid, iako su nacrtani u ravnini */
+      const crossAt = u => m0.walls.some(p => p.o !== L.o && !p.view && !p.obj && Math.abs(p.c - u) < 1.5 * E && p.e0 < L.c - 2 * E && p.e1 > L.c + 2 * E), crossed = crossAt(g0) && crossAt(g1);
+      if (crossed) { const c = { o: ax === 'X' ? 'V' : 'H', c: Math.round(L.c * 10) / 10, at: Math.round(mid * 10) / 10, auto: true, gap: true, sk: true, room: true }; if (!sp0.some(h => same(h, c)) && !cands.some(h => same(h.c, c))) cands.push({ c, ax, i, dir: 0 }); continue; }
       if (cA == null || cB == null || Math.abs(cB - cA) < 1.2 * E) continue;
       for (const at of [g1, g0]) { const c = { o: ax === 'X' ? 'V' : 'H', c: Math.round(L.c * 10) / 10, at: Math.round(at * 10) / 10, auto: true, gap: true, step: true, sk: true }; if (sp0.some(h => same(h, c)) || cands.some(h => same(h.c, c))) continue; cands.push({ c, ax, i, dir: Math.sign(cB - cA) }); } } });
   if (!cands.length) return false;
@@ -372,11 +375,12 @@ function autoStep() {
   const t0 = Date.now(); let best = null;
   for (const x of cands) { if (Date.now() - t0 > 3000) break; if (!b0.some(c => c.ax === x.ax && (c.i === x.i || c.j === x.i))) continue;
     const sp = sp0.concat([x.c]); let m2, st2, i2; try { m2 = an(sp); st2 = carry(m2); i2 = C.fitInfo(m2, st2); } catch (e) { continue; }
-    const g = (i2.jogs || []).find(j => j.o === x.c.o && Math.abs(j.at - x.c.at) < 2 * E); if (!g || Math.abs(g.d) < 3 || Math.sign(g.d) !== x.dir) continue;
+    const g = (i2.jogs || []).find(j => j.o === x.c.o && Math.abs(j.at - x.c.at) < 2 * E); if (!g || Math.abs(g.d) < 3 || (x.dir && Math.sign(g.d) !== x.dir)) continue;
     if (!(i2.score < i0.score * 0.5) || !(big(i2).length < b0.length)) continue; if (!best || i2.score < best.score) best = { sp, st2, score: i2.score, x, d: g.d }; }
   if (!best) return false;
   V.asBusy = true; try { best.x.c.user = true; S.wallSplit = best.sp; S.wallT = best.st2.wallT; S.wallView = best.st2.wallView; app.save(); T.sig = ''; T.mGeo = null; TR.analyzeNow(true); } finally { V.asBusy = false; }
   V.asSig = (f.name || '') + '|' + T.sig + '|' + JSON.stringify(S.wallSplit) + '|' + JSON.stringify(S.labels || {}) + '|' + JSON.stringify(S.answers || {});
+  if (best.x.c.room) toast('↔ ' + (best.x.c.o === 'V' ? 'Okomiti zidovi iznad i ispod' : 'Vodoravni zidovi lijevo i desno od') + ' prostorije koja prolazi između njih nisu isti zid – po mjerama se razlikuju ≈ ' + Math.round(Math.abs(best.d)) + ' cm, pa sam ih razdvojio. Ako su ipak u ravnini: ✂ Razreži pa dodir na oznaku prijeloma.'); else
   toast('↔ ' + (best.x.c.o === 'V' ? 'Okomiti' : 'Vodoravni') + ' zidovi koje si nacrtao malo pomaknute nisu u ravnini ni po mjerama (razlika ≈ ' + Math.round(Math.abs(best.d)) + ' cm) – razdvojio sam ih. Ako je ipak jedan ravan zid: ✂ Razreži pa dodir na oznaku prijeloma.');
   app.redraw(); return true; }
 /* v2.81: „↔ Zid ima skok” – zidovi nacrtani u istoj crti, a u stvarnosti nisu u ravnini: traži prijelom crte zida (u praznini između dijelova ili na spoju s poprečnim zidom) s kojim kota sjedne */
