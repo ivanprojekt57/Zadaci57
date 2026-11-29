@@ -70,7 +70,7 @@
   }
   /* alatna traka: skupine po koraku, novi gumbi (Razreži, Foto, Debljina, Veze, Brojevi, Laser) */
   const SVG = d => '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>';
-  const IC = { cut: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12"/>', foto: '<path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/>', brick: '<rect x="3" y="5" width="18" height="14"/><path d="M3 12h18M9 5v7M15 12v7"/>', link: '<path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/>', num: '<path d="M4 9h16M4 15h16M10 3L8 21M16 3l-2 18"/>', laser: '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M10 6h4"/><circle cx="12" cy="13" r="2"/>' };
+  const IC = { cut: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12"/>', foto: '<path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/>', brick: '<rect x="3" y="5" width="18" height="14"/><path d="M3 12h18M9 5v7M15 12v7"/>', link: '<path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/>', num: '<path d="M4 9h16M4 15h16M10 3L8 21M16 3l-2 18"/>', laser: '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M10 6h4"/><circle cx="12" cy="13" r="2"/>', kompas: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>' };
   const extra = []; /* [gumb, fnOn, fnShow] */
   function mkBtn(label, ic, onClick, fnOn, fnShow) { const b = document.createElement('button'); b.type = 'button'; b.title = label; b.dataset.t = label; b.className = 'put-qb'; b.innerHTML = '<span style="display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1">' + SVG(IC[ic]) + '<span style="font:600 10px Arial">' + esc(label) + '</span></span>'; b.style.cssText = 'min-width:50px;min-height:50px;padding:3px 2px;flex:none';
     b.onclick = e => { e.stopPropagation(); try { onClick(); } catch (er) { } setTimeout(syncExtra, 60); setTimeout(syncExtra, 300); }; extra.push([b, fnOn, fnShow]); return b; }
@@ -89,12 +89,21 @@
     g.appendChild(mkBtn('Brojevi', 'num', () => $('terenKote') && $('terenKote').click(), () => isOn($('terenKote'))));
     g.appendChild(mkBtn('Laser', 'laser', () => { const b = $('laserBtn'); if (b) b.click(); else toast('📡 Laser radi samo u aplikaciji na tabletu.'); }, () => { try { return IzmjeraLaser.L.s === 'on'; } catch (e) { return false; } }, () => !!(window.AndroidApp && AndroidApp.laserConnect)));
     const sp = document.createElement('span'); sp.className = 'put-gsep'; sp.style.cssText = 'width:1px;align-self:stretch;background:#b8cde5;margin:0 2px;flex:none'; mj.after(sp); sp.after(pr);
+    { /* v2.95: Energetika – 🧭 Sjever (samo energetski certifikat; narančast dok sjever nije postavljen) */
+      const eg = document.createElement('div'); eg.className = 'ui2-grp'; eg.dataset.g = '4'; eg.dataset.put = 'oba'; eg.dataset.ec = '1'; eg.innerHTML = '<div class="ui2-gt">Energetika</div><div class="ui2-gr"></div>';
+      const b = document.createElement('button'); b.type = 'button'; b.id = 'putSjever'; b.className = 'put-qb'; b.title = 'Sjever – kompasom tableta'; b.style.cssText = 'min-width:50px;min-height:50px;padding:3px 2px;flex:none';
+      b.onclick = e => { e.stopPropagation(); try { EN().sjever(); } catch (er) { } }; eg.querySelector('.ui2-gr').appendChild(b);
+      const s2 = document.createElement('span'); s2.className = 'put-gsep'; s2.style.cssText = 'width:1px;align-self:stretch;background:#b8cde5;margin:0 2px;flex:none'; if (vi) { vi.before(s2); s2.after(eg); } else { qb.appendChild(s2); qb.appendChild(eg); } sjSync(); }
     /* Tekst samo u Skici */ const tx = qbtn('Tekst'); if (tx) tx.dataset.putOnly = 'skica';
     setInterval(syncExtra, 1200); syncExtra(); return true;
   }
+  let sjSig = '';
+  function sjSync() { const b = $('putSjever'); if (!b) return; let lb = ''; try { lb = EN().northLbl() || ''; } catch (e) { } const sig = lb + '|' + isEn(); if (sig === sjSig) return; sjSig = sig;
+    b.classList.toggle('sj-n', !lb); b.classList.toggle('sj-ok', !!lb); b.title = lb ? 'Sjever postavljen – gornji zid gleda prema ' + lb + ' (dodir za promjenu)' : 'Sjever nije postavljen – važno za energetski certifikat';
+    b.innerHTML = '<span style="display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1">' + SVG(IC.kompas) + '<span style="font:600 10px Arial">' + (lb ? esc(lb) + ' ✓' : 'Sjever') + '</span></span>'; applyBar(); }
   function applyBar() {
     if (!buildBar()) return; const qb = $('ui2Quick'), m = mode || 'skica', kids = [...qb.children]; let first = true;
-    for (const el of kids) { if (!el.classList.contains('ui2-grp')) continue; const p = el.dataset.put || 'oba', vis = p === 'oba' || p === m; el.classList.toggle('put-hid', !vis);
+    for (const el of kids) { if (!el.classList.contains('ui2-grp')) continue; const p = el.dataset.put || 'oba', vis = (p === 'oba' || p === m) && !(el.dataset.ec && !isEn()); el.classList.toggle('put-hid', !vis);
       const prev = el.previousElementSibling; if (prev && prev.tagName === 'SPAN') prev.classList.toggle('put-hid', !vis || first); if (vis) first = false; }
     const t = grpBy('Uređivanje'); if (t) t.querySelector('.ui2-gt').textContent = m === 'mjere' ? 'Ispravak' : 'Uređivanje';
     qb.querySelectorAll('[data-put-only]').forEach(b => b.classList.toggle('put-hid', b.dataset.putOnly !== m));
@@ -162,7 +171,7 @@
         it(L.foto > 0, 'Fotografije', L.foto ? L.foto + ' dodanih, redom u okvire' : 'nema dodanih (idu i fotografije sa skice)', 'Uredi', 'gbp');
       h += '<h3>DOKUMENTI</h3>' + (L.tplS ? it(true, 'Snimka izvedenog stanja', 'tvoj Excel predložak', '', '') : (miss.push('predložak snimke'), it(false, 'Snimka izvedenog stanja', 'učitaj svoj Excel predložak', 'Učitaj', 'gbp'))) +
         (L.tplI ? it(true, 'Izjava statičara', 'tvoj Word predložak', '', '') : (miss.push('predložak izjave'), it(false, 'Izjava statičara', 'učitaj svoj Word predložak', 'Učitaj', 'gbp'))); }
-    if (info.en) { const E = info.en; h += '<h3>ENERGETSKI CERTIFIKAT</h3>' + it(E.tables, 'Površine za KI Expert', E.tables ? 'Excel i PDF' : 'proračun nije složen', 'Otvori', 'racun') + (E.tpl ? it(true, 'Izvješće', 'tvoj Excel predložak', 'Otvori', 'izv') : it(false, 'Izvješće', 'učitaj Excel predložak izvješća (nije obavezno za ZIP)', 'Otvori', 'izv')); if (!E.tables) miss.push('proračun'); }
+    if (info.en) { const E = info.en; let nl = ''; try { nl = EN().northLbl(); } catch (e) { } if (!nl) miss.push('sjever'); h += '<h3>ENERGETSKI CERTIFIKAT</h3>' + it(!!nl, 'Sjever', nl ? 'gornji zid gleda prema ' + nl : 'nije postavljen – pročelja i prozori nemaju strane svijeta', nl ? 'Promijeni' : '🧭 Postavi', 'sjever') + it(E.tables, 'Površine za KI Expert', E.tables ? 'Excel i PDF' : 'proračun nije složen', 'Otvori', 'racun') + (E.tpl ? it(true, 'Izvješće', 'tvoj Excel predložak', 'Otvori', 'izv') : it(false, 'Izvješće', 'učitaj Excel predložak izvješća (nije obavezno za ZIP)', 'Otvori', 'izv')); if (!E.tables) miss.push('proračun'); }
     if (!info.leg && !info.en) { const rs = povRows(); h += '<h3>POVRŠINE PROSTORIJA</h3>' + (rs.length ? rs.filter(r => r.tot).map(r => it(true, r.f, r.n + ' prostorija · ' + fmt2(r.tot) + ' m²', '', '')).join('') : it(false, 'Površine', 'tlocrt još nije izrađen', '', '')); }
     h += '</div><div class="pp-col" style="flex:1"><h2 style="display:flex;align-items:center;gap:8px">Izvoz<span style="flex:1"></span><button class="pp-x" title="Zatvori">✕ Zatvori</button></h2><button class="pp-big" id="ppZip">⬇ Sve za predaju (ZIP)<small>' + esc(zipName()) + ' – ' + esc(zipList()) + '</small></button><div id="ppMsg"></div>' +
       '<button class="pp-big sec" data-act="nacrti">📐 Nacrti – PDF / DXF<small>pregled listova, odabir i izvoz pojedinačno</small></button>' +
@@ -180,6 +189,7 @@
     const save = r => { if (r) EX().saveBytes(r.bytes, r.name, r.mime); };
     if (a === 'tl') { closePredaja(); NC().open(); }
     else if (a === 'racun') { closePredaja(); EN().open(); }
+    else if (a === 'sjever') { closePredaja(); EN().sjever(); }
     else if (a === 'gbp') { closePredaja(); EN().openTab(9); }
     else if (a === 'izv') { closePredaja(); EN().openTab(8); }
     else if (a === 'nacrti') { NC().showExport(); }
@@ -216,8 +226,12 @@
 
   /* ---------- CSS ---------- */
   function css() { const s = document.createElement('style'); s.textContent = `
-body.ui2 #enOpen,body.ui2 #ecQuick,body.ui2 #ui2Left,body.ui2 #ui2Prov,body.ui2 #ui2Dxf,body.ui2 #activeProjectName{display:none!important}
+body.ui2 #enOpen,body.ui2 #ecQuick,body.ui2 #sjBtn,body.ui2 #ui2Left,body.ui2 #ui2Prov,body.ui2 #ui2Dxf,body.ui2 #activeProjectName{display:none!important}
 .put-hid{display:none!important}
+@media (max-width:980px){html body.ui2 #status#status:not(.hidden)::after{display:none!important}html body.ui2 #ui2Quick#ui2Quick#ui2Quick#ui2Quick{justify-content:flex-end!important;padding-right:6px!important}} /* v2.95: uspravno – znak ne prekriva gumbe */
+html body #ui2Quick #putSjever.sj-n{background:#fff7ed!important;color:#9a3412!important;box-shadow:inset 0 0 0 2.5px #f97316!important;position:relative;overflow:visible}
+html body #ui2Quick #putSjever.sj-n::after{content:'!';position:absolute;top:-3px;right:-3px;width:16px;height:16px;border-radius:50%;background:#dc2626;color:#fff;font:900 11px/16px Arial;text-align:center}
+html body #ui2Quick #putSjever.sj-ok{background:#059669!important;color:#fff!important;box-shadow:inset 0 -3px 0 #a7f3d0!important}
 #putSteps{display:flex;align-items:center;gap:3px;margin-left:10px;min-width:0;overflow-x:auto;scrollbar-width:none}#putSteps::-webkit-scrollbar{display:none}
 html body #putSteps .put-st{display:flex;align-items:center;gap:6px;height:38px;min-height:38px!important;padding:0 12px 0 6px!important;border-radius:999px!important;border:1px solid rgba(255,255,255,.18)!important;background:rgba(255,255,255,.07)!important;color:#dbe7f6!important;font:700 13px Arial!important;white-space:nowrap;cursor:pointer;min-width:0!important;width:auto!important;flex:none;box-shadow:none!important}
 #putSteps .put-n{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:rgba(255,255,255,.14);font:800 12px Arial}
@@ -253,7 +267,7 @@ html body #putProvPop button{width:100%;text-align:left;min-height:44px;padding:
   /* ---------- pokretanje ---------- */
   let lastP = null;
   function tick() {
-    if (!ui2()) return; if (!header()) return; buildBar(); menuTick();
+    if (!ui2()) return; if (!header()) return; buildBar(); menuTick(); sjSync();
     const p = pname(); if (p !== lastP) { lastP = p; closePredaja(); const fs = floors(); const m = store.get(modeKey(), '') || 'skica'; setMode(fs.length && !fs.some(hasNacrt) ? 'skica' : m, false); }
     else if (!mode) setMode('skica', false);
     renderHeader();
@@ -263,5 +277,5 @@ html body #putProvPop button{width:100%;text-align:left;min-height:44px;padding:
   }
   function init() { css(); hintOnce(); setInterval(tick, 900); setTimeout(tick, 300); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
-  window.IzmjeraPut = { setMode, openPredaja, closePredaja, go, steps, done, mode: () => mode, povXlsx, zipName };
+  window.IzmjeraPut = { sjSync: () => { sjSig = ''; sjSync(); }, setMode, openPredaja, closePredaja, go, steps, done, mode: () => mode, povXlsx, zipName };
 })();

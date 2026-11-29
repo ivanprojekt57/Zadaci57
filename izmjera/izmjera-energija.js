@@ -58,7 +58,7 @@ const IZNAD_L = [['grijano', 'Druga etaža'], ['tavan', 'Tavan (krov iznad)'], [
 const ISPOD_L = [['grijano', 'Druga etaža'], ['tlo', 'Tlo'], ['podrum', 'Podrum'], ['garaza', 'Garaža'], ['vanjski', 'Vanjski zrak (prolaz, konzola)'], ['negrijano', 'Ostalo']];
 function isEnerg() { const i = window.projectInfo || {}; return Array.isArray(i.vrsta) && i.vrsta.includes('energetski'); }
 function wizTitle() { return isEnerg() && isLegal() ? '⚡ Energetika i pročelja' : isEnerg() ? '⚡ Energetika' : '🏠 Pročelja'; }
-function syncButton() { const b = $('enOpen'); if (b) { b.hidden = !(isEnerg() || isLegal()); b.textContent = wizTitle(); } const q = $('ecQuick'); if (q) { q.hidden = !isEnerg(); const n = quickCnt(); q.textContent = '⚡ Podaci EC ' + (n === 9 ? '✓' : n + '/9'); } }
+function syncButton() { const b = $('enOpen'); if (b) { b.hidden = !(isEnerg() || isLegal()); b.textContent = wizTitle(); } const q = $('ecQuick'); if (q) { q.hidden = !isEnerg(); const n = quickCnt(); q.textContent = '⚡ Podaci EC ' + (n === 9 ? '✓' : n + '/9'); } const sb = $('sjBtn'); if (sb) { sb.hidden = !isEnerg(); const l = northLbl(); sb.textContent = '🧭 ' + (l ? l + ' ✓' : 'Sjever !'); } }
 
 /* ---------- izrada i proračun ---------- */
 function buildAll() {
@@ -149,7 +149,7 @@ function floorInfoHtml() {
   if (onlyLegal()) return '<div class="en-info">Bruto visina etaže: <b>' + n1(r.Hh.Hb) + ' cm</b>' + (E(S.fi).iznad === 'kosi' ? ' · zidovi do nadzida: <b>' + n1(r.Hwall) + ' cm</b>' : '') + '<br>Tlocrtna površina (vanjske mjere): <b>' + m2(r.AZ) + ' m²</b> · neto: <b>' + m2(r.Ak) + ' m²</b>' +
     (nn.src === 'nema' ? '<br><span style="color:#5b6b80">Sjever nije zadan – pročelja se nazivaju (J, I, S, Z) kao da je sjever gore.</span>' : '<br>Sjever: ' + n1(nn.v) + '° (' + nn.src + ')') + '</div>';
   return '<div class="en-info">Bruto visina etaže: <b>' + n1(r.Hh.Hb) + ' cm</b>' + (E(S.fi).iznad === 'kosi' ? ' · zidovi do nadzida: <b>' + n1(r.Hwall) + ' cm</b>' : '') + '<br>Tlocrtna površina (vanjske mjere): <b>' + m2(r.AZ) + ' m²</b> · grijana neto (Ak): <b>' + m2(r.Ak) + ' m²</b><br>Bruto volumen etaže: <b>' + m3(r.Ve) + ' m³</b>' +
-    (nn.src === 'nema' ? '<br><span style="color:#b45309">⚠ Sjever nije zadan – strane svijeta računaju se kao da je sjever gore. Upiši ga ispod.</span>' : '<br>Sjever: ' + n1(nn.v) + '° (' + nn.src + ')') + '</div>';
+    (nn.src === 'nema' ? '<br><span style="color:#b45309">⚠ Sjever nije zadan – strane svijeta računaju se kao da je sjever gore.</span> <button type="button" class="tl-btn" onclick="IzmjeraEnergija.close();IzmjeraEnergija.sjever()">🧭 Postavi kompasom</button>' : '<br>Sjever: ' + n1(nn.v) + '° (' + nn.src + ')') + '</div>';
 }
 
 /* ---------- 1. Etaže ---------- */
@@ -1335,6 +1335,73 @@ function quick() { const old = $('ecqOv'); if (old) old.remove(); qCss(); const 
     else return; draw(); });
   draw(); }
 function quickAuto() { try { if (!isEnerg()) return; const b = qB(); if (b && (b.seen || b.skip)) return; if ($('ecqOv')) return; if (floors().some(f => (f.items || []).length)) return; /* samo na početku izmjere */ quick(); } catch (e) { console.warn(e); } }
-window.IzmjeraEnergija = { open, openTab, nacrtiData, close, syncButton, isEnerg, isLegal, wizTitle, procFiles, predajaInfo, predajaFiles, izvBytes, snimkaBytes, izjavaBytes, quick, quickAuto, quickCnt, quickSum: () => qSum(qB()).replace(/<[^>]+>/g, ''), _q: { qInit, qPos, qFloors }, _S: S };
+/* ---------- v2.95: 🧭 sjever kompasom tableta (energetski certifikat) ---------- */
+const dirOf = az => EC.STRANE[((Math.round((((az % 360) + 360) % 360) / 45) % 8) + 8) % 8];
+const DIRD = { S: 'sjeveru', SI: 'sjeveroistoku', I: 'istoku', JI: 'jugoistoku', J: 'jugu', JZ: 'jugozapadu', Z: 'zapadu', SZ: 'sjeverozapadu' };
+const DIRW = { S: 'sjever', SI: 'sjeveroistok', I: 'istok', JI: 'jugoistok', J: 'jug', JZ: 'jugozapad', Z: 'zapad', SZ: 'sjeverozapad' };
+function northNow() { try { const f = window.IzmjeraApp && IzmjeraApp.currentFloor(), t = f && f.tlocrt; if (t && t.north != null && t.north !== '') return +t.north; const p = window.projectEnergija; if (p && p.north != null && p.north !== '') return num(p.north, null); const e = f && f.energija; if (e && e.north != null && e.north !== '') return num(e.north, null); } catch (e) { } return null; }
+const northLbl = () => { const n = northNow(); return n == null ? '' : dirOf(360 - n); };
+function sjCss() { if ($('sjCss')) return; const c = document.createElement('style'); c.id = 'sjCss'; c.textContent = `
+#sjOv{position:fixed;inset:0;z-index:245;background:#0f2a4a99;overflow:auto;padding:12px;font-family:Arial,sans-serif;color:#0f2a4a}
+#sjOv .s-f{max-width:1180px;margin:0 auto;background:#f8fafc;border-radius:18px;overflow:hidden;box-shadow:0 14px 40px #0f2a4a55}
+#sjOv .s-h{background:linear-gradient(135deg,#065f46,#0f9f75);color:#fff;padding:12px 18px;display:flex;align-items:center;gap:12px}#sjOv .s-h b{font:800 19px Arial;display:block}#sjOv .s-h small{display:block;font:400 13px Arial;opacity:.88;margin-top:2px}
+#sjOv .s-x{margin-left:auto;border:0;background:#ffffff26;color:#fff;border-radius:10px;padding:8px 12px;font:700 15px Arial}
+#sjOv .s-b{display:grid;grid-template-columns:1fr 380px}@media(max-width:900px){#sjOv .s-b{grid-template-columns:1fr}}
+#sjOv .s-cv{position:relative;min-height:420px;background:#fff;border-right:1px solid #e2e8f0}#sjOv canvas{display:block;width:100%;height:100%}
+#sjOv .s-p{padding:16px 18px;display:flex;flex-direction:column;gap:12px}
+#sjOv .s-st{display:flex;gap:10px;align-items:flex-start;font:15px/1.35 Arial}#sjOv .s-st b.k{flex:none;width:26px;height:26px;border-radius:50%;background:#059669;color:#fff;display:flex;align-items:center;justify-content:center;font:800 14px Arial}
+#sjOv .s-rd{background:#ecfdf5;border:1px solid #a7f3d0;border-radius:12px;padding:12px 14px}#sjOv .s-rd .t{font:13px Arial;color:#065f46}#sjOv .s-rd .v{font:800 30px Arial;color:#064e3b;margin-top:2px}#sjOv .s-rd .v small{font:600 16px Arial;color:#047857;margin-left:6px}
+#sjOv .s-ch{display:inline-flex;align-items:center;gap:6px;border-radius:20px;padding:5px 10px;font:700 13px Arial;margin:8px 6px 0 0}#sjOv .s-ch.g{background:#dcfce7;color:#166534}#sjOv .s-ch.a{background:#fff7ed;color:#9a3412;border:1px solid #fed7aa}#sjOv .s-ch.r{background:#fee2e2;color:#991b1b}
+#sjOv .s-bb{display:flex;gap:8px;flex-wrap:wrap}#sjOv .s-bb button{border:0;border-radius:10px;padding:12px 14px;font:800 15px Arial;background:#059669;color:#fff;min-height:46px}#sjOv .s-bb button.l{background:#fff;color:#334155;border:1.5px solid #cbd5e1;font-weight:700}#sjOv .s-bb button:disabled{opacity:.45}
+#sjOv .s-hint{font:13px/1.4 Arial;color:#64748b}
+`; document.head.appendChild(c); }
+function sjever() { const old = $('sjOv'); if (old) old.remove(); sjCss(); const A = window.IzmjeraApp, f = A && A.currentFloor(), AND = window.AndroidApp, has = !!(AND && AND.compassStart && (!AND.compassHas || AND.compassHas()));
+  const n0 = northNow(), st = { live: has, az: n0 != null ? (360 - n0) % 360 : 0, raw: null, acc: -1, tilt: 0, sx: 0, sy: 0, got: false };
+  const ov = document.createElement('div'); ov.id = 'sjOv'; document.body.appendChild(ov);
+  ov.innerHTML = '<div class="s-f"><div class="s-h"><span style="font-size:26px">🧭</span><div><b>Postavi sjever</b><small>' + esc(((A && A.projectName && A.projectName()) || '') + (f && f.name ? ' · ' + f.name : '')) + '</small></div><button type="button" class="s-x" data-a="x">✕</button></div><div class="s-b"><div class="s-cv"><canvas id="sjCv"></canvas></div><div class="s-p">' +
+    (has ? '<div class="s-st"><b class="k">1</b><div>Drži tablet <b>vodoravno</b>, ekranom prema gore (kao da leži na stolu).</div></div><div class="s-st"><b class="k">2</b><div>Okreni se zajedno s tabletom dok nacrt ne stoji <b>kao prostorija oko tebe</b>: zid koji je na nacrtu gore neka bude ispred tebe.</div></div><div class="s-st"><b class="k">3</b><div>Kad se strelica smiri, stisni <b>Zapamti sjever</b>.</div></div>'
+      : '<div class="s-st"><div>Ovdje nema kompasa. Okreni strelicu tipkama tako da <b>S</b> pokazuje pravi sjever u odnosu na nacrt (npr. prema karti ili Google Maps).</div></div>') +
+    '<div class="s-rd"><div class="t">Gornji zid nacrta gleda prema</div><div class="v" id="sjV">–</div><div id="sjChips"></div></div>' +
+    '<div class="s-bb"><button type="button" data-a="ok" id="sjOk">✓ Zapamti sjever</button></div><div class="s-bb"><button type="button" class="l" data-a="r" data-v="-45">⟲ 45°</button><button type="button" class="l" data-a="r" data-v="-5">⟲ 5°</button><button type="button" class="l" data-a="r" data-v="5">5° ⟳</button><button type="button" class="l" data-a="r" data-v="45">45° ⟳</button>' + (has ? '<button type="button" class="l" data-a="live" id="sjLive" hidden>🧭 Kompas uživo</button>' : '') + '</div>' +
+    '<div class="s-bb"><button type="button" class="l" data-a="x">Kasnije</button></div>' +
+    '<div class="s-hint">' + (has ? 'Točnost je oko ±5–10°, a za strane svijeta (S, SI, I…) je to dovoljno. Makni masku s magnetom ili tipkovnicu. Ne stoj uz radijator, čeličnu ogradu ili stup. Ako piše „kalibriraj”, mahni tabletom u obliku osmice. Tipke ⟲ ⟳ zaustave kompas pa možeš dotjerati ručno.' : 'Sjever vrijedi za sve etaže ove zgrade.') + '</div></div></div></div>';
+  const cv = $('sjCv'), wrap = cv.parentNode;
+  /* nacrt etaže: crte sloja Nacrt i nazivi prostorija, gore = gore na nacrtu */
+  const its = ((f && f.items) || []).filter(o => o && (o.layer === 'nacrt' && o.pts && o.pts.length > 1 || o.layer === 'opisi' && o.type === 'text'));
+  let bb = null; its.forEach(o => (o.pts || [{ x: o.x, y: o.y }]).forEach(p => { if (!bb) bb = { x0: p.x, y0: p.y, x1: p.x, y1: p.y }; else { bb.x0 = Math.min(bb.x0, p.x); bb.y0 = Math.min(bb.y0, p.y); bb.x1 = Math.max(bb.x1, p.x); bb.y1 = Math.max(bb.y1, p.y); } }));
+  const draw = () => { const W = wrap.clientWidth, H = Math.max(420, Math.min(window.innerHeight - 120, 620)), d = window.devicePixelRatio || 1; cv.width = W * d; cv.height = H * d; cv.style.height = H + 'px'; const g = cv.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H);
+    g.strokeStyle = '#eef2f7'; g.lineWidth = 1; for (let x = 0; x < W; x += 28) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); } for (let y = 0; y < H; y += 28) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+    const R = Math.min(78, W * 0.12), pad = 40; let box = { x: pad, y: 70, w: W - 2 * pad - 2 * R - 20, h: H - 70 - pad };
+    if (bb) { const s = Math.min(box.w / Math.max(1, bb.x1 - bb.x0), box.h / Math.max(1, bb.y1 - bb.y0)), ox = box.x + (box.w - (bb.x1 - bb.x0) * s) / 2 - bb.x0 * s, oy = box.y + (box.h - (bb.y1 - bb.y0) * s) / 2 - bb.y0 * s, P = p => [ox + p.x * s, oy + p.y * s];
+      for (const o of its) { if (o.pts) { g.strokeStyle = o.blk ? '#15803d' : '#0f172a'; g.lineWidth = o.blk ? 1.5 : 3; g.beginPath(); o.pts.forEach((p, k) => { const [x, y] = P(p); k ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); } }
+      g.fillStyle = '#64748b'; g.font = '15px Arial'; g.textAlign = 'left'; for (const o of its) if (!o.pts && o.text && !/^h\s*=/.test(o.text)) { const [x, y] = P(o); g.fillText(String(o.text).slice(0, 24), x, y); }
+      const y0 = oy + bb.y0 * s - 16, xa = ox + bb.x0 * s, xb = ox + bb.x1 * s; g.strokeStyle = '#059669'; g.lineWidth = 3; g.setLineDash([8, 7]); g.beginPath(); g.moveTo(xa, y0); g.lineTo(xb, y0); g.stroke(); g.setLineDash([]);
+      g.fillStyle = '#047857'; g.font = '700 14px Arial'; g.fillText('gornji zid nacrta = ispred tebe', (xa + xb) / 2, y0 - 10); }
+    else { g.fillStyle = '#64748b'; g.font = '16px Arial'; g.textAlign = 'center'; g.fillText('Etaža još nema nacrta – vrijedi i ovako: gore na ekranu = gore na nacrtu', box.x + box.w / 2, H / 2); }
+    /* ruža: S pokazuje pravi sjever na ekranu */
+    const cx = W - R - 24, cy = 70 + R + 10; g.save(); g.translate(cx, cy); g.fillStyle = '#ffffffee'; g.strokeStyle = '#cbd5e1'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, R, 0, 2 * Math.PI); g.fill(); g.stroke();
+    g.rotate(-st.az * Math.PI / 180); g.font = '800 ' + Math.round(R * 0.22) + 'px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    [['S', 0, '#dc2626'], ['I', 90, '#334155'], ['J', 180, '#334155'], ['Z', 270, '#334155']].forEach(([t, a, c]) => { const r = a * Math.PI / 180; g.fillStyle = c; g.fillText(t, Math.sin(r) * R * 0.74, -Math.cos(r) * R * 0.74); });
+    const L = R * 0.56; g.fillStyle = '#dc2626'; g.beginPath(); g.moveTo(0, -L); g.lineTo(R * 0.13, 0); g.lineTo(0, 6); g.lineTo(-R * 0.13, 0); g.closePath(); g.fill(); g.fillStyle = '#94a3b8'; g.beginPath(); g.moveTo(0, L); g.lineTo(R * 0.13, 0); g.lineTo(0, 6); g.lineTo(-R * 0.13, 0); g.closePath(); g.fill(); g.restore();
+    g.fillStyle = '#0f172a'; g.beginPath(); g.arc(cx, cy, 5, 0, 2 * Math.PI); g.fill();
+    if (st.live) { g.fillStyle = '#0f2a4a'; const tw = 300; g.beginPath(); g.roundRect ? g.roundRect(W / 2 - tw / 2, H - 46, tw, 32, 16) : g.rect(W / 2 - tw / 2, H - 46, tw, 32); g.fill(); g.fillStyle = '#fff'; g.font = '700 14px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(st.got ? 'strelica se okreće dok se okrećeš' : 'čekam kompas…', W / 2, H - 30); } };
+  const info = () => { const a = Math.round(st.az) % 360, dn = dirOf(a); $('sjV').innerHTML = (st.live && !st.got ? '…' : dn + ' <small>' + a + '° · ' + DIRW[dn] + '</small>');
+    const ch = []; if (st.live) { if (st.acc >= 2) ch.push('<span class="s-ch g">● kompas dobar</span>'); else if (st.acc === 1) ch.push('<span class="s-ch a">● kompas slab – mahni tabletom u osmici</span>'); else if (st.acc === 0) ch.push('<span class="s-ch r">● kompas nepouzdan – kalibriraj (osmica)</span>'); if (st.tilt > 30) ch.push('<span class="s-ch a">drži tablet vodoravnije</span>'); }
+    else ch.push('<span class="s-ch a">' + (has ? 'ručno – kompas zaustavljen' : 'ručno') + '</span>');
+    $('sjChips').innerHTML = ch.join(''); const ok = $('sjOk'); if (ok) ok.disabled = st.live && !st.got; const lv = $('sjLive'); if (lv) lv.hidden = st.live; };
+  window.__compass = (az, acc, tilt) => { if (!st.live || !$('sjOv')) return; const r = az * Math.PI / 180; if (!st.got) { st.sx = Math.sin(r); st.sy = Math.cos(r); } else { st.sx = st.sx * 0.75 + Math.sin(r) * 0.25; st.sy = st.sy * 0.75 + Math.cos(r) * 0.25; } st.got = true; st.az = ((Math.atan2(st.sx, st.sy) * 180 / Math.PI) + 360) % 360; st.acc = acc; st.tilt = tilt; draw(); info(); };
+  const stopC = () => { try { AND && AND.compassStop && AND.compassStop(); } catch (e) { } };
+  const close = () => { stopC(); window.__compass = null; window.removeEventListener('resize', draw); ov.remove(); };
+  if (has) { let okS = false; try { okS = AND.compassStart(); } catch (e) { } if (!okS) st.live = false; }
+  window.addEventListener('resize', draw);
+  ov.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
+    if (a === 'x') { close(); return; }
+    if (a === 'r') { if (st.live) { st.live = false; stopC(); } st.az = (((st.az + +b.dataset.v) % 360) + 360) % 360; draw(); info(); return; }
+    if (a === 'live') { st.live = true; st.got = false; try { AND.compassStart(); } catch (er) { } draw(); info(); return; }
+    if (a === 'ok') { const v = Math.round((360 - st.az) % 360) % 360, src = st.live ? 'kompas' : 'ručno';
+      floors().forEach(fl => { const t = fl.tlocrt = fl.tlocrt || {}; if ((t.v || 1) < 6 && Object.keys(t).length) return; if (!t.v) t.v = 6; t.north = v; }); P().north = v; P().northSrc = src; save(); try { recalc(); } catch (er) { } close(); syncButton();
+      try { window.IzmjeraPut && IzmjeraPut.sjSync && IzmjeraPut.sjSync(); } catch (er) { } qToast('🧭 Sjever spremljen – gornji zid gleda prema ' + DIRD[dirOf(360 - v)] + ' (' + Math.round((360 - v) % 360) + '°)'); } });
+  draw(); info(); }
+window.IzmjeraEnergija = { open, openTab, nacrtiData, close, syncButton, isEnerg, isLegal, wizTitle, procFiles, predajaInfo, predajaFiles, izvBytes, snimkaBytes, izjavaBytes, quick, quickAuto, quickCnt, quickSum: () => qSum(qB()).replace(/<[^>]+>/g, ''), sjever, northNow, northLbl, _q: { qInit, qPos, qFloors }, _S: S };
 try { syncButton(); } catch (e) { }
 })();
