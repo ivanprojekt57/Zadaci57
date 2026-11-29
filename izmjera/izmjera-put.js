@@ -13,7 +13,7 @@
 
   /* ---------- koraci ---------- */
   function steps() {
-    const s = [['skica', '✏️', 'Skica'], ['mjere', '📏', 'Mjere'], ['provjera', '🔎', 'Provjera']];
+    const s = [['skica', '✏️', 'Skica'], ['mjere', '📏', 'Mjere'], ['provjera', '🔎', 'Provjera']]; if (isEn()) s.unshift(['ecpod', '⚡', 'Podaci EC']); /* v2.93 */
     if (isLeg() && isEn()) s.push(['racun', '🏠', 'Pročelja, GBP, energ.']); else if (isLeg()) s.push(['racun', '🏠', 'Pročelja i GBP']); else if (isEn()) s.push(['racun', '⚡', 'Energetika']);
     s.push(['predaja', '📄', 'Predaja']); return s;
   }
@@ -23,8 +23,9 @@
   const hasNacrt = f => (f.items || []).some(o => o.layer === 'nacrt');
   function done() {
     const fs = floors(), sk = fs.length > 0 && fs.every(hasNacrt), n = left(); let pv = false; try { pv = fs.length > 0 && fs.every(f => NC().status(f) === 'ok'); } catch (e) { }
-    const I = window.projectInfo || {}; return { skica: sk, mjere: sk && n === 0, provjera: pv, racun: pv && !!store.get('izmjera-put-racun:' + pname(), ''), predaja: !!I.predaja };
+    const I = window.projectInfo || {}; return { ecpod: ecN() === 9, skica: sk, mjere: sk && n === 0, provjera: pv, racun: pv && !!store.get('izmjera-put-racun:' + pname(), ''), predaja: !!I.predaja };
   }
+  const ecN = () => { try { return EN().quickCnt(); } catch (e) { return 0; } };
   function provN() { const el = $('ui2ProvN'); return el && !el.hidden ? +el.textContent || 0 : 0; }
 
   /* ---------- zaglavlje ---------- */
@@ -38,14 +39,15 @@
   function renderHeader() {
     const d = $('putSteps'); if (!d) return; const D = done(), n = left(), pv = provN(), S = steps();
     const act = open || mode; const fsN = floors().length; let okN = 0; try { okN = floors().filter(f => NC().status(f) === 'ok').length; } catch (e) { }
-    const sig = JSON.stringify([S, D, n, pv, act, okN, fsN]); if (sig === hsig) return; hsig = sig;
+    const ec = isEn() ? ecN() : -1, sig = JSON.stringify([S, D, n, pv, act, okN, fsN, ec]); if (sig === hsig) return; hsig = sig;
     d.innerHTML = S.map(([k, ic, lb], i) => { const dn = D[k] && k !== act; let bd = '';
-      if (k === 'mjere' && n > 0) bd = '<i>još ' + n + '</i>'; else if (k === 'provjera') bd = pv ? '<i>' + pv + '</i>' : fsN > 1 ? '<i class="g">' + okN + '/' + fsN + '</i>' : '';
+      if (k === 'ecpod' && ec < 9) bd = '<i>' + ec + '/9</i>'; else if (k === 'mjere' && n > 0) bd = '<i>još ' + n + '</i>'; else if (k === 'provjera') bd = pv ? '<i>' + pv + '</i>' : fsN > 1 ? '<i class="g">' + okN + '/' + fsN + '</i>' : '';
       return (i ? '<span class="put-sep">›</span>' : '') + '<button type="button" class="put-st' + (k === act ? ' on' : '') + (dn ? ' done' : '') + '" data-st="' + k + '" title="' + esc(lb) + '"><span class="put-n">' + (dn ? '✓' : i + 1) + '</span><span class="put-lb">' + ic + ' ' + esc(lb) + '</span>' + bd + '</button>'; }).join('');
     /* ime projekta umjesto „Izlaz” */
     const bh = $('backhome'); if (bh) { const t = [...bh.childNodes].reverse().find(x => x.nodeType === 3); const nm = ' ' + (pname() || 'Izlaz'); if (t && t.textContent !== nm) t.textContent = nm; bh.title = 'Natrag na popis projekata'; }
   }
   function go(k, anchor) {
+    if (k === 'ecpod') { closePredaja(); try { EN().quick(); } catch (e) { } return; }
     if (k === 'skica' || k === 'mjere') { closePredaja(); setMode(k, true); return; }
     if (k === 'provjera') { provPop(anchor); return; }
     if (k === 'racun') { closePredaja(); store.set('izmjera-put-racun:' + pname(), '1'); try { EN().open(); } catch (e) { toast('Proračun se ne može otvoriti.'); } return; }
@@ -214,7 +216,7 @@
 
   /* ---------- CSS ---------- */
   function css() { const s = document.createElement('style'); s.textContent = `
-body.ui2 #enOpen,body.ui2 #ui2Left,body.ui2 #ui2Prov,body.ui2 #ui2Dxf,body.ui2 #activeProjectName{display:none!important}
+body.ui2 #enOpen,body.ui2 #ecQuick,body.ui2 #ui2Left,body.ui2 #ui2Prov,body.ui2 #ui2Dxf,body.ui2 #activeProjectName{display:none!important}
 .put-hid{display:none!important}
 #putSteps{display:flex;align-items:center;gap:3px;margin-left:10px;min-width:0;overflow-x:auto;scrollbar-width:none}#putSteps::-webkit-scrollbar{display:none}
 html body #putSteps .put-st{display:flex;align-items:center;gap:6px;height:38px;min-height:38px!important;padding:0 12px 0 6px!important;border-radius:999px!important;border:1px solid rgba(255,255,255,.18)!important;background:rgba(255,255,255,.07)!important;color:#dbe7f6!important;font:700 13px Arial!important;white-space:nowrap;cursor:pointer;min-width:0!important;width:auto!important;flex:none;box-shadow:none!important}
