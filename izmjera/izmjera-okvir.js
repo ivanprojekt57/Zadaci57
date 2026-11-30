@@ -41,6 +41,8 @@ html body.okv #appTop #putSteps .put-st.on .put-lb,html body.okv #appTop #putSte
 html body.okv:not(.okv-ed) #ui2Quick#ui2Quick#ui2Quick#ui2Quick{display:none!important}
 html body.okv.okv-ed #ui2Quick#ui2Quick#ui2Quick#ui2Quick{position:fixed!important;left:0!important;right:auto!important;top:var(--ui2-top,46px)!important;bottom:0!important;width:84px!important;max-width:84px!important;min-width:84px!important;height:auto!important;transform:none!important;flex-direction:column!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:flex-start!important;border-radius:0!important;padding:4px 0 10px!important;margin:0!important;gap:0!important;background:${INK}!important;border:0!important;box-shadow:none!important;overflow-y:auto!important;overflow-x:hidden!important;z-index:40!important}
 html body.okv.okv-ed.fullscreen #ui2Quick#ui2Quick#ui2Quick#ui2Quick{top:0!important}
+html body.okv.okv-ed #ui2Quick#ui2Quick#ui2Quick#ui2Quick{overflow-y:auto!important;overflow-x:hidden!important;scrollbar-width:none}html body.okv.okv-ed #ui2Quick::-webkit-scrollbar{display:none}
+html body.okv.okv-sm #ui2Quick#ui2Quick#ui2Quick#ui2Quick button svg{width:15px!important;height:15px!important}html body.okv.okv-sm #ui2Quick#ui2Quick#ui2Quick#ui2Quick button{font-size:11px!important;line-height:1.05!important}html body.okv.okv-sm #ui2Quick#ui2Quick#ui2Quick#ui2Quick button.okv-big svg{width:20px!important;height:20px!important}html body.okv.okv-sm #ui2Quick#ui2Quick#ui2Quick#ui2Quick>.ui2-grp:not(.put-hid){padding:3px 0!important}
 html body.okv #ui2Quick#ui2Quick#ui2Quick#ui2Quick::before,html body.okv #ui2Quick#ui2Quick#ui2Quick#ui2Quick::after{display:none!important}
 html body.okv #ui2Quick#ui2Quick#ui2Quick#ui2Quick>span{display:none!important}
 html body.okv #ui2Quick#ui2Quick#ui2Quick#ui2Quick>.ui2-grp{flex:none!important}
@@ -48,10 +50,10 @@ html body.okv #ui2Quick#ui2Quick#ui2Quick#ui2Quick>.ui2-grp:not(.put-hid){displa
 html body.okv #ui2Quick#ui2Quick#ui2Quick#ui2Quick>.ui2-grp.okv-first{border-top:0!important}
 html body.okv #ui2Quick#ui2Quick#ui2Quick#ui2Quick .ui2-gt{display:none!important}
 html body.okv #ui2Quick#ui2Quick#ui2Quick#ui2Quick .ui2-gr{display:flex!important;flex-direction:column!important;flex-wrap:nowrap!important;gap:3px!important;width:auto!important;align-items:center!important;padding:0!important;margin:0!important;background:none!important}
-html body.okv #ui2Quick#ui2Quick#ui2Quick#ui2Quick button{width:68px!important;min-width:68px!important;max-width:68px!important;height:38px!important;min-height:38px!important;max-height:none!important;padding:1px!important;margin:0!important;border:1.5px solid ${LN}!important;border-radius:5px!important;background:transparent!important;color:${PA}!important;box-shadow:none!important;font:600 12px "Barlow Semi Condensed",Arial!important}
+html body.okv #ui2Quick#ui2Quick#ui2Quick#ui2Quick button{width:68px!important;min-width:68px!important;max-width:68px!important;height:var(--okv-bh,38px)!important;min-height:var(--okv-bh,38px)!important;max-height:none!important;padding:1px!important;margin:0!important;border:1.5px solid ${LN}!important;border-radius:5px!important;background:transparent!important;color:${PA}!important;box-shadow:none!important;font:600 12px "Barlow Semi Condensed",Arial!important}
 html body.okv #ui2Quick#ui2Quick#ui2Quick#ui2Quick button *{color:inherit!important;font-family:"Barlow Semi Condensed",Arial!important}
 html body.okv #ui2Quick#ui2Quick#ui2Quick#ui2Quick button svg{width:18px!important;height:18px!important}
-html body.okv #ui2Quick#ui2Quick#ui2Quick#ui2Quick button.okv-big{height:50px!important;min-height:50px!important;border-color:#c9ced3!important;font-size:13.5px!important}
+html body.okv #ui2Quick#ui2Quick#ui2Quick#ui2Quick button.okv-big{height:var(--okv-bb,50px)!important;min-height:var(--okv-bb,50px)!important;border-color:#c9ced3!important;font-size:13.5px!important}
 html body.okv #ui2Quick#ui2Quick#ui2Quick#ui2Quick button.okv-big svg{width:23px!important;height:23px!important}
 html body.okv #ui2Quick#ui2Quick#ui2Quick#ui2Quick button.on,html body.okv #ui2Quick#ui2Quick#ui2Quick#ui2Quick button.active{background:${OR}!important;border-color:${OR}!important;color:${INK}!important}
 html body.okv #ui2Quick#ui2Quick#ui2Quick#ui2Quick button.put-hid{display:none!important}
@@ -129,10 +131,19 @@ html body.okv.okv-en #terenSjever{display:none!important}`;
     let first = true; for (const g of q.children) { if (!g.classList.contains('ui2-grp')) continue; const vis = !g.classList.contains('put-hid') && [...g.querySelectorAll('button')].some(b => !b.classList.contains('put-hid') && getComputedStyle(b).display !== 'none'); g.classList.toggle('okv-first', vis && first); if (vis) first = false; }
     const sz = B('SZ') || [...q.querySelectorAll('button')].find(b => /^SZ|Sjever/.test(T0(b))); document.body.classList.toggle('okv-en', !!(sz && sz.offsetParent));
   }
+  /* v3.03: stupac alata uvijek stane u visinu zaslona (tablet s trakom sustava je niži) – gumbi se smanje */
+  let fitK = '';
+  function fit() { const q = $('ui2Quick'); if (!q || !q.clientHeight) return; const bs = [...q.querySelectorAll('button')].filter(b => b.offsetParent && b.offsetHeight); if (!bs.length) return;
+    const R = document.documentElement.style, cs = getComputedStyle(document.documentElement), h0 = parseFloat(cs.getPropertyValue('--okv-bh')) || 38, b0 = parseFloat(cs.getPropertyValue('--okv-bb')) || 50;
+    const nB = bs.filter(b => b.classList.contains('okv-big')).length, nb = bs.length - nB, qt = q.getBoundingClientRect().top - q.scrollTop, need = Math.max(0, ...[...q.children].filter(c => c.offsetHeight).map(c => c.getBoundingClientRect().bottom - qt)) + 6, avail = q.clientHeight - 4, key = nb + '/' + nB + '/' + avail;
+    if (key === fitK && need <= q.clientHeight + 1) return; const fixed = need - nb * h0 - nB * b0; let h = 38, hb = 50;
+    if (fixed + nb * 38 + nB * 50 > avail) { const f = Math.max(0, (avail - fixed) / (nb * 38 + nB * 50)); h = Math.max(27, Math.floor(38 * f)); hb = Math.max(33, Math.floor(50 * f)); }
+    if (h !== h0) R.setProperty('--okv-bh', h + 'px'); if (hb !== b0) R.setProperty('--okv-bb', hb + 'px'); document.body.classList.toggle('okv-sm', h < 35); fitK = key; }
   function sync() {
     inject(); const h = $('home'), ed = !!(h && h.classList.contains('hidden'));
     const was = document.body.classList.contains('okv-ed'); document.body.classList.toggle('okv-ed', ed);
     if (ed) { reorg(); const tp = $('appTop'); if (tp && tp.offsetHeight) document.documentElement.style.setProperty('--ui2-top', tp.offsetHeight + 'px'); document.documentElement.style.setProperty('--ui2-st', '0px'); document.documentElement.style.setProperty('--ui2-qb', '0px'); }
+    if (ed) fit();
     if (ed !== was || !laid) { laid = true; setTimeout(() => { try { window.dispatchEvent(new Event('resize')); } catch (e) { } }, 30); }
   }
   // slojevi: prvi dodir na aktivni sloj otvara popis
