@@ -72,7 +72,7 @@ function persist() {
 function ensureDom() {
   if ($('tlWiz')) return;
   const d = document.createElement('div'); d.id = 'tlWiz'; d.hidden = true;
-  d.innerHTML = '<div class="tl-head"><b>Tlocrt → DXF</b><span class="tl-ver">v2.99</span><span id="tlFloor"></span><div class="tl-steps" id="tlSteps"></div><button id="tlClose" class="tl-btn">✕ Zatvori</button></div><div id="tlFlow" hidden style="background:#12305e;padding:6px 12px"></div>' +
+  d.innerHTML = '<div class="tl-head"><b>Tlocrt → DXF</b><span class="tl-ver">v3.00</span><span id="tlFloor"></span><div class="tl-steps" id="tlSteps"></div><button id="tlClose" class="tl-btn">✕ Zatvori</button></div><div id="tlFlow" hidden style="background:#12305e;padding:6px 12px"></div>' +
     '<div class="tl-body"><div class="tl-view"><canvas id="tlCanvas"></canvas><div class="tl-zoom"><button id="tlFit" class="tl-btn" title="Prikaži sve">⤢</button></div><div id="tlWallPop" class="tl-pop" hidden></div></div><div class="tl-panel" id="tlPanel"></div></div>';
   document.body.appendChild(d);
   $('tlClose').onclick = close; $('tlFit').onclick = () => { W.view = null; draw(); };
@@ -597,7 +597,7 @@ function exportPlanPdf(out, opt) {
   const X = x => cxp + (x - mx) * k, Y = y => cyp - (y - my) * k;
   let c = hf.content + 'q 1 J 1 j\n';
   // ispuna zidova (rešetka iz izrade tlocrta)
-  const g = out.grid; if (g) { c += '/OC ' + L.zid + ' BDC 0.82 g\n'; for (let i = 0; i < g.nx; i++) for (let j = 0; j < g.ny; j++) { if (!g.at(i, j)) continue; c += f(X(g.xs[i])) + ' ' + f(Y(g.ys[j + 1])) + ' ' + f((g.xs[i + 1] - g.xs[i]) * k) + ' ' + f((g.ys[j + 1] - g.ys[j]) * k) + ' re\n'; } c += 'f EMC\n'; }
+  const g = out.grid; if (g) { c += '/OC ' + L.zid + ' BDC 0.82 g\n'; for (let i = 0; i < g.nx; i++) for (let j = 0; j < g.ny; j++) { if (!g.at(i, j)) continue; c += f(X(g.xs[i])) + ' ' + f(Y(g.ys[j + 1])) + ' ' + f((g.xs[i + 1] - g.xs[i]) * k) + ' ' + f((g.ys[j + 1] - g.ys[j]) * k) + ' re\n'; } for (const kz of out.kosi || []) for (const pg of kz.fill || []) { pg.forEach((p, i) => { c += f(X(p.x)) + ' ' + f(Y(p.y)) + (i ? ' l\n' : ' m\n'); }); c += 'h\n'; } /* v3.00: kosi zid */ c += 'f EMC\n'; }
   const by = {}; const put = (key, s) => { (by[key] = by[key] || []).push(s); };
   for (const l of out.lines) { const G = grp[l.layer]; if (!G) continue; put(G, f(X(l.a.x)) + ' ' + f(Y(l.a.y)) + ' m ' + f(X(l.b.x)) + ' ' + f(Y(l.b.y)) + ' l S'); }
   for (const a of out.arcs) { const G = grp[a.layer]; if (!G) continue; let s0 = Math.atan2(a.from.y - a.c.y, a.from.x - a.c.x), e0 = Math.atan2(a.to.y - a.c.y, a.to.x - a.c.x), d = e0 - s0; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
@@ -814,6 +814,7 @@ function drawResult() {
   if (o.wallQ) { fq(o.wallQ, '#e2e8f0'); fq(o.holeQ || [], '#fff'); } else {
   cx.fillStyle = '#e2e8f0'; for (const r of o.walls) { const a = tr({ x: r.x0, y: r.y0 }); cx.fillRect(a.x, a.y, (r.x1 - r.x0) * s, (r.y1 - r.y0) * s); }
   cx.fillStyle = '#fff'; for (const h of o.holes) { const a = tr({ x: h.x0, y: h.y0 }); cx.fillRect(a.x, a.y, (h.x1 - h.x0) * s, (h.y1 - h.y0) * s); } }
+  for (const kz of o.kosi || []) fq(kz.fill || [], '#e2e8f0'); /* v3.00: kosi zid */
   for (const p of o.polys) { const c = LCOL[p.layer]; if (!c) continue; cx.strokeStyle = c; cx.lineWidth = 1; cx.beginPath(); p.pts.forEach((q, i) => { const a = tr(q); i ? cx.lineTo(a.x, a.y) : cx.moveTo(a.x, a.y); }); cx.stroke(); }
   for (const d of o.dims || []) { const c = LCOL[d.layer]; if (!c) continue; cx.strokeStyle = c; cx.lineWidth = 1.1; for (const l of d.lines) { const a = tr(l.a), b = tr(l.b); cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(b.x, b.y); cx.stroke(); } cx.textAlign = 'center'; for (const t of d.texts) { const p = tr(t); cx.save(); cx.translate(p.x, p.y); cx.rotate(-(t.rot || 0) * Math.PI / 180); cx.fillStyle = c; cx.font = Math.max(8, t.h * s) + 'px Arial'; cx.fillText(t.text, 0, 0); cx.restore(); } cx.textAlign = 'start'; }
   for (const l of o.lines) { const c = LCOL[l.layer]; if (!c) continue; const a = tr(l.a), b = tr(l.b); cx.strokeStyle = c; cx.lineWidth = l.layer.startsWith('ZIDOVI') ? 1.8 : 1.1; if (/^(STUBISTE_CRTKANO|NADVOJ|KROVNI_PROZOR|OTVOR_PLOCA|TERASA|GREDE|GARAZNA_VRATA)$/.test(l.layer)) cx.setLineDash([6, 4]); cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(b.x, b.y); cx.stroke(); cx.setLineDash([]); }

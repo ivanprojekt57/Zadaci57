@@ -50,6 +50,14 @@ function kosiFromH(k, bb, tW, open) {
   if (!(run > 20)) return k; const tg = (hs - hz) / run, a = Math.atan(tg), dRog = k.ref === 'daska' ? num(k.rog, 18) / Math.cos(a) : 0;
   return Object.assign({}, k, { nagib: Math.round(a * 1800 / Math.PI) / 10, nadzid: Math.round((hz - dRog - tW * tg) * 10) / 10, _iz: true });
 }
+/* v3.00: pomoćne funkcije za kosi zid (konveksna ljuska, rezanje) */
+function kzHull(P) { const pts = P.filter(p => p && Number.isFinite(p.x) && Number.isFinite(p.y)).slice().sort((a, b) => a.x - b.x || a.y - b.y), cr = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x), lo = [], up = [];
+  for (const p of pts) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); } for (let i = pts.length - 1; i >= 0; i--) { const p = pts[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+  const h = lo.slice(0, -1).concat(up.slice(0, -1)); let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; for (const p of h) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); } return { pts: h, bb: { x0, x1, y0, y1 } }; }
+function kzHalf(poly, n, p0) { const out = [], f = q => (q.x - p0.x) * n.x + (q.y - p0.y) * n.y; for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length], fa = f(a), fb = f(b); if (fa >= 0) out.push(a); if ((fa >= 0) !== (fb >= 0)) { const t = fa / (fa - fb); out.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }); } } return out; }
+function kzArea(p) { if (!p || p.length < 3) return 0; let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; s += a.x * b.y - b.x * a.y; } return Math.abs(s) / 2; }
+function kzClip(conv, poly) { let q = poly; const n = conv.length; let cx = 0, cy = 0; for (const p of conv) { cx += p.x / n; cy += p.y / n; } for (let i = 0; i < n && q.length >= 3; i++) { const a = conv[i], b = conv[(i + 1) % n]; let nr = { x: -(b.y - a.y), y: b.x - a.x }; if ((cx - a.x) * nr.x + (cy - a.y) * nr.y < 0) nr = { x: -nr.x, y: -nr.y }; q = kzHalf(q, nr, a); } return q; }
+function kzIn(p, Z, pad) { const P = Z.pts, n = P.length; if (n < 3) return false; let cx = 0, cy = 0; for (const q of P) { cx += q.x / n; cy += q.y / n; } for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n]; let nr = { x: -(b.y - a.y), y: b.x - a.x }; const l = Math.hypot(nr.x, nr.y) || 1; nr = { x: nr.x / l, y: nr.y / l }; if ((cx - a.x) * nr.x + (cy - a.y) * nr.y < 0) nr = { x: -nr.x, y: -nr.y }; if ((p.x - a.x) * nr.x + (p.y - a.y) * nr.y < -pad) return false; } return true; }
 /* glavni proračun jedne etaže. out = rezultat C.build, E = postavke etaže (floor.energija), P = postavke projekta */
 function calcFloor(out, E, P, north, opts) {
   opts = opts || {};
@@ -62,6 +70,8 @@ function calcFloor(out, E, P, north, opts) {
   const cellRoom = c => { const comp = R.id[c]; return comp >= 0 && R.map.has(comp) ? R.map.get(comp) : -1; };
   const T = new Int16Array(N), RI = new Int16Array(N).fill(-1); // T: -2 zid, -1 vani, ≥0 prostorija; RI: prostorija i kad je „vanjski prostor”
   for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { const c = i * ny + j; if (g.at(i, j)) T[c] = -2; else { const r = cellRoom(c); RI[c] = r; T[c] = r >= 0 && rooms[r].kind !== 'vanjski' ? r : -1; } }
+  for (const k of out.kosi || []) { const T1 = kzHalf([k.Pc, k.Rv, k.Qc], { x: -k.nN.x, y: -k.nN.y }, k.fN); if (T1.length < 3) continue; const zb = kzHull(T1).bb, fr = k.farRoom >= 0 && rooms[k.farRoom] ? k.farRoom : -1; /* v3.00: dio iza kosog zida pripada prostoriji s druge strane (ili je vani) */
+    for (let i = 0; i < nx; i++) { const cx = (xs[i] + xs[i + 1]) / 2; if (cx < zb.x0 || cx > zb.x1) continue; for (let j = 0; j < ny; j++) { const cy = (ys[j] + ys[j + 1]) / 2, c = i * ny + j; if (cy < zb.y0 || cy > zb.y1 || T[c] === -2) continue; if (!kzIn({ x: cx, y: cy }, { pts: T1 }, 0)) continue; RI[c] = fr; T[c] = fr >= 0 && rooms[fr].kind !== 'vanjski' ? fr : -1; } } }
   const heated = r => r >= 0 && rooms[r].kind === 'grijano';
   const Z = new Uint8Array(N), OWN = new Int16Array(N).fill(-1);
   for (let c = 0; c < N; c++) if (T[c] >= 0 && heated(T[c])) { Z[c] = 1; OWN[c] = T[c]; }
@@ -102,6 +112,21 @@ function calcFloor(out, E, P, north, opts) {
       else edges.push({ o: 'H', nxs: 0, nys: dj, at: dj > 0 ? ys[j + 1] : ys[j], s0: xs[i], s1: xs[i + 1], cls, prt });
     }
   }
+  /* v3.00: kosi zid – rubovi uz virtualni pravi kut se brišu, pročelje ide po kosom licu (vlastita strana svijeta), površina etaže do lica */
+  const KZ = [];
+  for (const k of out.kosi || []) { const nearR = (k.nearRooms || []).filter(r => r >= 0 && rooms[r]), farR = k.farRoom >= 0 && rooms[k.farRoom] ? [k.farRoom] : [], hA = nearR.some(heated), hB = farR.some(heated); let ch, on, cls, rIn;
+    if (k.ext) { const inR = k.ref > 0 ? nearR : farR; if (!inR.some(heated)) continue; ch = k.ref > 0 ? k.rCh : k.nearCh; on = k.outN; cls = 'ext'; rIn = inR.find(heated); }
+    else { if (hA === hB) continue; const clsK = r => r == null || r < 0 || !rooms[r] || rooms[r].kind === 'vanjski' ? 'ext' : rooms[r].kind; if (hA) { ch = k.rCh; on = { x: -k.nN.x, y: -k.nN.y }; cls = clsK(farR[0]); rIn = nearR.find(heated); } else { ch = k.nearCh; on = k.nN; cls = clsK(nearR[0]); rIn = farR[0]; } }
+    if (!ch || !on) continue; const zone = kzHull([k.Pc, k.Rv, k.Qc].concat(k.poly)), prt = rIn != null && rIn >= 0 ? roomPart[rIn] : 0;
+    for (let e = edges.length - 1; e >= 0; e--) { const g = edges[e], mp = g.o === 'V' ? { x: g.at, y: (g.s0 + g.s1) / 2 } : { x: (g.s0 + g.s1) / 2, y: g.at }; if (kzIn(mp, zone, 0.3)) edges.splice(e, 1); }
+    for (const [a, b, c0] of [[ch[0], ch[1], k.Pc], [ch[2], ch[3], k.Qc]]) { const H = Math.abs(a.y - b.y) < 0.05, V0 = Math.abs(a.x - b.x) < 0.05, L = Math.hypot(b.x - a.x, b.y - a.y); if (L < 0.5 || (!H && !V0)) continue;
+      const e2 = H ? { o: 'H', nxs: 0, nys: Math.sign(a.y - c0.y) || Math.sign(on.y) || 1, at: a.y, s0: Math.min(a.x, b.x), s1: Math.max(a.x, b.x), cls, prt } : { o: 'V', nxs: Math.sign(a.x - c0.x) || Math.sign(on.x) || 1, nys: 0, at: a.x, s0: Math.min(a.y, b.y), s1: Math.max(a.y, b.y), cls, prt };
+      for (const g of edges) { if (g.o !== e2.o || g.nxs !== e2.nxs || g.nys !== e2.nys || Math.abs(g.at - e2.at) > 0.05) continue; if (Math.abs(g.s1 - e2.s0) < 0.35) e2.s0 = g.s1; if (Math.abs(g.s0 - e2.s1) < 0.35) e2.s1 = g.s0; } /* nastavak pročelja do kosog zida */
+      e2.at = edges.find(g => g.o === e2.o && g.nxs === e2.nxs && g.nys === e2.nys && Math.abs(g.at - e2.at) <= 0.05 && (Math.abs(g.s1 - e2.s0) < 0.01 || Math.abs(g.s0 - e2.s1) < 0.01)) ? edges.find(g => g.o === e2.o && g.nxs === e2.nxs && g.nys === e2.nys && Math.abs(g.at - e2.at) <= 0.05 && (Math.abs(g.s1 - e2.s0) < 0.01 || Math.abs(g.s0 - e2.s1) < 0.01)).at : e2.at; edges.push(e2); }
+    /* bruto površina etaže u zoni: do lica kosog zida */
+    let gA = 0; for (let i = 0; i < nx; i++) { if (xs[i + 1] < zone.bb.x0 || xs[i] > zone.bb.x1) continue; for (let j = 0; j < ny; j++) { if (ys[j + 1] < zone.bb.y0 || ys[j] > zone.bb.y1 || !Z[i * ny + j]) continue; gA += kzArea(kzClip(zone.pts, [{ x: xs[i], y: ys[j] }, { x: xs[i + 1], y: ys[j] }, { x: xs[i + 1], y: ys[j + 1] }, { x: xs[i], y: ys[j + 1] }])); } }
+    const inPart = kzHalf(zone.pts, { x: -on.x, y: -on.y }, ch[1]), tA = inPart.length >= 3 ? kzArea(inPart) : 0; AZ += tA - gA; PA[prt].AZ += tA - gA;
+    KZ.push({ k, ch, on, cls, prt, rIn }); }
   // spajanje rubova u dijelove pročelja
   edges.sort((p, q) => p.o.localeCompare(q.o) || (p.nxs + p.nys) - (q.nxs + q.nys) || p.at - q.at || p.cls.localeCompare(q.cls) || p.prt - q.prt || p.s0 - q.s0);
   const segs = [];
@@ -126,6 +151,7 @@ function calcFloor(out, E, P, north, opts) {
         const rk = Object.keys(tally).sort((x, y) => tally[y] - tally[x])[0];
         ns.push(Object.assign({}, s, { s0: a, s1: b, pkey, np, off0: Math.round(pts[k] * 10) / 10, lab: pn + (np > 1 ? String.fromCharCode(97 + k) : ''), roomName: rk != null && rooms[rk] ? rooms[rk].name : '', cutInfo: info })); } }
     segs.splice(0, segs.length, ...ns); }
+  for (const z of KZ) { const a = z.ch[1], b = z.ch[2], L = Math.hypot(b.x - a.x, b.y - a.y); if (L < 1) continue; const nl = Math.hypot(z.on.x, z.on.y) || 1; segs.push({ o: 'D', nxs: z.on.x / nl, nys: z.on.y / nl, at: 0, s0: 0, s1: L, p0: a, p1: b, cls: z.cls, prt: z.prt, pkey: 'k:' + z.k.key, np: 1, kosi: true, roomName: z.rIn != null && rooms[z.rIn] ? rooms[z.rIn].name : '' }); z.seg = segs.at(-1); } /* v3.00: kosi zid */
   PARTS.forEach((P2, i) => { Object.assign(P2, PA[i]); P2.bbox = { x0: PA[i].x0, x1: PA[i].x1, y0: PA[i].y0, y1: PA[i].y1 }; });
   const Hh = PARTS[0].Hh, kosi = PARTS[0].kosi, Hwall = PARTS[0].Hwall;
   const ukop = E.ukop || {}, dU = Math.max(0, num(ukop.d, 0)), uStrane = ukop.strane || [];
@@ -167,6 +193,11 @@ function calcFloor(out, E, P, north, opts) {
     if (seg) seg.Aotv = (seg.Aotv || 0) + rec.A;
     ops.push(rec);
   }
+  for (const z of KZ) for (const o of z.k.ops || []) { const seg = z.seg; if (!seg || !(o.w > 0)) continue; const key = 'kz:' + o.id, ov = ovO[key] || {}, rn = z.rIn != null && rooms[z.rIn] ? rooms[z.rIn].name.toLowerCase() : '';
+    let kind = ov.vrsta || (o.t === 'prozor' ? 'prozor' : z.cls !== 'ext' ? 'negrijano' : /(ulaz|hodnik|predsob|vjetrobran)/.test(rn) ? 'ulazna' : 'balkonska'); const hDef = kind === 'prozor' ? num(D.hProzor, 140) : kind === 'balkonska' ? num(D.hBalk, 220) : num(D.hVrata, 205), h = num(ov.h, null) || o.h || hDef, hEst = !(num(ov.h, null) || o.h);
+    const isWin = kind === 'prozor', pDef = isWin ? num(D.pProzor, 90) : 0, par = ov.p != null && ov.p !== '' ? num(ov.p, pDef) : o.p != null ? o.p : pDef, krila = num(ov.krila, 0) || (o.dvo ? 2 : isWin && o.w >= num(D.dvokrilniOd, 110) ? 2 : 1);
+    const rec = { nxs: seg.nxs, nys: seg.nys, p: par, pEst: isWin && ov.p == null && o.p == null, krila, x: o.mid.x, y: o.mid.y, key, kind, w: o.w, h, hEst, A: o.w * h, strana: z.cls === 'ext' && kind !== 'negrijano' ? seg.strana : '—', cls: z.cls, seg: seg.n, okvir: ov.okvir || D.okvir || '', staklo: ov.staklo || D.staklo || '', roleta: ov.roleta != null ? !!ov.roleta : !!D.roleta, room: z.rIn != null && rooms[z.rIn] ? rooms[z.rIn].name : '', kosi: true };
+    seg.Aotv = (seg.Aotv || 0) + rec.A; ops.push(rec); } /* v3.00: prozori i vrata na kosom zidu */
   for (const k of E.krovni || []) { const w = num(k.w, 0), h = num(k.h, 0), n = Math.max(1, Math.round(num(k.n, 1))); if (w > 0 && h > 0) ops.push({ key: 'krovni', kind: 'krovni', w, h, n, A: w * h * n, strana: k.strana || '—', cls: 'ext', okvir: k.okvir || D.okvir || '', staklo: k.staklo || D.staklo || '', roleta: !!k.roleta, manual: true }); }
   // retci rezultata (cm² → m² na kraju)
   const rows = [], add = (el, str, A, note) => { if (A > 0.5) rows.push({ el, strana: str || '—', A, note: note || '' }); };
@@ -194,7 +225,7 @@ function calcFloor(out, E, P, north, opts) {
   for (const r of E.dodatno || []) { const A = num(r.A, 0) * 1e4; if (A > 0 && EL[r.el]) add(r.el, r.strana || '—', A, 'ručno'); }
   const Ak = rooms.filter(r => r.kind === 'grijano').reduce((a, r) => a + r.area, 0), Aall = rooms.reduce((a, r) => a + r.area, 0);
   const Ve = VeSum; /* po dijelovima: potkrovlje do nadzida + prostor pod krovom */
-  return { rooms, segs, ops, rows, AZ, Ak, Aall, Ve, Vroof, Hh, Hwall, Ptlo, bbox: { x0, x1, y0, y1 }, parts: PARTS.map((P2, i) => ({ i, name: P2.name, E: P2.E, AZ: P2.AZ, bbox: P2.bbox, Hh: P2.Hh, Hwall: P2.Hwall, kosi: P2.kosi, rooms: i ? P2.rooms : null })), roomPart, Z, T, RI, OWN, grid: g };
+  return { kosi: (out.kosi || []).map(k => ({ poly: k.fill && k.fill.length ? k.fill : [k.poly], heated: KZ.some(z => z.k === k) || (k.nearRooms || []).concat(k.farRoom >= 0 ? [k.farRoom] : []).some(heated) })), rooms, segs, ops, rows, AZ, Ak, Aall, Ve, Vroof, Hh, Hwall, Ptlo, bbox: { x0, x1, y0, y1 }, parts: PARTS.map((P2, i) => ({ i, name: P2.name, E: P2.E, AZ: P2.AZ, bbox: P2.bbox, Hh: P2.Hh, Hwall: P2.Hwall, kosi: P2.kosi, rooms: i ? P2.rooms : null })), roomPart, Z, T, RI, OWN, grid: g };
 }
 /* zbroj za cijelu zgradu: po elementu i strani svijeta */
 function summarize(floorsRes) {

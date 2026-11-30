@@ -373,6 +373,9 @@ function blkMain(id) { return app.items().find(o => o.blk && o.blk.id === id && 
 function blkWall(p) {
   const m = geoM(); if (!m) return null; const th = m.theta || 0, q = C.rotP(p, -th), E = m.E; let w = null, bd = Math.max(3 * E, Math.min(36 / app.scale(), 6 * E));
   for (const x of m.walls) { if (x.view) continue; const u = x.o === 'H' ? q.x : q.y, v = x.o === 'H' ? q.y : q.x; if (u < x.e0 - E || u > x.e1 + E) continue; const d = Math.abs(v - x.c); if (d < bd) { bd = d; w = x; } }
+  { let K0 = null, kd = bd; for (const K of m.kosi || []) { const dx = K.q.x - K.p.x, dy = K.q.y - K.p.y, l2 = dx * dx + dy * dy || 1, t = ((q.x - K.p.x) * dx + (q.y - K.p.y) * dy) / l2; if (t < 0.03 || t > 0.97) continue; const d = Math.hypot(q.x - K.p.x - t * dx, q.y - K.p.y - t * dy); if (d < kd) { kd = d; K0 = { K, t }; } }
+    if (K0) { const K = K0.K, pr = { x: K.p.x + (K.q.x - K.p.x) * K0.t, y: K.p.y + (K.q.y - K.p.y) * K0.t }, sd = Math.sign((q.x - K.p.x) * K.n.x + (q.y - K.p.y) * K.n.y) || 1; /* v3.00: prozor/vrata na kosom zidu */
+      return { w: null, kosi: K.id, c: C.rotP(pr, th), dv: C.rotP(K.d, th), nv: C.rotP(K.n, th), side: sd, E, e0: C.rotP(K.p, th), e1: C.rotP(K.q, th), o: 'D' }; } }
   if (!w) return null; const u = w.o === 'H' ? q.x : q.y, v = w.o === 'H' ? q.y : q.x;
   const dv = C.rotP(w.o === 'H' ? { x: 1, y: 0 } : { x: 0, y: 1 }, th), nv = C.rotP(w.o === 'H' ? { x: 0, y: 1 } : { x: 1, y: 0 }, th), c = C.rotP(w.o === 'H' ? { x: u, y: w.c } : { x: w.c, y: u }, th);
   const e0 = C.rotP(w.o === 'H' ? { x: w.e0, y: w.c } : { x: w.c, y: w.e0 }, th), e1 = C.rotP(w.o === 'H' ? { x: w.e1, y: w.c } : { x: w.c, y: w.e1 }, th);
@@ -458,6 +461,7 @@ function blkQuickClose() { const q = $('blkQuick'); if (q) q.remove(); }
 /* najbliži ugao s obje strane prozora/vrata: kraj zida ili spoj s poprečnim zidom (sobni ugao) */
 function blkCorner(B, side, ws) { if (ws === undefined) ws = B.odWs || 0; /* v2.68: ws = strana zida s koje se mjeri (±1), 0 = bilo koja */
   const m = geoM(); if (!m) return side > 0 ? B.e1 : B.e0; const th = m.theta || 0, E = m.E, q = C.rotP(B.c, -th), s = B.s || blkScale(B), W = blkW(B, s);
+  { const dq = C.rotP(B.dv, -th); for (const K of m.kosi || []) { const dx = K.q.x - K.p.x, dy = K.q.y - K.p.y, l2 = dx * dx + dy * dy || 1, t = ((q.x - K.p.x) * dx + (q.y - K.p.y) * dy) / l2; if (t < 0 || t > 1 || Math.hypot(q.x - K.p.x - t * dx, q.y - K.p.y - t * dy) > 2 * E) continue; const fw = (dq.x * dx + dq.y * dy) > 0; return C.rotP((side > 0) === fw ? K.q : K.p, th); } } /* v3.00: prozor na kosom zidu – kut je kraj kosog zida */
   const o = Math.abs(C.rotP(B.dv, -th).x) > 0.7 ? 'H' : 'V', uc = o === 'H' ? q.x : q.y, vc = o === 'H' ? q.y : q.x;
   let w = null, bd = 3 * E; for (const x of m.walls) { if (x.view || x.o !== o || uc < x.e0 - E || uc > x.e1 + E) continue; const d = Math.abs(vc - x.c); if (d < bd) { bd = d; w = x; } }
   if (!w) return side > 0 ? B.e1 : B.e0;

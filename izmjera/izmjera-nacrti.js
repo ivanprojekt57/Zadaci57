@@ -53,6 +53,7 @@ function planItem(out, name) {
     const X = x => ox + (x - x0) * MMcm, Y = y => oy - 7 - (y - y0) * MMcm, P = p => [X(p.x), Y(p.y)];
     S.T(ox, oy - 3.5, 2.5, name, { i: 1, b: 1, lay: 'NASLOV' });
     const g = out.grid; if (g) for (let i = 0; i < g.nx; i++) { let j = 0; while (j < g.ny) { if (!g.at(i, j)) { j++; continue; } let j1 = j; while (j1 + 1 < g.ny && g.at(i, j1 + 1)) j1++; S.F([[X(g.xs[i]), Y(g.ys[j])], [X(g.xs[i + 1]), Y(g.ys[j])], [X(g.xs[i + 1]), Y(g.ys[j1 + 1])], [X(g.xs[i]), Y(g.ys[j1 + 1])]], 0.82); j = j1 + 1; } }
+    for (const kz of out.kosi || []) for (const pg of kz.fill || []) S.F(pg.map(P), 0.82); /* v3.00: kosi zid */
     for (const l of out.lines) { const G = TL_GRP[l.layer]; if (G) S.L(P(l.a), P(l.b), G[1], { lay: l.layer, dash: G[2] }); }
     for (const a of out.arcs) { const G = TL_GRP[a.layer]; if (!G) continue; let s0 = Math.atan2(a.from.y - a.c.y, a.from.x - a.c.x), e0 = Math.atan2(a.to.y - a.c.y, a.to.x - a.c.x), d = e0 - s0; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
       let q = null; for (let i = 0; i <= 20; i++) { const t = s0 + d * i / 20, p = { x: a.c.x + a.r * Math.cos(t), y: a.c.y + a.r * Math.sin(t) }; if (q) S.L(P(q), P(p), G[1], { lay: a.layer }); q = p; } }

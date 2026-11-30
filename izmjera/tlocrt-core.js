@@ -195,6 +195,19 @@ function mainStrokeIdx(strokes, labelPts) {
   }
   return { idx: keep.slice().sort((a, b) => a - b), far };
 }
+/* v3.00: je li točka izvan zgrade (zidovi kao crte, praznine u zidu ne propuštaju) */
+function floodOut(ws, E) { let xs = [], ys = [];
+  for (const w of ws) { if (w.o === 'V') { xs.push(w.c); ys.push(w.e0, w.e1); } else { ys.push(w.c); xs.push(w.e0, w.e1); } }
+  const uq = a => { a.sort((p, q) => p - q); const r = []; for (const v of a) if (!r.length || v - r[r.length - 1] > 0.05) r.push(v); return r; };
+  xs = uq(xs); ys = uq(ys); if (xs.length < 2 || ys.length < 2) return () => true;
+  xs.unshift(xs[0] - 5 * E); xs.push(xs[xs.length - 1] + 5 * E); ys.unshift(ys[0] - 5 * E); ys.push(ys[ys.length - 1] + 5 * E);
+  const nx = xs.length - 1, ny = ys.length - 1, near = (a, v) => { let b = 0, bd = Infinity; a.forEach((x, k) => { const d = Math.abs(x - v); if (d < bd) { bd = d; b = k; } }); return b; };
+  const bX = new Uint8Array((nx + 1) * ny), bY = new Uint8Array(nx * (ny + 1));
+  for (const w of ws) { if (w.o === 'V') { const i = near(xs, w.c); for (let j = 0; j < ny; j++) { const yc = (ys[j] + ys[j + 1]) / 2; if (yc > w.e0 && yc < w.e1) bX[i * ny + j] = 1; } } else { const j = near(ys, w.c); for (let i = 0; i < nx; i++) { const xc = (xs[i] + xs[i + 1]) / 2; if (xc > w.e0 && xc < w.e1) bY[i * (ny + 1) + j] = 1; } } }
+  const out = new Uint8Array(nx * ny), stk = [0]; out[0] = 1;
+  while (stk.length) { const k = stk.pop(), i = Math.floor(k / ny), j = k % ny, go = (a, b, bl) => { if (a < 0 || b < 0 || a >= nx || b >= ny || bl) return; const kk = a * ny + b; if (out[kk]) return; out[kk] = 1; stk.push(kk); };
+    go(i + 1, j, bX[(i + 1) * ny + j]); go(i - 1, j, bX[i * ny + j]); go(i, j + 1, bY[i * (ny + 1) + j + 1]); go(i, j - 1, bY[i * (ny + 1) + j]); }
+  return p => { let i = -1, j = -1; for (let k = 0; k < nx; k++) if (p.x >= xs[k] && p.x < xs[k + 1]) { i = k; break; } for (let k = 0; k < ny; k++) if (p.y >= ys[k] && p.y < ys[k + 1]) { j = k; break; } return i < 0 || j < 0 ? true : !!out[i * ny + j]; }; }
 function analyze(floor, opts) {
   opts = opts || {};
   const items = floor.items || [];
@@ -210,7 +223,7 @@ function analyze(floor, opts) {
   const labPts = texts.map(t => ({ x: t.x, y: t.y })).concat(raw.kote.filter(st => st.length).map(st => { const b = bbox(st); return { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 }; }));
   const mainSet = mainStrokeIdx(raw.nacrt, labPts), mainIdx = mainSet.idx, far = mainSet.far; /* v2.37: mjerilo tolerancija samo iz glavne skupine crta */
   const bb0 = bbox(mainIdx.flatMap(i => raw.nacrt[i])), D0 = Math.max(bb0.w, bb0.h, 1);
-  const theta = dominantAngle(raw.nacrt, D0 * 0.012);
+  const theta = (() => { const nIt = (items || []).filter(o => o && o.layer === 'nacrt' && o.type !== 'text' && Array.isArray(o.pts) && o.pts.length > 1 && !isStBlk(o)), st = raw.nacrt.filter((_, i) => !(nIt[i] && Array.isArray(nIt[i].kosi) && nIt[i].kosi.length)); return dominantAngle(st.length >= 2 ? st : raw.nacrt, D0 * 0.012); })(); /* v3.00: ručno označeni kosi zidovi ne zakreću crtež */
   const R = p => rotP(p, -theta);
   const sk = { nacrt: raw.nacrt.map(s => s.map(R)), kote: raw.kote.map(s => s.map(R)), opisi: raw.opisi.map(s => s.map(R)), pogled: raw.pogled.map(s => s.map(R)) };
   const nb = bbox(mainIdx.flatMap(i => sk.nacrt[i])), D0b = Math.max(nb.w, nb.h, 1);
@@ -232,7 +245,7 @@ function analyze(floor, opts) {
   /* --- rastavljanje poteza na ravne dijelove i lukove --- */
   const segs = [], arcs = [], diag = [], circles = [];
   // sloj Pogled (balkon, terasa, vanjske stube): ide istim ravnanjem, ali postaje linija, ne zid
-  const winBlk = new Map(), doorBlk = new Set(), zubK = new Map(), zubG = new Map(); /* zubK: potez označen alatom Zub/niša → 'izb' (izbočenje: stup, dimnjak) ili 'nisa' */ (items || []).filter(o => o && o.layer === 'nacrt' && o.type !== 'text' && Array.isArray(o.pts) && o.pts.length > 1 && !isStBlk(o)).forEach((o, i) => { if (o.blk && o.blk.t === 'prozor') winBlk.set(i, o.blk.id || i); if (o.blk && !o.blk.t && o.blk.id) doorBlk.add(i); if (o.blk && o.blk.t === 'vrata') doorBlk.add(i); if (o.zub) { zubK.set(i, o.zub); if (o.zubId) zubG.set(i, o.zubId); } });
+  const winBlk = new Map(), doorBlk = new Set(), zubK = new Map(), zubG = new Map(), kosiMk = new Map(); /* zubK: potez označen alatom Zub/niša → 'izb' (izbočenje: stup, dimnjak) ili 'nisa' */ (items || []).filter(o => o && o.layer === 'nacrt' && o.type !== 'text' && Array.isArray(o.pts) && o.pts.length > 1 && !isStBlk(o)).forEach((o, i) => { if (o.blk && o.blk.t === 'prozor') winBlk.set(i, o.blk.id || i); if (o.blk && !o.blk.t && o.blk.id) doorBlk.add(i); if (o.blk && o.blk.t === 'vrata') doorBlk.add(i); if (o.zub) { zubK.set(i, o.zub); if (o.zubId) zubG.set(i, o.zubId); } if (Array.isArray(o.kosi) && o.kosi.length) kosiMk.set(i, o.kosi.filter(q => q && Number.isFinite(q.x) && Number.isFinite(q.y)).map(R)); });
   const strokesAll = sk.nacrt.map(st => ({ st, view: false })).concat(sk.pogled.map(st => ({ st, view: true })));
   strokesAll.forEach(({ st, view }, si) => {
     if (pathLen(st) < E * 0.8) return;
@@ -289,18 +302,20 @@ function analyze(floor, opts) {
         const L = hyp(b.x - a.x, b.y - a.y);
         const ang = Math.atan2(b.y - a.y, b.x - a.x);
         const dh = Math.abs(angDiff(2 * ang, 0)) / 2, dv = Math.abs(angDiff(2 * ang, Math.PI)) / 2;
-        const o = dh < 20 * DEG ? 'H' : dv < 20 * DEG ? 'V' : 'D';
+        let o = dh < 20 * DEG ? 'H' : dv < 20 * DEG ? 'V' : 'D';
+        const mk = !view && kosiMk.get(si), kf = !!(mk && L >= 1.5 * E && Math.min(dh, dv) > 0.8 * DEG && mk.some(q => distToSeg(q, a, b) < 2.5 * E)); /* v3.00: zid koji je korisnik označio kao kosi (blago ukoso) */
+        if (kf) o = 'D';
         const prev = parts.at(-1);
-        if (prev && o !== 'D' && (prev.o === o || (L < E * 1.2 && prev.o !== 'D'))) { prev.i1 = i1; continue; }
-        if (prev && o === 'D' && L < E * 1.2 && prev.o !== 'D') { prev.i1 = i1; continue; }
-        parts.push({ o, i0, i1 });
+        if (prev && !prev.kf && !kf && o !== 'D' && (prev.o === o || (L < E * 1.2 && prev.o !== 'D'))) { prev.i1 = i1; continue; }
+        if (prev && !prev.kf && !kf && o === 'D' && L < E * 1.2 && prev.o !== 'D') { prev.i1 = i1; continue; }
+        parts.push({ o, i0, i1, kf });
       }
       for (const pr of parts) {
         const part = pts.slice(pr.i0, pr.i1 + 1), a = part[0], b = part.at(-1);
         const L = hyp(b.x - a.x, b.y - a.y); if (L < E * 1.2) continue;
         if (pr.o === 'H') { const c = part.reduce((s, p) => s + p.y, 0) / part.length; segs.push({ o: 'H', c, a0: Math.min(a.x, b.x), a1: Math.max(a.x, b.x), stroke: si, p0: a, p1: b, view, dv: part.reduce((m, p) => Math.max(m, Math.abs(p.y - c)), 0) }); }
         else if (pr.o === 'V') { const c = part.reduce((s, p) => s + p.x, 0) / part.length; segs.push({ o: 'V', c, a0: Math.min(a.y, b.y), a1: Math.max(a.y, b.y), stroke: si, p0: a, p1: b, view, dv: part.reduce((m, p) => Math.max(m, Math.abs(p.x - c)), 0) }); }
-        else { part.view = view; part.stroke = si; diag.push(part); }
+        else { part.view = view; part.stroke = si; if (pr.kf) part.kf = true; diag.push(part); }
       }
     }
   });
@@ -501,6 +516,20 @@ function analyze(floor, opts) {
   });
   const wallSegs = segs.filter(s => !s.leaf && !s.stair && !s.box && !s.niche && !s.col);
   if (!wallSegs.length) throw Error('Nisu pronađeni ravni zidovi na sloju Nacrt.');
+  /* v3.00: kosi zidovi – crta vidljivo ukoso (više od 20°) od kuta do kuta, ili zid koji je korisnik označio kao kosi (alat Kosi zid) */
+  const kosi = [];
+  { const arcSt = new Set(arcs.map(a => a.stroke)), ends = [];
+    for (const s of wallSegs) if (!s.view && !s.obj) for (const k of [0, 1]) ends.push(segEnd(s, k));
+    const inCol = p => columns.some(cl => p.x > cl.bb.x0 - E && p.x < cl.bb.x1 + E && p.y > cl.bb.y0 - E && p.y < cl.bb.y1 + E);
+    const C0 = diag.filter(d => !d.view && !d.stairArrow && !winBlk.has(d.stroke) && !doorBlk.has(d.stroke) && !zubK.has(d.stroke) && !arcSt.has(d.stroke) && d.length >= 2)
+      .map(d => ({ p: d[0], q: d.at(-1), stroke: d.stroke, manual: !!d.kf, pts: d }))
+      .filter(c => { const L = hyp(c.p.x - c.q.x, c.p.y - c.q.y); if (L < (c.manual ? 1.5 : 3) * E || (inCol(c.p) && inCol(c.q))) return false; let dv = 0; for (const z of c.pts) dv = Math.max(dv, distToSeg(z, c.p, c.q)); return dv < Math.max(E, 0.06 * L); });
+    const onSeg = pt => wallSegs.some(s => !s.view && !s.obj && (s.o === 'H' ? Math.abs(pt.y - s.c) < 1.5 * E && pt.x > s.a0 - E && pt.x < s.a1 + E : Math.abs(pt.x - s.c) < 1.5 * E && pt.y > s.a0 - E && pt.y < s.a1 + E));
+    const att = (c, pt) => ends.some(e => hyp(e.x - pt.x, e.y - pt.y) < 2.5 * E) || onSeg(pt) || C0.some(o => o !== c && [o.p, o.q].some(e => hyp(e.x - pt.x, e.y - pt.y) < 2.5 * E));
+    for (const c of C0) if (c.manual || (att(c, c.p) && att(c, c.q))) { c.id = kosi.length; kosi.push(c); }
+    for (const K of kosi) for (let k = diag.length - 1; k >= 0; k--) if (diag[k] === K.pts) diag.splice(k, 1); }
+  const kNear = pt => kosi.some(K => hyp(K.p.x - pt.x, K.p.y - pt.y) < 2.5 * E || hyp(K.q.x - pt.x, K.q.y - pt.y) < 2.5 * E);
+  const kOnSeg = pt => kosi.find(K => !(hyp(K.p.x - pt.x, K.p.y - pt.y) < 2.5 * E || hyp(K.q.x - pt.x, K.q.y - pt.y) < 2.5 * E) && distToSeg(pt, K.p, K.q) < 2 * E) || null;
 
   /* --- linije zidova (grupiranje po koordinati) i neprekinuti dijelovi --- */
   const lines = { H: [], V: [] };
@@ -552,6 +581,7 @@ function analyze(floor, opts) {
   function snapEnd(o, c, e, view, other) { // kraj zida (orijentacija o, linija c, koordinata kraja e) → najbliža okomita linija
     let best = null, bd = 3.5 * E;
     for (const P of lines[perp(o)]) { if (P.view && !view) continue; const d = Math.abs(P.c - e); if (other != null && Math.abs(P.c - other) < d) continue; /* kratki komad zida (npr. 10 cm do prozora): kraj se ne lijepi za zid na drugom kraju */ if (d <= bd && spans(P, c, 3.5 * E)) { bd = d; best = P; } }
+    if (best && !view && bd > 1.0 * E && kosi.length) { const ep = o === 'H' ? { x: e, y: c } : { x: c, y: e }; if (kNear(ep) || kOnSeg(ep)) return null; } /* v3.00: kraj zida na kosom zidu se ne lijepi za okomiti zid */
     return best;
   }
   /* zidovi = dijelovi na istoj liniji spojeni preko otvora */
@@ -564,7 +594,8 @@ function analyze(floor, opts) {
         const g0 = cur.s1 ? cur.s1.c : cur.a1, g1 = r.s0 ? r.s0.c : r.a0, gap = g1 - g0;
         const crossing = lines[perp(o)].some(P => !P.view && P.c > g0 + E && P.c < g1 - E && spans(P, L.c, 0.5 * E));
         const bounded = cur.s1 && r.s0 && cur.s1 !== r.s0 && !cur.s1.view && !r.s0.view && spans(cur.s1, L.c, 0.5 * E) && spans(r.s0, L.c, 0.5 * E) && gap > 4 * E; /* v2.41: s obje strane kraj na poprečnom zidu (hodnik između dvije sobe) – nije otvor, nego dva zida */
-        if (!L.view && gap <= maxGap && !crossing && !bounded) { if (gap > E * 0.8) cur.gaps.push({ s0: g0, s1: g1 }); cur.a1 = r.a1; cur.s1 = r.s1; continue; }
+        const kGap = !L.view && kosi.length && [cur.a1, r.a0].some(e => { const ep = o === 'H' ? { x: e, y: L.c } : { x: L.c, y: e }; return kNear(ep) || kOnSeg(ep); }); /* v3.00: praznina zatvorena kosim zidom nije otvor */
+        if (!L.view && gap <= maxGap && !crossing && !bounded && !kGap) { if (gap > E * 0.8) cur.gaps.push({ s0: g0, s1: g1 }); cur.a1 = r.a1; cur.s1 = r.s1; continue; }
         walls.push(cur);
       }
       cur = { o, line: L, a0: r.a0, a1: r.a1, s0: r.s0, s1: r.s1, gaps: [] };
@@ -576,6 +607,7 @@ function analyze(floor, opts) {
     if (k === 0 ? w.s0 : w.s1) continue;
     if (w.line.view) continue;
     const e = k === 0 ? w.a0 : w.a1, dir = k === 0 ? -1 : 1; let best = null, bd = maxGap;
+    if (kosi.length) { const ep = w.o === 'H' ? { x: e, y: w.line.c } : { x: w.line.c, y: e }; if (kNear(ep) || kOnSeg(ep)) continue; } /* v3.00: kraj na kosom zidu */
     for (const P of lines[perp(w.o)]) { if (P.view) continue; const d = (P.c - e) * dir; if (d > 0 && d < bd && spans(P, w.line.c, 1.5 * E)) { bd = d; best = P; } }
     if (best && bd <= 3.5 * E) { if (k === 0) w.s0 = best; else w.s1 = best; }
     else if (best && bd > 0.8 * E) {
@@ -606,6 +638,30 @@ function analyze(floor, opts) {
   const W = walls.filter(w => w.e1 - w.e0 > E * 0.8);
   for (const w of W) { const inn = w.line.segs.filter(sg => sg.a1 >= w.e0 - E && sg.a0 <= w.e1 + E); w.obj = inn.length > 0 && inn.every(sg => sg.obj); }
   W.forEach((w, i) => { w.id = i; w.view = !!w.line.view; });
+  /* v3.00: kosi zid – krajevi na krajevima zidova (kut), na zidu (T-spoj), na drugom kosom zidu ili slobodni; osi krajeva i virtualni pravi kut R */
+  for (const K of kosi) {
+    K.ax = [K.p, K.q].map((pt, e) => {
+      let best = null, bd = 2.5 * E;
+      for (const w of W) { if (w.view || w.obj) continue; for (const k of [0, 1]) { if (w.snapped[k]) continue; const ev = k ? w.e1 : w.e0, ep = w.o === 'H' ? { x: ev, y: w.c } : { x: w.c, y: ev }, d = hyp(ep.x - pt.x, ep.y - pt.y); if (d < bd) { bd = d; best = { w, k }; } } }
+      if (best) { const w = best.w; (w.kAt = w.kAt || [null, null])[best.k] = { K: K.id, e }; return { type: 'end', w: w.id, k: best.k, X: w.o === 'H' ? w.end[best.k] : w.lineAxis, Y: w.o === 'H' ? w.lineAxis : w.end[best.k] }; }
+      let tw = null, td = 1.5 * E; for (const w of W) { if (w.view || w.obj) continue; const u = w.o === 'H' ? pt.x : pt.y, v = w.o === 'H' ? pt.y : pt.x; if (u < w.e0 - E || u > w.e1 + E) continue; const d = Math.abs(v - w.c); if (d < td) { td = d; tw = w; } }
+      if (tw) { const al = tw.o === 'H' ? 'X' : 'Y', ai = freeAxis(al, tw.o === 'H' ? pt.x : pt.y); if (axes[al][ai].kind === 'end') axes[al][ai].kosi = true; return { type: 'T', w: tw.id, X: tw.o === 'H' ? ai : tw.lineAxis, Y: tw.o === 'H' ? tw.lineAxis : ai }; }
+      const shared = kosi.find(o => o !== K && o.ax && o.ax.some((a, j) => a && hyp((j ? o.q : o.p).x - pt.x, (j ? o.q : o.p).y - pt.y) < 2.5 * E));
+      if (shared) { const j = hyp(shared.p.x - pt.x, shared.p.y - pt.y) < hyp(shared.q.x - pt.x, shared.q.y - pt.y) ? 0 : 1; return { type: 'K', X: shared.ax[j].X, Y: shared.ax[j].Y }; }
+      return { type: 'free', X: freeAxis('X', pt.x), Y: freeAxis('Y', pt.y) }; });
+    K.p = { x: axes.X[K.ax[0].X].s, y: axes.Y[K.ax[0].Y].s }; K.q = { x: axes.X[K.ax[1].X].s, y: axes.Y[K.ax[1].Y].s };
+    /* virtualni kut: na produžetku zida koji završava na kosom zidu (odrezani ugao, trapez) */
+    const score = rc => { let sc = 0; K.ax.forEach((A, e) => { const pt = e ? K.q : K.p, Rp = rc === 1 ? { x: K.q.x, y: K.p.y } : { x: K.p.x, y: K.q.y }; if (A.type !== 'end' && A.type !== 'T') return; const w = W[A.w], on = w.o === 'H' ? Math.abs(Rp.y - w.c) < 0.5 * E : Math.abs(Rp.x - w.c) < 0.5 * E; if (!on) return; if (A.type === 'T') { sc += 0.5; return; } const dir = A.k ? 1 : -1, d = (w.o === 'H' ? Rp.x - pt.x : Rp.y - pt.y) * dir; if (d > 0.5 * E) sc += 1; }); return sc; };
+    { const s1 = score(1), s2 = score(2); if (s1 !== s2) K.rc = s2 > s1 ? 2 : 1; else { const bb = bbox(W.filter(w => !w.view && !w.obj).flatMap(w => w.o === 'H' ? [{ x: w.e0, y: w.c }, { x: w.e1, y: w.c }] : [{ x: w.c, y: w.e0 }, { x: w.c, y: w.e1 }])), cx = (bb.x0 + bb.x1) / 2, cy = (bb.y0 + bb.y1) / 2; K.rc = hyp(K.p.x - cx, K.q.y - cy) > hyp(K.q.x - cx, K.p.y - cy) ? 2 : 1; } } /* jednako: kut koji je dalje od sredine zgrade (izvana) */
+    K.R = K.rc === 1 ? { x: K.q.x, y: K.p.y } : { x: K.p.x, y: K.q.y }; K.Rax = K.rc === 1 ? { X: K.ax[1].X, Y: K.ax[0].Y } : { X: K.ax[0].X, Y: K.ax[1].Y };
+    K.vw = K.rc === 1 ? [{ o: 'H', c: K.p.y, e0: Math.min(K.p.x, K.R.x), e1: Math.max(K.p.x, K.R.x), e: 0 }, { o: 'V', c: K.q.x, e0: Math.min(K.R.y, K.q.y), e1: Math.max(K.R.y, K.q.y), e: 1 }]
+      : [{ o: 'V', c: K.p.x, e0: Math.min(K.p.y, K.R.y), e1: Math.max(K.p.y, K.R.y), e: 0 }, { o: 'H', c: K.q.y, e0: Math.min(K.R.x, K.q.x), e1: Math.max(K.R.x, K.q.x), e: 1 }];
+    const dx = K.q.x - K.p.x, dy = K.q.y - K.p.y, L = hyp(dx, dy) || 1; K.d = { x: dx / L, y: dy / L }; K.n = { x: -K.d.y, y: K.d.x }; if ((K.R.x - K.p.x) * K.n.x + (K.R.y - K.p.y) * K.n.y > 0) K.n = { x: -K.n.x, y: -K.n.y }; /* n: strana bez kuta R */
+    K.key = 'k:' + [rotP(K.p, theta), rotP(K.q, theta)].map(z => Math.round(z.x) + ',' + Math.round(z.y)).join(':');
+  }
+  /* zid koji završava na kosom zidu (pregrada do kosog vanjskog zida): kraj ide do kosog zida, a za prostorije se produži do virtualnog kuta */
+  for (const w of W) { if (w.view || w.obj || !kosi.length) continue; for (const k of [0, 1]) { if (w.snapped[k] || (w.kAt && w.kAt[k])) continue; const ev = k ? w.e1 : w.e0, ep = w.o === 'H' ? { x: ev, y: w.c } : { x: w.c, y: ev }, K = kOnSeg(ep); if (!K) continue;
+    const dir = k ? 1 : -1, vw = K.vw.find(v => v.o !== w.o && w.c > v.e0 + 0.3 * E && w.c < v.e1 - 0.3 * E && (v.c - ev) * dir > 0); (w.kOn = w.kOn || [null, null])[k] = { K: K.id, to: vw ? vw.c : null, toAx: vw ? (vw.o === 'V' ? (vw.e === 0 ? K.ax[0].X : K.ax[1].X) : (vw.e === 0 ? K.ax[0].Y : K.ax[1].Y)) : null }; } }
   /* vanjski zidovi: na barem jednoj strani nema drugog paralelnog zida */
   for (const w of W) {
     let ext = false;
@@ -613,14 +669,29 @@ function analyze(floor, opts) {
     for (const f of [0.15, 0.5, 0.85]) {
       const u = w.e0 + (w.e1 - w.e0) * f; let lo = false, hi = false;
       for (const q of W) { if (q === w || q.obj || q.view || q.o !== w.o || u < q.e0 - 0.5 * E || u > q.e1 + 0.5 * E) continue; if (q.c < w.c - E) lo = true; if (q.c > w.c + E) hi = true; }
+      for (const K of kosi) { const a = w.o === 'V' ? K.p.y : K.p.x, b = w.o === 'V' ? K.q.y : K.q.x; if (u < Math.min(a, b) + 0.3 * E || u > Math.max(a, b) - 0.3 * E || Math.abs(b - a) < 1e-6) continue; const t = (u - a) / (b - a), c = w.o === 'V' ? K.p.x + t * (K.q.x - K.p.x) : K.p.y + t * (K.q.y - K.p.y); if (c < w.c - E) lo = true; if (c > w.c + E) hi = true; } /* v3.00: kosi zid je zid s te strane */
       if (!lo || !hi) { ext = true; w.outSide = !lo ? -1 : 1; break; }
     }
     w.exterior = ext;
   }
+  /* v3.00: s koje strane kosog zida je prostorija (vanjski / unutarnji kosi zid, strana s koje se mjeri) */
+  if (kosi.length) { const vws = []; for (const K of kosi) for (const v of K.vw) vws.push(v); for (const w of W) if (w.kOn) for (const k of [0, 1]) { const o = w.kOn[k]; if (o && o.to != null) { const ev = k ? w.e1 : w.e0; vws.push({ o: w.o, c: w.c, e0: Math.min(ev, o.to), e1: Math.max(ev, o.to) }); } }
+    const isOut = floodOut(W.filter(w => !w.view && !w.obj).concat(vws), E);
+    for (const K of kosi) { const mid = { x: (K.p.x + K.q.x) / 2, y: (K.p.y + K.q.y) / 2 }, L = hyp(K.q.x - K.p.x, K.q.y - K.p.y), nearP = { x: mid.x + K.n.x * Math.min(1.5 * E, 0.2 * L), y: mid.y + K.n.y * Math.min(1.5 * E, 0.2 * L) };
+      const u1 = { x: K.R.x - K.p.x, y: K.R.y - K.p.y }, u2 = { x: K.R.x - K.q.x, y: K.R.y - K.q.y }, l1 = hyp(u1.x, u1.y) || 1, l2 = hyp(u2.x, u2.y) || 1, farC = { x: K.R.x + 1.5 * E * (u1.x / l1 + u2.x / l2), y: K.R.y + 1.5 * E * (u1.y / l1 + u2.y / l2) };
+      /* s druge strane virtualnog kuta: iza svake virtualne crte koja nije i stvarni zid */
+      const fs = K.vw.filter(v => !W.some(w => !w.view && !w.obj && w.o === v.o && Math.abs(w.c - v.c) < 0.5 * E && Math.min(w.e1, v.e1) - Math.max(w.e0, v.e0) > 0.5 * (v.e1 - v.e0))).map(v => { const mu = (v.e0 + v.e1) / 2, sg = v.o === 'H' ? Math.sign(v.c - mid.y) || 1 : Math.sign(v.c - mid.x) || 1; return v.o === 'H' ? { x: mu, y: v.c + sg * 1.2 * E } : { x: v.c + sg * 1.2 * E, y: mu }; });
+      K.nearOut = isOut(nearP); K.farOut = fs.length ? fs.every(isOut) : isOut(farC); K.ext = K.nearOut || K.farOut; K.ref = !K.nearOut ? 1 : !K.farOut ? -1 : 1; K.refPt = K.ref > 0 ? nearP : (fs.find(q => !isOut(q)) || farC); } }
+  /* v3.00: prozori i vrata iz bloka postavljeni na kosi zid */
+  const kosiBlk = new Set();
+  if (kosi.length) for (const o of items) { const B = o && o.layer === 'nacrt' && o.blk; if (!B || !B.main || !B.c || !B.dv || !(B.t === 'prozor' || B.t === 'vrata' || B.bk || B.kl)) continue; const c = R(B.c), d = R(B.dv), dl = hyp(d.x, d.y) || 1;
+    let bK = null, bd = 1.8 * E; for (const K of kosi) { const dd = distToSeg(c, K.p, K.q); if (dd < bd && Math.abs((d.x * K.d.x + d.y * K.d.y) / dl) > 0.8) { bd = dd; bK = K; } } if (!bK) continue;
+    const L = hyp(bK.q.x - bK.p.x, bK.q.y - bK.p.y) || 1, tau = Math.max(0, Math.min(1, ((c.x - bK.p.x) * bK.d.x + (c.y - bK.p.y) * bK.d.y) / L)), nr = B.nv ? R(B.nv) : null;
+    (bK.ops = bK.ops || []).push({ id: B.id, t: B.t === 'vrata' && !B.bk && !B.kl ? 'vrata' : B.t === 'prozor' ? 'prozor' : 'prolaz', tau, ws: (B.dW > 0 ? B.dW : 0) / L, w: B.w > 0 ? B.w : null, h: B.h > 0 ? B.h : null, p: B.p != null ? B.p : null, dvo: !!B.dvo, kl: !!B.kl, hinge: B.end, nside: nr ? Math.sign(nr.x * bK.n.x + nr.y * bK.n.y) : 0, od: Number.isFinite(B.od) && B.od >= 0 ? B.od : null, odEnd: B.end ? (Math.sign(d.x * bK.d.x + d.y * bK.d.y) || 1) * Math.sign(B.end) : 0 }); kosiBlk.add(B.id); }
   /* otvori iz prekida */
   const openings = [];
   for (const w of W) for (const g of w.gaps) openings.push({ wall: w.id, s0: g.s0, s1: g.s1, src: 'prekid', type: 'prolaz' });
-  for (const o of items) { if (!(o && o.layer === 'nacrt' && o.blk && o.blk.main && (o.blk.bk || o.blk.kl || o.blk.t === 'vrata') && o.blk.c && o.blk.dv)) continue; /* vrata / otvor bez krila / klizna iz bloka 🚪 */
+  for (const o of items) { if (!(o && o.layer === 'nacrt' && o.blk && o.blk.main && (o.blk.bk || o.blk.kl || o.blk.t === 'vrata') && o.blk.c && o.blk.dv) || kosiBlk.has(o.blk.id)) continue; /* vrata / otvor bez krila / klizna iz bloka 🚪 */
     const c = R(o.blk.c), d = R(o.blk.dv), ow = Math.abs(d.x) >= Math.abs(d.y) ? 'H' : 'V', u = ow === 'H' ? c.x : c.y, v = ow === 'H' ? c.y : c.x, hw = (o.blk.dW > 0 ? o.blk.dW : 30) / 2;
     let bw = null, bd = 3 * E; for (const w of W) { if (w.view || w.o !== ow || u < w.e0 - E || u > w.e1 + E) continue; const dd = Math.abs(v - w.c); if (dd < bd) { bd = dd; bw = w; } }
     if (bw && !o.blk.bk && !o.blk.kl && !o.blk.gar) { const B = o.blk, nr = B.nv ? R(B.nv) : null, side = nr ? Math.sign(ow === 'H' ? nr.y : nr.x) * (B.sw || 1) : 0, sdU = Math.sign(ow === 'H' ? d.x : d.y) || 1, op = { wall: bw.id, s0: Math.max(bw.e0, u - hw), s1: Math.min(bw.e1, u + hw), src: 'blok', type: 'vrata', side: side || undefined, blkDoor: true };
@@ -821,7 +892,7 @@ function analyze(floor, opts) {
     const fk = (t.fs || 18) / 18, p = R({ x: t.x + String(t.text).length * 5 * fk, y: t.y - 7 * fk });
     if (t.layer === 'kote') {
       const w = String(t.text).length * 10 * fk, h = 20 * fk;
-      labels.push({ syn0: !!t.syn0, src: 'text', cm: !!(t.blk || t.lz), text: String(t.text), bb: { x0: p.x - w / 2, x1: p.x + w / 2, y0: p.y - h / 2, y1: p.y + h / 2, w, h }, cx: p.x, cy: p.y, aspect: t.dir === 'V' ? 0.05 : 99, typed: true, tdir: t.dir === 'V' || t.dir === 'H' ? t.dir : null, tfix: !!t.dirFix, chev: /[<>]/.test(String(t.text)) ? 'auto' : null, blkc: t.blk && blkC.has(t.blk.id) ? R(blkC.get(t.blk.id)) : null, tsv: R(t.dir === 'V' ? { x: 0, y: 1 } : { x: -1, y: 0 }), /* smjer čitanja natpisa (za 80+40: prvi broj na početku teksta) */ sig: 't:' + Math.round(t.x) + ',' + Math.round(t.y) + ':' + t.text, pin: t.pin && t.pin.a && t.pin.b ? Object.assign({ a: R(t.pin.a), b: R(t.pin.b), outer: !!t.pin.outer, blk: !t.pin.od }, t.pin.od ? { od: true, sa: t.pin.sa || null, sb: t.pin.sb || null } : {}, t.pin.izb && t.pin.izb.key ? { izb: { key: t.pin.izb.key, dim: t.pin.izb.dim === 'w' ? 'w' : 'd' } } : {}) : null, gap: t.gap && Number.isFinite(t.gap.si) && Number.isFinite(t.gap.sj) ? { ax: t.gap.ax, si: t.gap.si, sj: t.gap.sj } : null, dg: t.dg && t.dg.a && t.dg.b ? { a: R(t.dg.a), b: R(t.dg.b) } : null });
+      labels.push({ syn0: !!t.syn0, src: 'text', cm: !!(t.blk || t.lz), text: String(t.text), bb: { x0: p.x - w / 2, x1: p.x + w / 2, y0: p.y - h / 2, y1: p.y + h / 2, w, h }, cx: p.x, cy: p.y, aspect: t.dir === 'V' ? 0.05 : 99, typed: true, tdir: t.dir === 'V' || t.dir === 'H' ? t.dir : null, tfix: !!t.dirFix, chev: /[<>]/.test(String(t.text)) ? 'auto' : null, blkc: t.blk && blkC.has(t.blk.id) ? R(blkC.get(t.blk.id)) : null, tsv: R(t.dir === 'V' ? { x: 0, y: 1 } : { x: -1, y: 0 }), /* smjer čitanja natpisa (za 80+40: prvi broj na početku teksta) */ kosiOp: !!(t.blk && kosiBlk.has(t.blk.id)), kosiL: t.kosi && t.kosi.a && t.kosi.b ? { a: R(t.kosi.a), b: R(t.kosi.b) } : null, kdg: t.kdg && t.kdg.a && t.kdg.b ? { a: R(t.kdg.a), b: R(t.kdg.b) } : null, sig: 't:' + Math.round(t.x) + ',' + Math.round(t.y) + ':' + t.text, pin: t.pin && t.pin.a && t.pin.b ? Object.assign({ a: R(t.pin.a), b: R(t.pin.b), outer: !!t.pin.outer, blk: !t.pin.od }, t.pin.od ? { od: true, sa: t.pin.sa || null, sb: t.pin.sb || null } : {}, t.pin.izb && t.pin.izb.key ? { izb: { key: t.pin.izb.key, dim: t.pin.izb.dim === 'w' ? 'w' : 'd' } } : {}) : null, gap: t.gap && Number.isFinite(t.gap.si) && Number.isFinite(t.gap.sj) ? { ax: t.gap.ax, si: t.gap.si, sj: t.gap.sj } : null, dg: t.dg && t.dg.a && t.dg.b ? { a: R(t.dg.a), b: R(t.dg.b) } : null });
     } else if (t.layer === 'opisi') rooms.push({ text: String(t.text), x: p.x, y: p.y });
     else if (t.layer === 'pogled') rooms.push({ text: String(t.text), x: p.x, y: p.y, view: true });
   }
@@ -901,7 +972,8 @@ function analyze(floor, opts) {
   });
   const stairBlk = items.filter(o => isStBlk(o) && o.blk.t === 'stube' && o.blk.main && o.blk.c && o.blk.dv).map(o => ({ id: o.blk.id, P: o.blk.P || {}, iz: o.blk.iz || null, s: o.blk.s || o.blk.sFix || 0, pos: o.blk.pos || null, c: R(o.blk.c), dv: R(o.blk.dv) }));
   const krovBlk = items.filter(o => o && o.blk && /^(krovni|otvorp|terasa|greda|prag|stup)$/.test(o.blk.t || '') && o.blk.main && o.blk.c && o.blk.dv).map(o => ({ id: o.blk.id, t: o.blk.t, P: o.blk.P || {}, c: R(o.blk.c), dv: R(o.blk.dv), s: o.blk.s || o.blk.sFix || 0 }));
-  return { far, krovBlk, winRects, stairs, stairBlk, theta, D, E, hMed, maxGap, sk, segs, wallSegs, arcs, diag, circles, cross, niches, columns, edims, leaders, dimLines, lines, walls: W, axes, jogs, openings, labels, rooms, texts, raw: floor };
+  for (const K of kosi) for (const op of K.ops || []) { const l = labels.find(x => x.kosiOp && x.src === 'text' && items.some(t => t && t.type === 'text' && t.blk && t.blk.id === op.id && String(t.text) === x.text)); if (l) op.txt = l.text; }
+  return { far, krovBlk, winRects, stairs, stairBlk, theta, D, E, hMed, maxGap, sk, segs, wallSegs, arcs, diag, circles, cross, niches, columns, edims, leaders, dimLines, lines, walls: W, axes, jogs, openings, labels, rooms, texts, kosi, raw: floor };
 }
 
 /* ---------------- 2. MJERE → OGRANIČENJA → USKLAĐIVANJE ---------------- */
@@ -945,6 +1017,7 @@ function labelInfo(m, l, st) {
   let kind = ov.kind && ov.kind !== 'auto' ? ov.kind : autoKind(l, p);
   if (['osirina', 'ovisina', 'nsirina', 'ndubina', 'ssirina', 'sdubina', 'udaljenost'].includes(kind) && !(p.v > 0) && p.guess > 0) p.v = p.guess;
   if (kind === 'pod' && p.kind !== 'pod') { const mm = /([+\-–]?)\s*(\d+(?:[.,]\d+)?)/.exec(String(text)); if (mm) { p.v = (mm[1] && mm[1] !== '+' ? -1 : 1) * num(mm[2]); } }
+  if (l.kosiL || l.kdg) kind = l.kosiL ? 'kosi' : 'kdg'; else if (l.kosiOp) kind = 'zanemari'; /* v3.00: duljina kosog zida / dijagonala do kuta kosog zida; natpis prozora na kosom zidu ide uz taj otvor */
   return { text, parsed: p, kind, orient: ov.orient && ov.orient !== 'auto' ? ov.orient : (l.tfix && l.tdir ? l.tdir : null) };
 }
 function autoKind(l, p) {
@@ -1525,15 +1598,146 @@ function warp(m, ax, X, s) {
 }
 
 /* ---------------- 3. IZRADA TLOCRTA (geometrija u cm, y prema dolje) ---------------- */
+/* ---------- v3.00: KOSI ZID u tlocrtu ---------- */
+function kosiJn(m, K) { const L2 = (K.q.x - K.p.x) ** 2 + (K.q.y - K.p.y) ** 2 || 1, tOf = p => ((p.x - K.p.x) * (K.q.x - K.p.x) + (p.y - K.p.y) * (K.q.y - K.p.y)) / L2, out = [];
+  for (const w of m.walls) if (w.kOn) for (const k of [0, 1]) { const o = w.kOn[k]; if (!o || o.K !== K.id) continue; const ev = k ? w.e1 : w.e0, ep = w.o === 'H' ? { x: ev, y: w.c } : { x: w.c, y: ev }; out.push({ t: Math.max(0, Math.min(1, tOf(ep))), w }); }
+  return out.sort((a, b) => a.t - b.t); }
+function kosiLab(m, st, K) { const E = m.E, near = (a, b) => hyp(a.x - b.x, a.y - b.y) < 3 * E, L = hyp(K.q.x - K.p.x, K.q.y - K.p.y) || 1, tOf = p => ((p.x - K.p.x) * (K.q.x - K.p.x) + (p.y - K.p.y) * (K.q.y - K.p.y)) / (L * L), dOf = p => Math.abs((p.x - K.p.x) * K.n.x + (p.y - K.p.y) * K.n.y);
+  let c = null, cl = null; const ds = [], parts = [], jn = kosiJn(m, K);
+  for (const l of m.labels) { if (!l.kosiL && !l.kdg) continue; if (st.decisions && st.decisions[l.sig] === 'ignore') continue; const I = labelInfo(m, l, st), v = I.parsed && (I.parsed.v > 0 ? I.parsed.v : I.parsed.guess); if (!(v > 0)) continue;
+    if (l.kosiL) { const a = l.kosiL.a, b = l.kosiL.b; if ((near(a, K.p) && near(b, K.q)) || (near(a, K.q) && near(b, K.p))) { c = v; cl = l; continue; }
+      if (dOf(a) > 2.5 * E || dOf(b) > 2.5 * E) continue; let t0 = tOf(a), t1 = tOf(b); if (t0 > t1) [t0, t1] = [t1, t0]; if (t0 < -0.1 || t1 > 1.1) continue; /* dio kosog zida u jednoj prostoriji (do pregrade) */
+      const snap = t => { if (t * L < 3 * E) return { t: 0, end: 0 }; if ((1 - t) * L < 3 * E) return { t: 1, end: 1 }; let b0 = null, bd = 3 * E / L; for (const J of jn) { const d = Math.abs(J.t - t); if (d < bd) { bd = d; b0 = J; } } return b0 ? { t: b0.t, J: b0 } : null; };
+      const A0 = snap(t0), A1 = snap(t1); if (A0 && A1 && A1.t > A0.t) parts.push({ a: A0, b: A1, v, l }); }
+    else { const a = l.kdg.a, b = l.kdg.b; let e = near(a, K.p) ? 0 : near(a, K.q) ? 1 : -1, corner = b; if (e < 0) { e = near(b, K.p) ? 0 : near(b, K.q) ? 1 : -1; corner = a; } if (e >= 0) ds.push({ e, corner, v, l }); } }
+  return { c, cl, ds, parts, jn }; }
+/* unutarnji kut kosog zida (na strani s koje se mjeri): uz zid na koji se nastavlja to je lice tog zida */
+function kosiCorner(m, st, K, e, X, Y) { const A = K.ax[e], pt = { x: X[A.X], y: Y[A.Y] };
+  if (A.type !== 'end' && A.type !== 'T') return { pt, off: { x: 0, y: 0 }, t: 0 };
+  const w = m.walls[A.w], t = wallT(m, w, st), H = w.o === 'H', perp = H ? { x: 0, y: 1 } : { x: 1, y: 0 }, nRef = K.ref > 0 ? K.n : { x: -K.n.x, y: -K.n.y }; let sA;
+  if (A.type === 'T') { const o = e ? K.p : K.q, me = e ? K.q : K.p; sA = Math.sign((o.x - me.x) * perp.x + (o.y - me.y) * perp.y) || 1; }
+  else { const u = H ? { x: A.k ? 1 : -1, y: 0 } : { x: 0, y: A.k ? 1 : -1 }, b = e ? { x: -K.d.x, y: -K.d.y } : K.d, small = (-u.x * nRef.x - u.y * nRef.y) > 0, sb = Math.sign(b.x * perp.x + b.y * perp.y) || 1; sA = small ? sb : -sb; } /* prostorija je u manjem kutu između zida i kosog zida ako zid ide na stranu prostorije */
+  const off = H ? { x: 0, y: sA * t / 2 } : { x: sA * t / 2, y: 0 };
+  return { pt: { x: pt.x + off.x, y: pt.y + off.y }, off, sA, t, w }; }
+/* izmjerena duljina kosog zida: nedostajući pomak (vodoravni ili okomiti) izračuna se iz nje */
+function kosiSolve(m, st, B, sol) { const out = [];
+  for (const K of m.kosi || []) { const lab = kosiLab(m, st, K), info = { K, lab, derived: null }; out.push(info);
+    if (!(lab.c > 0)) { /* v3.00: duljina samo dijela kosog zida (do pregrade) – smjer kosog zida iz tog dijela */
+      const X = sol.X.x, Y = sol.Y.x, P = kosiCorner(m, st, K, 0, X, Y), Q = kosiCorner(m, st, K, 1, X, Y), conX = sol.X.comp[K.ax[0].X] === sol.X.comp[K.ax[1].X], conY = sol.Y.comp[K.ax[0].Y] === sol.Y.comp[K.ax[1].Y];
+      if (conX === conY) continue; const kA = conY ? 'Y' : 'X', vOf = (A, tm) => { if (A.end === 0) return kA === 'Y' ? P.pt.y : P.pt.x; if (A.end === 1) return kA === 'Y' ? Q.pt.y : Q.pt.x; const w = A.J.w; if ((w.o === 'H') !== (kA === 'Y')) return null; const sg = Math.sign(tm - A.J.t) || 1, side = Math.sign(w.o === 'H' ? K.q.y - K.p.y : K.q.x - K.p.x) * sg; return (w.o === 'H' ? Y : X)[w.lineAxis] + side * wallT(m, w, st) / 2; };
+      for (const pc of lab.parts) { const tm = (pc.a.t + pc.b.t) / 2, v0 = vOf(pc.a, tm), v1 = vOf(pc.b, tm); if (v0 == null || v1 == null) continue; const dk = Math.abs(v1 - v0); if (!(pc.v > dk + 0.5) || dk < 1) continue; const ratio = Math.sqrt(pc.v * pc.v - dk * dk) / dk, full = Math.abs(kA === 'Y' ? Q.pt.y - P.pt.y : Q.pt.x - P.pt.x) * ratio;
+        if (kA === 'Y') { const tx = (Math.sign(K.q.x - K.p.x) || 1) * full; B.cons.push({ ax: 'X', i: K.ax[0].X, j: K.ax[1].X, target: tx - (Q.off.x - P.off.x), kind: 'kosi', nodim: true }); info.derived = 'X'; info.dv = full; sol.X = solveAxis(m, 'X', B.cons, B.scale); }
+        else { const ty = (Math.sign(K.q.y - K.p.y) || 1) * full; B.cons.push({ ax: 'Y', i: K.ax[0].Y, j: K.ax[1].Y, target: ty - (Q.off.y - P.off.y), kind: 'kosi', nodim: true }); info.derived = 'Y'; info.dvY = full; sol.Y = solveAxis(m, 'Y', B.cons, B.scale); }
+        info.partDer = pc.v; break; }
+      continue; }
+    const X = sol.X.x, Y = sol.Y.x, P = kosiCorner(m, st, K, 0, X, Y), Q = kosiCorner(m, st, K, 1, X, Y), c = lab.c;
+    const conX = sol.X.comp[K.ax[0].X] === sol.X.comp[K.ax[1].X], conY = sol.Y.comp[K.ax[0].Y] === sol.Y.comp[K.ax[1].Y], dx = Q.pt.x - P.pt.x, dy = Q.pt.y - P.pt.y, sx = Math.sign(K.q.x - K.p.x) || 1, sy = Math.sign(K.q.y - K.p.y) || 1;
+    let tx = null, ty = null;
+    if (!conX && conY) { if (c > Math.abs(dy) + 0.5) tx = sx * Math.sqrt(c * c - dy * dy); else info.short = true; }
+    else if (conX && !conY) { if (c > Math.abs(dx) + 0.5) ty = sy * Math.sqrt(c * c - dx * dx); else info.short = true; }
+    else if (!conX && !conY) { const L = hyp(K.q.x - K.p.x, K.q.y - K.p.y) || 1; tx = c * (K.q.x - K.p.x) / L; ty = c * (K.q.y - K.p.y) / L; info.sketchDir = true; }
+    if (tx != null) { B.cons.push({ ax: 'X', i: K.ax[0].X, j: K.ax[1].X, target: tx - (Q.off.x - P.off.x), kind: 'kosi', nodim: true }); info.derived = 'X'; info.dv = Math.abs(tx); }
+    if (ty != null) { B.cons.push({ ax: 'Y', i: K.ax[0].Y, j: K.ax[1].Y, target: ty - (Q.off.y - P.off.y), kind: 'kosi', nodim: true }); info.derived = (info.derived || '') + 'Y'; info.dvY = Math.abs(ty); }
+    if (tx != null) sol.X = solveAxis(m, 'X', B.cons, B.scale); if (ty != null) sol.Y = solveAxis(m, 'Y', B.cons, B.scale); }
+  return out; }
+function clipHalf(poly, n, p0) { const out = [], f = q => (q.x - p0.x) * n.x + (q.y - p0.y) * n.y; for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length], fa = f(a), fb = f(b); if (fa >= 0) out.push(a); if ((fa >= 0) !== (fb >= 0)) { const t = fa / (fa - fb); out.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }); } } return out; }
+function polyArea(p) { let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; s += a.x * b.y - b.x * a.y; } return Math.abs(s) / 2; }
+function inPoly(p, poly) { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a.y > p.y) !== (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) c = !c; } return c; }
+function kosiGeo(m, st, X, Y, KZ) {
+  const G = { list: [], endAt: new Map(), virt: [], erase: [], notes: [], draw: [] };
+  const sub = (a, b) => ({ x: a.x - b.x, y: a.y - b.y }), add = (a, b) => ({ x: a.x + b.x, y: a.y + b.y }), mul = (a, k) => ({ x: a.x * k, y: a.y * k }), dot = (a, b) => a.x * b.x + a.y * b.y;
+  const lineX = (p0, d, o, c) => { const den = o === 'H' ? d.y : d.x; if (Math.abs(den) < 1e-9) return null; const s = (o === 'H' ? c - p0.y : c - p0.x) / den; return add(p0, mul(d, s)); };
+  const tol = (st.settings && st.settings.tol) || 1;
+  for (const Z of KZ) { const K = Z.K, P = kosiCorner(m, st, K, 0, X, Y), Q = kosiCorner(m, st, K, 1, X, Y), dd = sub(Q.pt, P.pt), Lr = hyp(dd.x, dd.y); if (!(Lr > 1)) continue;
+    const dS = mul(dd, 1 / Lr); let nR = { x: -dS.y, y: dS.x }; const nRs = K.ref > 0 ? K.n : { x: -K.n.x, y: -K.n.y }; if (dot(nR, nRs) < 0) nR = mul(nR, -1);
+    let t = Math.max(K.ax[0].type === 'end' ? P.t : 0, K.ax[1].type === 'end' ? Q.t : 0) || (K.ext ? st.settings.ext : st.settings.int); const ovT = st.wallT && st.wallT[K.key]; if (ovT > 0) t = ovT;
+    const F0 = sub(P.pt, mul(nR, t));
+    const ends = [P, Q].map((C, e) => { const A = K.ax[e];
+      if (A.type === 'end') { const w = C.w, H = w.o === 'H', line = (H ? Y : X)[w.lineAxis], tw = C.t, farV = line - C.sA * tw / 2, refV = line + C.sA * tw / 2, M = lineX(F0, dS, w.o, farV) || sub(C.pt, mul(nR, t)), al = v => H ? v.x : v.y, uS = A.k ? 1 : -1, eS = uS > 0 ? Math.min(al(C.pt), al(M)) : Math.max(al(C.pt), al(M)), mk = (a, v) => H ? { x: a, y: v } : { x: v, y: a };
+        const ea = G.endAt.get(w.id) || [null, null]; ea[A.k] = eS; G.endAt.set(w.id, ea);
+        return { type: 'end', cRef: mk(eS, refV), cFar: mk(eS, farV), M, center: mk(eS, line), eRef: mk(eS - uS * 0.4, refV), eFar: mk(eS - uS * 0.4, farV) }; }
+      if (A.type === 'T') { const w = C.w, line = (w.o === 'H' ? Y : X)[w.lineAxis], fv = line + C.sA * C.t / 2, M = lineX(F0, dS, w.o, fv) || sub(C.pt, mul(nR, t)); return { type: 'T', cRef: C.pt, cFar: M, M, center: w.o === 'H' ? { x: C.pt.x, y: line } : { x: line, y: C.pt.y }, eRef: C.pt, eFar: M }; }
+      const Mf = sub(C.pt, mul(nR, t)); return { type: A.type, cRef: C.pt, cFar: Mf, M: Mf, center: C.pt, eRef: C.pt, eFar: Mf }; });
+    const poly = [ends[0].cRef, P.pt, Q.pt, ends[1].cRef, ends[1].cFar, ends[1].M, ends[0].M, ends[0].cFar], cap = e => ends[e].type === 'free' || ends[e].type === 'K';
+    const erase = [ends[0].eRef, P.pt, Q.pt, ends[1].eRef, ends[1].eFar, ends[1].M, ends[0].M, ends[0].eFar]; G.erase.push(erase);
+    const lay = (K.ext || t >= 20) ? 'ZIDOVI_NOSIVI' : 'ZIDOVI_PREGRADNI';
+    /* otvori na kosom zidu */
+    const ops = []; for (const op of K.ops || []) { let w = op.w, h = op.h, pp = op.p; if (op.txt) { const pl = parseLabel(op.txt, { cm: true }); if (pl.kind === 'otvor') { if (!(w > 0)) w = pl.w; if (!(h > 0)) h = pl.h; if (pp == null && pl.p != null) pp = pl.p; } }
+      let est = false; if (!(w > 0)) { w = op.ws > 0 ? op.ws * Lr : Math.min(80, 0.4 * Lr); est = true; }
+      const sc = op.tau * Lr; let s0 = Math.max(0, Math.min(Lr - w, sc - w / 2)); if (op.od != null && op.odEnd) s0 = op.odEnd < 0 ? op.od : Lr - op.od - w; /* udaljenost od kuta (iz bloka) */ s0 = Math.max(0, Math.min(Lr - w, s0)); const s1 = Math.min(Lr, s0 + w); ops.push(Object.assign({}, op, { w, h, p: pp, s0, s1, est })); if (est) G.notes.push('Širina otvora na kosom zidu procijenjena iz skice: ' + fmt(w) + ' cm'); }
+    const segOut = (a, b, s0, s1, base, gaps) => { /* crta a→b (parametar s od base po dS) bez dijelova u otvorima */ const sa = dot(sub(a, base), dS), sb = dot(sub(b, base), dS), lo = Math.min(sa, sb), hi = Math.max(sa, sb); let cur = lo; const pt = s => add(base, mul(dS, s)), res = [];
+      for (const g of gaps.slice().sort((p, q) => p.s0 - q.s0)) { if (g.s1 <= cur || g.s0 >= hi) continue; if (g.s0 > cur + 0.05) res.push([pt(cur), pt(Math.min(g.s0, hi))]); cur = Math.max(cur, g.s1); } if (hi > cur + 0.05) res.push([pt(cur), pt(hi)]); return res; };
+    for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length]; if (hyp(b.x - a.x, b.y - a.y) < 0.05) continue; if ((i === 3 && !cap(1)) || (i === 7 && !cap(0))) continue;
+      if (i === 1) { for (const [p0, p1] of segOut(a, b, 0, Lr, P.pt, ops)) G.draw.push([lay, p0, p1]); continue; }
+      if (i === 5) { for (const [p0, p1] of segOut(a, b, 0, Lr, F0, ops)) G.draw.push([lay, p0, p1]); continue; }
+      G.draw.push([lay, a, b]); }
+    for (const o of ops) { const r0 = add(P.pt, mul(dS, o.s0)), r1 = add(P.pt, mul(dS, o.s1)), f0 = add(F0, mul(dS, o.s0)), f1 = add(F0, mul(dS, o.s1)), ol = o.t === 'prozor' ? 'OTVORI_PROZORI' : 'OTVORI_VRATA';
+      G.draw.push([lay, r0, f0]); G.draw.push([lay, r1, f1]);
+      if (o.t === 'prozor') { for (const k of [0.42, 0.58]) G.draw.push([ol, sub(r0, mul(nR, t * k)), sub(r1, mul(nR, t * k))]); G.draw.push([ol, sub(r0, mul(nR, t * 0.3)), sub(r0, mul(nR, t * 0.7))]); G.draw.push([ol, sub(r1, mul(nR, t * 0.3)), sub(r1, mul(nR, t * 0.7))]); }
+      else if (o.t === 'vrata') { const hs = o.hinge > 0 ? o.s1 : o.s0, os = o.hinge > 0 ? o.s0 : o.s1, side = o.nside < 0 ? -1 : 1, base = side > 0 ? P.pt : F0, h0 = add(base, mul(dS, hs)), lf = add(h0, mul(nR, side * o.w)), to = add(base, mul(dS, os)); G.draw.push([ol, h0, lf]); G.arcs = G.arcs || []; G.arcs.push({ layer: ol, c: h0, r: o.w, from: lf, to }); }
+      o.mid = add(add(P.pt, mul(dS, (o.s0 + o.s1) / 2)), mul(nR, -t / 2)); }
+    /* virtualni pravi kut za prostorije (crta se ne crta) */
+    const Pc = ends[0].center, Qc = ends[1].center, Rv = K.rc === 1 ? { x: Qc.x, y: Pc.y } : { x: Pc.x, y: Qc.y }, th = (a, b) => ({ x0: Math.min(a.x, b.x) - 0.05, x1: Math.max(a.x, b.x) + 0.05, y0: Math.min(a.y, b.y) - 0.05, y1: Math.max(a.y, b.y) + 0.05, layer: 'VIRT' });
+    G.virt.push(th(Pc, Rv), th(Rv, Qc));
+    { const n = Math.min(60, Math.max(4, Math.ceil(Lr / 12))); for (let i = 1; i < n; i++) { const q = add(P.pt, mul(dS, Lr * i / n)); G.virt.push({ x0: q.x, x1: q.x, y0: q.y, y1: q.y, layer: null }); } } /* sitnija mreža uz kosi zid (za energetski proračun i prostorije) */
+    /* provjere: duljina c i dijagonala */
+    const lab = Z.lab, nm = 'Kosi zid'; let cTxt = null;
+    if (lab.c > 0) { cTxt = fmt(lab.c); const dv = Lr - lab.c;
+      if (Z.derived) G.notes.push(nm + ' ' + fmt(lab.c) + ': ' + (Z.sketchDir ? 'nema mjera do kutova – smjer uzet iz skice.' : (Z.derived === 'X' ? 'vodoravni' : 'okomiti') + ' pomak izračunat iz duljine (' + fmt(Z.derived === 'X' ? Z.dv : Z.dvY, 1) + ' cm).'));
+      else if (Math.abs(dv) > Math.max(2, tol / 100 * lab.c)) G.notes.push('⚠ ' + nm + ': izmjereno ' + fmt(lab.c) + ', a po mjerama do kutova ' + fmt(Lr, 1) + ' cm (razlika ' + fmt(Math.abs(dv), 1) + ') – provjeri mjere do kutova ili duljinu.');
+      else G.notes.push(nm + ' ' + fmt(lab.c) + ': slaže se s mjerama do kutova (' + fmt(Lr, 1) + ').');
+      if (Z.short) G.notes.push('⚠ ' + nm + ' ' + fmt(lab.c) + ' je kraći od pomaka među kutovima – provjeri.'); }
+    else if (Z.partDer) G.notes.push(nm + ': iz duljine dijela ' + fmt(Z.partDer) + ' izračunat ' + (Z.derived === 'X' ? 'vodoravni' : 'okomiti') + ' pomak (' + fmt(Z.derived === 'X' ? Z.dv : Z.dvY, 1) + ' cm).');
+    else if (!lab.parts.length) G.notes.push(nm + ': duljina nije izmjerena – oblik iz mjera do kutova.');
+    for (const pc of lab.parts) { const ptAt = A => { if (A.end === 0) return P.pt; if (A.end === 1) return Q.pt; const w = A.J.w, H = w.o === 'H', tm = (pc.a.t + pc.b.t) / 2, sg = Math.sign(tm - A.J.t) || 1, side = Math.sign(H ? K.q.y - K.p.y : K.q.x - K.p.x) * sg, fv = (H ? Y : X)[w.lineAxis] + side * wallT(m, w, st) / 2; return lineX(P.pt, dS, H ? 'H' : 'V', fv) || P.pt; };
+      const a = ptAt(pc.a), b = ptAt(pc.b), lm = hyp(b.x - a.x, b.y - a.y), dv = lm - pc.v, bad = Math.abs(dv) > Math.max(2, tol / 100 * pc.v);
+      G.notes.push((bad ? '⚠ ' : '') + nm + ' (dio do pregrade): izmjereno ' + fmt(pc.v) + ', po tlocrtu ' + fmt(lm, 1) + ' cm' + (bad ? ' (razlika ' + fmt(Math.abs(dv), 1) + ') – provjeri mjere.' : ' ✓')); }
+    for (const dg of lab.ds) { const Ep = dg.e ? Q.pt : P.pt, cr = dg.corner, E = m.E; let vw = null, hw = null, bv = 2.5 * E, bh = 2.5 * E;
+      for (const w of m.walls) { if (w.view || w.obj) continue; if (w.o === 'V' && cr.y > w.e0 - 2 * E && cr.y < w.e1 + 2 * E && Math.abs(w.c - cr.x) < bv) { bv = Math.abs(w.c - cr.x); vw = w; } if (w.o === 'H' && cr.x > w.e0 - 2 * E && cr.x < w.e1 + 2 * E && Math.abs(w.c - cr.y) < bh) { bh = Math.abs(w.c - cr.y); hw = w; } }
+      if (!vw || !hw) { G.notes.push('Dijagonala ' + fmt(dg.v) + ' do kosog zida: drugi kraj nije u kutu prostorije.'); continue; }
+      const xv = X[vw.lineAxis], yh = Y[hw.lineAxis], cp = { x: xv + (Math.sign(Ep.x - xv) || 1) * wallT(m, vw, st) / 2, y: yh + (Math.sign(Ep.y - yh) || 1) * wallT(m, hw, st) / 2 }, Dm = hyp(Ep.x - cp.x, Ep.y - cp.y), dv = Dm - dg.v;
+      G.notes.push((Math.abs(dv) > Math.max(2, tol / 100 * dg.v) ? '⚠ ' : '') + 'Dijagonala do kuta kosog zida: izmjereno ' + fmt(dg.v) + ', po tlocrtu ' + fmt(Dm, 1) + ' cm' + (Math.abs(dv) > Math.max(2, tol / 100 * dg.v) ? ' (razlika ' + fmt(Math.abs(dv), 1) + ') – provjeri mjere.' : ' ✓')); G.dg = G.dg || []; G.dg.push({ a: Ep, b: cp, v: dg.v }); }
+    /* strane: prema prostoriji (bez kuta R) i prema kutu R */
+    const nN = K.ref > 0 ? nR : mul(nR, -1), fN = K.ref > 0 ? P.pt : F0, fR = K.ref > 0 ? F0 : P.pt, outN = K.ext ? (K.nearOut ? nN : mul(nN, -1)) : null;
+    const faceOut = K.ext ? (K.nearOut === (K.ref < 0) ? [ends[0].cRef, P.pt, Q.pt, ends[1].cRef] : [ends[1].cFar, ends[1].M, ends[0].M, ends[0].cFar]) : null;
+    const fill = []; { const rf = s => add(P.pt, mul(dS, s)), ff = s => add(F0, mul(dS, s)), so = ops.slice().sort((a, b) => a.s0 - b.s0); if (!so.length) fill.push(poly); else { fill.push([ends[0].cRef, P.pt, rf(so[0].s0), ff(so[0].s0), ends[0].M, ends[0].cFar]); for (let i = 1; i < so.length; i++) fill.push([rf(so[i - 1].s1), rf(so[i].s0), ff(so[i].s0), ff(so[i - 1].s1)]); const la = so.at(-1); fill.push([rf(la.s1), Q.pt, ends[1].cRef, ends[1].cFar, ends[1].M, ff(la.s1)]); } }
+    const refCh = [ends[0].cRef, P.pt, Q.pt, ends[1].cRef], farCh = [ends[0].cFar, ends[0].M, ends[1].M, ends[1].cFar], nearCh = K.ref > 0 ? refCh : farCh, rCh = K.ref > 0 ? farCh : refCh;
+    G.list.push({ K, key: K.key, P: P.pt, Q: Q.pt, F0, dS, nR, nN, fN, fR, t, Lr, c: lab.c, cTxt, ext: K.ext, outN, faceOut, poly, fill, ops, Pc, Qc, Rv, lay, nearCh, rCh, ref: K.ref, mid: add(add(P.pt, mul(dS, Lr / 2)), mul(nR, -t / 2)) }); }
+  /* zid koji završava na kosom zidu: kraj do lica kosog zida (malo u zid), za prostorije virtualno do kuta */
+  for (const w of m.walls) { if (!w.kOn) continue; for (const k of [0, 1]) { const o = w.kOn[k]; if (!o) continue; const g = G.list.find(x => x.K.id === o.K); if (!g) continue; const H = w.o === 'H', line = (H ? Y : X)[w.lineAxis], tw = wallT(m, w, st), uS = k ? 1 : -1, body = H ? { x: X[w.end[1 - k]], y: line } : { x: line, y: Y[w.end[1 - k]] };
+      const onRef = dot(sub(body, g.P), g.nR) > 0, f0 = onRef ? g.P : g.F0, I = lineX(f0, g.dS, H ? 'H' : 'V', line); if (!I) continue; const cot = Math.abs(H ? g.dS.x / (g.dS.y || 1e-9) : g.dS.y / (g.dS.x || 1e-9)), pen = Math.min(0.9 * g.t, tw / 2 * cot + 0.5), al = (H ? I.x : I.y) + uS * pen;
+      const ea = G.endAt.get(w.id) || [null, null]; ea[k] = al; G.endAt.set(w.id, ea);
+      if (o.toAx != null) { const toV = (H ? X : Y)[o.toAx], a = H ? { x: al, y: line } : { x: line, y: al }, b = H ? { x: toV, y: line } : { x: line, y: toV }; G.virt.push({ x0: Math.min(a.x, b.x) - 0.5, x1: Math.max(a.x, b.x) + 0.5, y0: Math.min(a.y, b.y) - 0.5, y1: Math.max(a.y, b.y) + 0.5, layer: 'VIRT' }); } } }
+  /* crte zidova unutar kosog zida (krajevi zidova, pregrade) se ne crtaju */
+  G.clip = (layer, a, b, emit) => { if (!G.erase.length) return emit(layer, a, b); const ts = [0, 1];
+    for (const P of G.erase) for (let i = 0; i < P.length; i++) { const c = P[i], d = P[(i + 1) % P.length], r = { x: b.x - a.x, y: b.y - a.y }, s = { x: d.x - c.x, y: d.y - c.y }, den = r.x * s.y - r.y * s.x; if (Math.abs(den) < 1e-9) continue; const t = ((c.x - a.x) * s.y - (c.y - a.y) * s.x) / den, u = ((c.x - a.x) * r.y - (c.y - a.y) * r.x) / den; if (t > 1e-6 && t < 1 - 1e-6 && u >= -1e-6 && u <= 1 + 1e-6) ts.push(t); }
+    ts.sort((p, q) => p - q); for (let i = 1; i < ts.length; i++) { const t0 = ts[i - 1], t1 = ts[i]; if (t1 - t0 < 1e-6) continue; const mp = { x: a.x + (b.x - a.x) * (t0 + t1) / 2, y: a.y + (b.y - a.y) * (t0 + t1) / 2 }; if (G.erase.some(P => inPoly(mp, P))) continue; emit(layer, { x: a.x + (b.x - a.x) * t0, y: a.y + (b.y - a.y) * t0 }, { x: a.x + (b.x - a.x) * t1, y: a.y + (b.y - a.y) * t1 }); } };
+  /* površine prostorija uz kosi zid: dio iza lica kosog zida se oduzme, prostorija s druge strane dobije trokut do lica */
+  G.areas = (g, RR) => { const { xs, ys, nx, ny } = g, clipRect = (poly, x0, y0, x1, y1) => { let q = poly; q = clipHalf(q, { x: 1, y: 0 }, { x: x0, y: 0 }); if (q.length < 3) return 0; q = clipHalf(q, { x: -1, y: 0 }, { x: x1, y: 0 }); if (q.length < 3) return 0; q = clipHalf(q, { x: 0, y: 1 }, { x: 0, y: y0 }); if (q.length < 3) return 0; q = clipHalf(q, { x: 0, y: -1 }, { x: 0, y: y1 }); return q.length >= 3 ? polyArea(q) : 0; };
+    const clipConvex = (poly, C) => { let q = poly; const cen = { x: C.reduce((s, p) => s + p.x, 0) / C.length, y: C.reduce((s, p) => s + p.y, 0) / C.length }; for (let i = 0; i < C.length && q.length >= 3; i++) { const a = C[i], b = C[(i + 1) % C.length]; let n = { x: -(b.y - a.y), y: b.x - a.x }; if (dot(n, sub(cen, a)) < 0) n = mul(n, -1); q = clipHalf(q, n, a); } return q; };
+    for (const k of G.list) { const T0 = [k.Pc, k.Rv, k.Qc], T1 = clipHalf(T0, mul(k.nN, -1), k.fN), TR = clipHalf(T0, mul(k.nN, -1), k.fR), band = k.poly, BT = T1.length >= 3 ? clipConvex(band, T1) : [], bb = bbox(T0.concat(band)), cut = new Map(), cutCell = new Map(); let addA = 0; /* trokut samo iza lica kosog zida */
+      for (let i = 0; i < nx; i++) { if (xs[i + 1] < bb.x0 || xs[i] > bb.x1) continue; for (let j = 0; j < ny; j++) { if (ys[j + 1] < bb.y0 || ys[j] > bb.y1) continue; const lay = g.at(i, j); if (lay && lay !== 'VIRT') continue; const x0 = xs[i], y0 = ys[j], x1 = xs[i + 1], y1 = ys[j + 1];
+          if (TR.length >= 3) addA += clipRect(TR, x0, y0, x1, y1); const c = RR.id[i * ny + j]; if (c < 0 || !RR.map.has(c)) continue; const rid = RR.map.get(c);
+          const a = clipRect(band, x0, y0, x1, y1) + (T1.length >= 3 ? clipRect(T1, x0, y0, x1, y1) : 0) - (BT.length >= 3 ? clipRect(BT, x0, y0, x1, y1) : 0); if (a > 0.01) { cut.set(rid, (cut.get(rid) || 0) + a); cutCell.set(i * ny + j, (cutCell.get(i * ny + j) || 0) + a); } } }
+      for (const [rid, a] of cut) { RR.rooms[rid].area -= a; RR.rooms[rid].kosi = true; } k.cut = [...cut.entries()];
+      for (const rid of cut.keys()) { let best = -1, bk = -1; for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { const c = RR.id[i * ny + j]; if (c < 0 || RR.map.get(c) !== rid) continue; const r = (xs[i + 1] - xs[i]) * (ys[j + 1] - ys[j]) - (cutCell.get(i * ny + j) || 0); if (r > best) { best = r; bk = i * ny + j; } } /* naziv prostorije u dijelu koji ostaje */
+        if (bk >= 0) { const i = Math.floor(bk / ny), j = bk % ny, cell = [{ x: xs[i], y: ys[j] }, { x: xs[i + 1], y: ys[j] }, { x: xs[i + 1], y: ys[j + 1] }, { x: xs[i], y: ys[j + 1] }], kp = cutCell.has(bk) ? clipHalf(cell, k.nN, k.fN) : cell, q = kp.length >= 3 ? kp : cell; RR.rooms[rid].center = { x: q.reduce((s, p) => s + p.x, 0) / q.length, y: q.reduce((s, p) => s + p.y, 0) / q.length }; } }
+      /* prostorija s druge strane (prema kutu R) dobije dio trokuta do lica kosog zida */
+      const cen = { x: (k.Pc.x + k.Rv.x + k.Qc.x) / 3, y: (k.Pc.y + k.Rv.y + k.Qc.y) / 3 }, vm = [[k.Pc, k.Rv], [k.Rv, k.Qc]].filter(([a, b]) => hyp(b.x - a.x, b.y - a.y) > 2).map(([a, b]) => { const c = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, o = sub(c, cen), ol = hyp(o.x, o.y) || 1; return add(c, mul(o, 4 / ol)); });
+      const farRs = [...new Set(vm.map(p => roomAt(g, RR, p)).filter(r => r >= 0))]; k.farRoom = farRs.length ? farRs[0] : -1; k.nearRooms = [...cut.keys()].filter(r => r !== k.farRoom);
+      if (k.farRoom >= 0 && addA > 0) { RR.rooms[k.farRoom].area += addA; RR.rooms[k.farRoom].kosi = true; k.addFar = addA; } } };
+  return G; }
 function build(m, st) {
   const B = buildConstraints(m, st);
   if (B.derivedT && Object.keys(B.derivedT).length) st = Object.assign({}, st, { _derivedT: Object.assign({}, st._derivedT || {}, B.derivedT), _softT: Object.assign({}, st._softT || {}, B.softT || {}) }); /* v2.36: izračunata debljina (ravna fasada) i u crtežu */
   m._scale = B.scale;
   const sol = { X: solveAxis(m, 'X', B.cons, B.scale), Y: solveAxis(m, 'Y', B.cons, B.scale) };
+  const KZ = (m.kosi && m.kosi.length) ? kosiSolve(m, st, B, sol) : []; /* v3.00: kosi zid */
   const tol = st.settings.tol;
   violations(B.cons, sol, tol);
   const X = sol.X.x, Y = sol.Y.x;
   const wx = s => warp(m, 'X', X, s), wy = s => warp(m, 'Y', Y, s); const sbA = new Map();
+  const KG = KZ.length ? kosiGeo(m, st, X, Y, KZ) : null;
   const out = { lines: [], arcs: [], texts: [], polys: [], circles: [], report: { adjusted: [], estimates: [], notes: B.notes.map(n => n.text), accepted: [] } };
   if (m.far) out.report.notes.push('Daleko od tlocrta ' + (m.far === 1 ? 'je 1 crta' : 'ima ' + m.far + ' crta') + ' bez kota (vjerojatno ostaci crtanja). Ne utječu na mjere tlocrta, ali ih obriši ako nisu dio objekta.'); /* v2.37 */
   for (const g of m.jogs || []) { const d = sol[g.ax].x[g.j] - sol[g.ax].x[g.i]; if (Math.abs(d) < 0.5 || g.gap) continue; /* v2.42: zidovi razdvojeni prolazom – nisu prelomljeni zid */ if (g.soft) { /* v2.37: vanjski zid s ravnom fasadom opisan je već napomenom o debljini */ if (g.ft == null && !g.der) out.report.notes.push('Mala razlika mjera (' + fmt(Math.abs(d), 1) + ' cm): prostorije su točno po mjerama, a zid između njih ima mali zub.'); continue; } if (g.ft != null) { out.report.notes.push('Vanjski zid u dvije debljine: fasada ravna, zub ' + fmt(Math.abs(2 * d), 1) + ' cm je unutra.'); continue; } out.report.notes.push('Prelomljeni zid: ' + (g.o === 'V' ? 'donji dio pomaknut ' + (d > 0 ? 'desno' : 'lijevo') : 'desni dio pomaknut ' + (d > 0 ? 'prema dolje' : 'prema gore')) + ' za ' + fmt(Math.abs(d), 1) + ' cm (os zida).'); }
@@ -1552,8 +1756,9 @@ function build(m, st) {
     }
     const t = wallT(m, w, st), lay = (w.exterior || t >= 20) ? 'ZIDOVI_NOSIVI' : 'ZIDOVI_PREGRADNI';
     const ext0 = w.snapped[0] ? perpWallT(m, w, 0, st) / 2 : 0, ext1 = w.snapped[1] ? perpWallT(m, w, 1, st) / 2 : 0;
-    if (w.o === 'H') { const y = Y[w.lineAxis], x0 = X[w.end[0]] - ext0, x1 = X[w.end[1]] + ext1; rects.push({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), y0: y - t / 2, y1: y + t / 2, layer: lay, w }); }
-    else { const x = X[w.lineAxis], y0 = Y[w.end[0]] - ext0, y1 = Y[w.end[1]] + ext1; rects.push({ y0: Math.min(y0, y1), y1: Math.max(y0, y1), x0: x - t / 2, x1: x + t / 2, layer: lay, w }); }
+    const kE = KG && KG.endAt.get(w.id); /* v3.00: kraj zida na kosom zidu */
+    if (w.o === 'H') { const y = Y[w.lineAxis], x0 = kE && kE[0] != null ? kE[0] : X[w.end[0]] - ext0, x1 = kE && kE[1] != null ? kE[1] : X[w.end[1]] + ext1; rects.push({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), y0: y - t / 2, y1: y + t / 2, layer: lay, w }); }
+    else { const x = X[w.lineAxis], y0 = kE && kE[0] != null ? kE[0] : Y[w.end[0]] - ext0, y1 = kE && kE[1] != null ? kE[1] : Y[w.end[1]] + ext1; rects.push({ y0: Math.min(y0, y1), y1: Math.max(y0, y1), x0: x - t / 2, x1: x + t / 2, layer: lay, w }); }
     w._t = t; w._layer = lay;
   }
   /* otvori */
@@ -1681,10 +1886,15 @@ function build(m, st) {
   /* unija zidova bez otvora → obrisi */
   const grid = rasterize(rects, holes);
   out.grid = grid;
-  emitBoundary(grid, (layer, a, b) => L(layer, a, b));
+  if (KG) { emitBoundary(grid, (layer, a, b) => KG.clip(layer, a, b, L)); for (const [ly, a, b] of KG.draw) L(ly, a, b); for (const a of KG.arcs || []) out.arcs.push(a); } /* v3.00: kosi zid */
+  else emitBoundary(grid, (layer, a, b) => L(layer, a, b));
   /* prostorije i površine */
-  const gridR = rasterize(rects.concat(objRects), []);
+  const gridR = rasterize(rects.concat(objRects, KG ? KG.virt : []), []);
   const roomsRes = findRooms(gridR);
+  if (KG) { KG.areas(gridR, roomsRes); for (const n of KG.notes) out.report.notes.push(n); out.kosi = KG.list;
+    for (const k of KG.list) { if (k.cTxt) { const rot = -Math.atan2(k.dS.y, k.dS.x) / DEG, r2 = rot > 90 ? rot - 180 : rot < -90 ? rot + 180 : rot, p = { x: k.P.x + k.dS.x * k.Lr / 2 + k.nR.x * 16, y: k.P.y + k.dS.y * k.Lr / 2 + k.nR.y * 16 }; T('KOTE', p.x, p.y, k.cTxt, 10, r2); }
+      for (const o of k.ops) if (o.w > 0) { const rot = -Math.atan2(k.dS.y, k.dS.x) / DEG, r2 = rot > 90 ? rot - 180 : rot < -90 ? rot + 180 : rot, p = { x: o.mid.x - k.nR.x * (k.t / 2 + 20), y: o.mid.y - k.nR.y * (k.t / 2 + 20) }; T(o.t === 'prozor' ? 'OTVORI_PROZORI' : 'OTVORI_VRATA', p.x, p.y, fmt(o.w) + (o.h ? '/' + fmt(o.h) : '') + (o.p != null ? '  P=' + fmt(o.p) : ''), 10, r2); } }
+    for (const d of KG.dg || []) L('KOTE', d.a, d.b); }
   const used = new Set(), roomNames = {};
   for (const r of m.rooms) {
     const p = { x: wx(r.x), y: wy(r.y) };
@@ -1706,7 +1916,7 @@ function build(m, st) {
     if (I.kind === 'pod') { room.pod = I.parsed.v; T('OPISI', room.center.x, room.center.y + 46, 'pod ' + (I.parsed.v > 0 ? '+' : '') + fmt(I.parsed.v) + ' cm', 10); return; }
     if (I.kind === 'hgr') { room.hgr = I.parsed.v; T('OPISI', room.center.x, room.center.y + 58, 'h gr = ' + fmt(I.parsed.v) + ' cm', 10); return; }
     if (I.kind === 'visina') { room.h = I.parsed.v; T('OPISI', room.center.x, room.center.y + 34, 'h = ' + fmt(I.parsed.v) + ' cm', 10); return; }
-    if (l.dg) { (dgRooms[rid] = dgRooms[rid] || []).push({ D: I.parsed.v, a: { x: wx(l.dg.a.x), y: wy(l.dg.a.y) }, b: { x: wx(l.dg.b.x), y: wy(l.dg.b.y) }, n: l.n }); return; }
+    if (l.dg || room.kosi) { if (room.kosi && !l.dg) return; (dgRooms[rid] = dgRooms[rid] || []).push({ D: I.parsed.v, a: { x: wx(l.dg.a.x), y: wy(l.dg.a.y) }, b: { x: wx(l.dg.b.x), y: wy(l.dg.b.y) }, n: l.n }); return; }
     const bx = roomBox(rid); if (!bx) return; const w = bx.x1 - bx.x0, h = bx.y1 - bx.y0, D = I.parsed.v, cosA = (w * w + h * h - D * D) / (2 * w * h);
     if (Math.abs(cosA) > 1) { out.report.notes.push('Dijagonala ' + fmt(D) + ' u prostoriji „' + nm + '” ne odgovara širini ' + fmt(w, 1) + ' i dužini ' + fmt(h, 1) + ' – provjeri mjere.'); return; }
     const ang = Math.acos(cosA) / DEG, dev = ang - 90, shift = Math.sin(dev * DEG) * Math.min(w, h), ideal = Math.hypot(w, h);
@@ -1717,6 +1927,7 @@ function build(m, st) {
   });
   /* v2.09: dijagonale nacrtane od kuta do kuta → stvarni oblik prostorije (4 stranice + 1 ili 2 dijagonale, najmanji kvadrati) */
   for (const rid in dgRooms) { const room = roomsRes.rooms[rid], nm = roomName(+rid), bx = roomBox(+rid), DG = dgRooms[rid]; if (!bx) continue;
+    if (room.kosi) { out.report.notes.push('„' + nm + '”: prostorija ima kosi zid – dijagonale ne iskrivljuju tlocrt (za kosi zid vrijede duljina i dijagonala iz vođenog mjerenja).'); continue; }
     const w = bx.x1 - bx.x0, h = bx.y1 - bx.y0, Q = [{ x: bx.x0, y: bx.y0 }, { x: bx.x1, y: bx.y0 }, { x: bx.x1, y: bx.y1 }, { x: bx.x0, y: bx.y1 }];
     if (Math.abs(room.area - w * h) > 0.03 * w * h) { out.report.notes.push('„' + nm + '”: dijagonale vrijede samo za pravokutnu (četverokutnu) prostoriju – ova ima više kutova, tlocrt nije iskrivljen.'); continue; }
     const near = p => { let bi = -1, bd = Infinity; Q.forEach((q, i) => { const d = hyp(q.x - p.x, q.y - p.y); if (d < bd) { bd = d; bi = i; } }); return [bi, bd]; };
@@ -1937,6 +2148,7 @@ function applyDgWarp(out, WS, rects, holes) {
     if (Math.abs(Math.sin((ang - base) * DEG)) > 1e-3) { d.ang = ang; const g = Math.abs(((d.p2.x - d.p1.x) * dx + (d.p2.y - d.p1.y) * dy) / (Math.hypot(dx, dy) || 1)); const was = String(d.text) === fmt(Math.round(d.geo * 10) / 10); d.geo = g; if (was) { d.text = fmt(Math.round(g * 10) / 10); for (const t of d.texts) t.text = d.text; } let r = ang; while (r > 90) r -= 180; while (r <= -90) r += 180; for (const t of d.texts) t.rot = r; } }
   for (const g of out._dgTexts || []) { const a = W(g.a), b = W(g.b); let r = -Math.atan2(b.y - a.y, b.x - a.x) / DEG; if (r > 90) r -= 180; if (r < -90) r += 180; g.t.rot = r; }
   for (const r of out.rooms || []) if (r.center) r.center = W(r.center);
+  for (const k of out.kosi || []) { k.fill = (k.fill || []).map(pg => pg.map(W)); k.poly = k.poly.map(W); } /* v3.00 */
   out.wallQ = rects.map(r => [W({ x: r.x0, y: r.y0 }), W({ x: r.x1, y: r.y0 }), W({ x: r.x1, y: r.y1 }), W({ x: r.x0, y: r.y1 })]);
   out.holeQ = holes.map(r => [W({ x: r.x0, y: r.y0 }), W({ x: r.x1, y: r.y0 }), W({ x: r.x1, y: r.y1 }), W({ x: r.x0, y: r.y1 })]);
   out.report.notes.push('Tlocrt je iskrivljen prema izmjerenim dijagonalama (' + WS.length + ' prostorij' + (WS.length === 1 ? 'a' : 'e') + ').');

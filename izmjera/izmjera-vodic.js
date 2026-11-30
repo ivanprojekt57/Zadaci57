@@ -47,11 +47,15 @@ const raw = p => TR.toRaw(p);
 function opPoint(op) { const w = T.m.walls[op.wall], u = (op.s0 + op.s1) / 2; return raw(w.o === 'H' ? { x: u, y: w.c } : { x: w.c, y: u }); }
 /* ---------- prostorije sa skice: zatvorena područja omeđena zidovima (u koordinatama analize) ---------- */
 const RM = { m: null, sig: null, list: [] };
+/* v3.00: kosi zid – virtualne crte do pravog kuta (i produžeci pregrada do njih) kao granice prostorija */
+function kosiVW(m) { const out = []; for (const K of m.kosi || []) for (const v of K.vw || []) out.push({ o: v.o, c: v.c, e0: v.e0, e1: v.e1, id: -2 });
+  for (const w of m.walls) if (w.kOn) for (const k of [0, 1]) { const o = w.kOn[k]; if (o && o.to != null) { const ev = k ? w.e1 : w.e0; out.push({ o: w.o, c: w.c, e0: Math.min(ev, o.to), e1: Math.max(ev, o.to), id: -2 }); } }
+  return out; }
 function roomsOf(all, withView, Wraw) { /* all: i uske plohe (za alat Zub/niša); withView: i crte Pogleda kao granice (terasa iz obrisa) */
   const m = T.m; if (!m) return [];
   if (!all && RM.m === m && RM.sig === T.sig) return RM.list;
   const OUT = []; if (!all) { RM.m = m; RM.sig = T.sig; RM.list = OUT; }
-  const E = m.E || 10, WALL = Wraw || m.walls, W = Wraw || m.walls.filter(w => (withView || !w.view) && !w.obj);
+  const E = m.E || 10, WALL = Wraw || m.walls, W = (Wraw || m.walls.filter(w => (withView || !w.view) && !w.obj)).concat(Wraw ? [] : kosiVW(m)); /* v3.00: virtualni pravi kut kosog zida zatvara prostoriju */
   let xs = [], ys = [];
   for (const w of W) { if (w.o === 'V') { xs.push(w.c); ys.push(w.e0, w.e1); } else { ys.push(w.c); xs.push(w.e0, w.e1); } }
   if (xs.length < 2 || ys.length < 2) return OUT;
@@ -67,7 +71,7 @@ function roomsOf(all, withView, Wraw) { /* all: i uske plohe (za alat Zub/niša)
   const comp = new Int32Array(nx * ny).fill(-1), comps = [];
   for (let i0 = 0; i0 < nx; i0++) for (let j0 = 0; j0 < ny; j0++) {
     if (comp[i0 * ny + j0] >= 0) continue; const id = comps.length, cells = [], stk = [i0 * ny + j0]; comp[i0 * ny + j0] = id; let out = false;
-    const go = (a, b, wl) => { if (a < 0 || b < 0 || a >= nx || b >= ny || wl >= 0) return; const k = a * ny + b; if (comp[k] >= 0) return; comp[k] = id; stk.push(k); };
+    const go = (a, b, wl) => { if (a < 0 || b < 0 || a >= nx || b >= ny || wl !== -1) return; const k = a * ny + b; if (comp[k] >= 0) return; comp[k] = id; stk.push(k); };
     while (stk.length) { const k = stk.pop(), i = Math.floor(k / ny), j = k % ny; cells.push(k); if (i === 0 || j === 0 || i === nx - 1 || j === ny - 1) out = true;
       go(i + 1, j, bX[(i + 1) * ny + j]); go(i - 1, j, bX[i * ny + j]); go(i, j + 1, bY[i * (ny + 1) + j + 1]); go(i, j - 1, bY[i * (ny + 1) + j]); }
     comps.push({ id, cells, out });
@@ -116,7 +120,8 @@ function inRoomQ(r, q) {
 function blkOnOp(op) { if (!T.m || !op) return false; const E = T.m.E; return blocks().some(b => { const h = blkWallOf(b); return h && h.w.id === op.wall && h.u > op.s0 - E && h.u < op.s1 + E; }); } /* širinu otvora iz bloka pita blok (š/v p=) */
 function blocks() { return app.items().filter(o => o.blk && o.blk.main && !/^(stube|krovni|otvorp|terasa|greda|prag|stup)$/.test(o.blk.t) && o.blk.c && o.blk.dv).map(o => o.blk); }
 function knownT(w) { const S = TR.tl(app.currentFloor()), k = C.wallKey(w); return !!(w.tLabel || S.wallT[k] || (V.simSt && V.simSt._derivedT && V.simSt._derivedT[k])); }
-function blkSteps(B, out, r, ws) { if (!(B.w > 0) && !V.skip.has('blk:' + B.id)) out.push({ type: 'blk', key: 'blk:' + B.id, id: B.id, p: B.c, room: r }); if (!(B.od >= 0 && B.od !== null) && !V.skip.has('bod:' + B.id)) out.push({ type: 'bod', key: 'bod:' + B.id, id: B.id, room: r, ws: ws || 0 }); }
+function kosiOfBlk(id) { const m = T.m; return m && (m.kosi || []).find(K => (K.ops || []).some(o => o.id === id)) || null; }
+function blkSteps(B, out, r, ws) { if (!(B.w > 0) && !V.skip.has('blk:' + B.id)) out.push({ type: 'blk', key: 'blk:' + B.id, id: B.id, p: B.c, room: r }); if (!(B.od >= 0 && B.od !== null) && !V.skip.has('bod:' + B.id) && !kosiOfBlk(B.id)) out.push({ type: 'bod', key: 'bod:' + B.id, id: B.id, room: r, ws: ws || 0 }); }
 /* v2.68: strana zida s koje se mjeri udaljenost prozora/vrata (±1; 0 = ne zna se) */
 function bodWs(q, B) { const base = B.odWs || q.ws || 0; return base && V.oodFlip && V.oodFlip[q.key] ? -base : base; }
 function opCorner(op, side, ws) { const m = T.m, w = m.walls[op.wall], E = m.E, cand = [w.e0, w.e1];
@@ -188,13 +193,41 @@ function viewDims() { const m = T.m, out = []; if (!m) return out; const E = m.E
 function labInRoom(r, l) { if (nearRoom(r, { x: l.cx, y: l.cy })) return true; const pn = l.pin; if (!pn || !pn.a || !pn.b) return false; const th = T.m.theta || 0, a = C.rotP(pn.a, -th), b = C.rotP(pn.b, -th), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, E = T.m.E, hz = Math.abs(b.x - a.x) >= Math.abs(b.y - a.y);
   return [1.2, -1.2].some(k => r.has(hz ? { x: mx, y: my + k * E } : { x: mx + k * E, y: my })); }
 function spansIn(r, ax) { const m = T.m, A = m.axes[ax] || [], out = []; for (const l of m.labels) { if (!labInRoom(r, l)) continue; const sp = l.span; if (sp && sp.ax === ax && A[sp.i] && A[sp.j]) out.push([A[sp.i].s, A[sp.j].s]); else if (l.gap && l.gap.ax === ax) out.push([l.gap.si, l.gap.sj]); } return out; }
+/* v3.00: kosi zid u prostoriji – kutovi kosog zida kao čvorovi mjera (od zida do kuta uzduž zida na koji se nastavlja) */
+function kosiOfRoom(r) { const m = T.m; return (m.kosi || []).filter(K => K.refPt && r.has(K.refPt)); }
+function kosiNodes(r) { const m = T.m, E = m.E, out = [];
+  for (const K of m.kosi || []) { const nr = K.ref > 0 ? K.n : { x: -K.n.x, y: -K.n.y }; K.ax.forEach((A, e) => { if (A.type !== 'end' && A.type !== 'T') return; const w = m.walls[A.w], pt = e ? K.q : K.p, ax = w.o === 'H' ? 'X' : 'Y', c = ax === 'X' ? pt.x : pt.y, other = e ? K.p : K.q, back = ax === 'X' ? Math.sign(other.x - pt.x) : Math.sign(other.y - pt.y);
+    const bs = A.type === 'end' ? [A.k ? -1 : 1] : [1, -1]; void back; let sd = 0; for (const bd of bs) for (const s of [1, -1]) { if (sd) break; const q = w.o === 'H' ? { x: pt.x + bd * 1.5 * E, y: w.c + s * 1.2 * E } : { x: w.c + s * 1.2 * E, y: pt.y + bd * 1.5 * E }; if (r.has(q) && (q.x - pt.x) * nr.x + (q.y - pt.y) * nr.y > -0.3 * E) sd = s; } if (!sd) return; /* samo prostorija na strani s koje se mjeri (uz zid na koji se kosi nastavlja) */
+    out.push({ ax, c, cov: [Math.min(w.c, w.c + sd * 3 * E), Math.max(w.c, w.c + sd * 3 * E)], K, e }); }); }
+  return out; }
+function kosiHas(K, kind) { const m = T.m, E = m.E, near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) < 3 * E;
+  return m.labels.some(l => { const g = kind === 'kosi' ? l.kosiL : l.kdg; if (!g) return false; return kind === 'kosi' ? ((near(g.a, K.p) && near(g.b, K.q)) || (near(g.a, K.q) && near(g.b, K.p))) : [g.a, g.b].some(x => near(x, K.p) || near(x, K.q)); }); }
+function kosiEnds(K) { const E = T.m.E, nr = K.ref > 0 ? K.n : { x: -K.n.x, y: -K.n.y }, s = 0.45 * E; return [[K.p, K.d], [K.q, { x: -K.d.x, y: -K.d.y }]].map(([p, d]) => ({ x: p.x + nr.x * s + d.x * s, y: p.y + nr.y * s + d.y * s })); }
+function kosiDiag(r, K) { const m = T.m, E = m.E, ends = kosiEnds(K), corners = []; let best = null;
+  for (const [x0, y0, x1, y1] of r.rects) for (const c of [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }]) { const on = o => m.walls.some(w => !w.view && !w.obj && w.o === o && Math.abs(w.c - (o === 'V' ? c.x : c.y)) < 0.6 * E && (o === 'V' ? c.y : c.x) > w.e0 - 0.6 * E && (o === 'V' ? c.y : c.x) < w.e1 + 0.6 * E); if (on('V') && on('H') && !corners.some(q => Math.hypot(q.x - c.x, q.y - c.y) < E)) corners.push(c); }
+  for (let e = 0; e < 2; e++) { const a = ends[e]; for (const c of corners) { const d = Math.hypot(c.x - a.x, c.y - a.y); if (d < 4 * E) continue; const ci = { x: c.x + Math.sign(a.x - c.x) * 0.45 * E, y: c.y + Math.sign(a.y - c.y) * 0.45 * E };
+      if (![0.12, 0.3, 0.5, 0.7, 0.88].every(t => r.has({ x: a.x + (ci.x - a.x) * t, y: a.y + (ci.y - a.y) * t }))) continue; if (!best || d > best.d) best = { e, a, b: ci, d }; } }
+  return best; }
+/* kosi zid presječen pregradama: duljina se mjeri po dijelovima (u svakoj prostoriji od kuta do pregrade) */
+function kosiPieces(K) { const m = T.m, E = m.E, dx = K.q.x - K.p.x, dy = K.q.y - K.p.y, L = Math.hypot(dx, dy) || 1, cuts = [];
+  for (const w of m.walls) if (w.kOn) for (const k of [0, 1]) { const o = w.kOn[k]; if (!o || o.K !== K.id) continue; const ev = k ? w.e1 : w.e0, ep = w.o === 'H' ? { x: ev, y: w.c } : { x: w.c, y: ev }, t = ((ep.x - K.p.x) * dx + (ep.y - K.p.y) * dy) / (L * L); if (t * L > 2 * E && (1 - t) * L > 2 * E) cuts.push(t); }
+  cuts.sort((a, b) => a - b); const ts = [0].concat(cuts, [1]), nr = K.ref > 0 ? K.n : { x: -K.n.x, y: -K.n.y }, d = { x: dx / L, y: dy / L }, at = (t, dir, cut) => { const s0 = (cut ? 0.9 : 0.45) * E; return { x: K.p.x + dx * t + nr.x * 0.45 * E + d.x * dir * s0, y: K.p.y + dy * t + nr.y * 0.45 * E + d.y * dir * s0 }; };
+  const out = []; for (let i = 0; i + 1 < ts.length; i++) out.push({ i, t0: ts[i], t1: ts[i + 1], a: at(ts[i], 1, i > 0), b: at(ts[i + 1], -1, i + 2 < ts.length), mid: { x: K.p.x + dx * (ts[i] + ts[i + 1]) / 2 + nr.x * Math.min(1.5 * E, 0.2 * L), y: K.p.y + dy * (ts[i] + ts[i + 1]) / 2 + nr.y * Math.min(1.5 * E, 0.2 * L) } });
+  return out; }
+function kosiSteps(r) { const out = [], E = T.m.E, near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) < 3 * E;
+  for (const K of T.m.kosi || []) { const P = kosiPieces(K); if (P.length > 1) { for (const pc of P) { if (!r.has(pc.mid)) continue; const k1 = 'kosi:' + K.key + ':' + pc.i; if (V.skip.has(k1) || T.m.labels.some(l => l.kosiL && ((near(l.kosiL.a, pc.a) && near(l.kosiL.b, pc.b)) || (near(l.kosiL.a, pc.b) && near(l.kosiL.b, pc.a))))) continue; out.push({ type: 'kosi', key: k1, K, room: r, a: pc.a, b: pc.b, part: true }); } }
+    if (!K.refPt || !r.has(K.refPt)) continue;
+    const k1 = 'kosi:' + K.key; if (P.length === 1 && !kosiHas(K, 'kosi') && !V.skip.has(k1)) out.push({ type: 'kosi', key: k1, K, room: r });
+    const k2 = 'kdg:' + K.key; if (!kosiHas(K, 'kdg') && !V.skip.has(k2)) { const g = kosiDiag(r, K); if (g) out.push({ type: 'kdg', key: k2, K, room: r, a: g.a, b: g.b }); } }
+  return out; }
 function localDims(r, pend) { const m = T.m, E = m.E, faces = V.faces || new Set(), res = [];
-  for (const ax of ['X', 'Y']) { const o = ax === 'X' ? 'V' : 'H', ws = r.walls.filter(e => e.w.o === o && !e.w.view && !faces.has(e.w.id)), nodes = [];
-    for (const e of ws) if (!nodes.some(c => Math.abs(c - e.w.c) < 0.6 * E)) nodes.push(e.w.c); nodes.sort((a, b) => a - b); if (nodes.length < 3) continue; /* pravokutnik: dovoljne su unutarnje mjere */
+  const KN = kosiNodes(r);
+  for (const ax of ['X', 'Y']) { const o = ax === 'X' ? 'V' : 'H', ws = r.walls.filter(e => e.w.o === o && !e.w.view && !faces.has(e.w.id)), nodes = [], kn = KN.filter(k => k.ax === ax);
+    for (const e of ws) if (!nodes.some(c => Math.abs(c - e.w.c) < 0.6 * E)) nodes.push(e.w.c); for (const k of kn) if (!nodes.some(c => Math.abs(c - k.c) < 0.6 * E)) nodes.push(k.c); nodes.sort((a, b) => a - b); if (nodes.length < (kn.length ? 2 : 3)) continue; /* pravokutnik: dovoljne su unutarnje mjere; v3.00: i kutovi kosog zida */
     const idx = v => { let k = -1, bd = 0.8 * E; nodes.forEach((c, i) => { const d = Math.abs(c - v); if (d < bd) { bd = d; k = i; } }); return k; }, par = nodes.map((_, i) => i), f = i => par[i] === i ? i : (par[i] = f(par[i])), U = (a, b) => { if (a >= 0 && b >= 0) par[f(a)] = f(b); };
     for (const [a, b] of spansIn(r, ax)) U(idx(a), idx(b)); for (const q of pend) if (q.type === 'rdim' && q.ax === ax && q.room === r) U(idx(q.si), idx(q.sj));
     const conn = () => nodes.every((_, i) => f(i) === f(0)); if (conn()) continue;
-    const cov = c => ws.filter(e => Math.abs(e.w.c - c) < 0.6 * E).map(e => [e.u0, e.u1]), cands = [];
+    const cov = c => ws.filter(e => Math.abs(e.w.c - c) < 0.6 * E).map(e => [e.u0, e.u1]).concat(kn.filter(k => Math.abs(k.c - c) < 0.6 * E).map(k => k.cov)), cands = [];
     for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) { let best = null;
       for (const [a0, a1] of cov(nodes[i])) for (const [b0, b1] of cov(nodes[j])) { const lo = Math.max(a0, b0), hi = Math.min(a1, b1); if (hi - lo < 1.2 * E) continue; const v = (lo + hi) / 2, ok = [0.15, 0.5, 0.85].every(t => { const s0 = nodes[i] + t * (nodes[j] - nodes[i]); return r.has(ax === 'X' ? { x: s0, y: v } : { x: v, y: s0 }); }); if (ok && (!best || hi - lo > best[1] - best[0])) best = [lo, hi]; }
       if (best) cands.push({ i, j, band: best }); }
@@ -203,10 +236,12 @@ function localDims(r, pend) { const m = T.m, E = m.E, faces = V.faces || new Set
   return res; }
 function roomSteps(r, qs, used) {
   const out = [], take = f => { for (const q of qs) if (!used.has(q) && f(q) && inRoomQ(r, q)) { used.add(q); out.push(q); } };
-  const E0 = T.m.E, faces = V.faces || new Set();
+  const E0 = T.m.E, faces = V.faces || new Set(), KN0 = kosiNodes(r);
   for (const ax of ['X', 'Y']) { const sp = mainSpan(r, ax), a = sp ? sp.a : (ax === 'X' ? r.x0 : r.y0), b = sp ? sp.b : (ax === 'X' ? r.x1 : r.y1), key = 'rdim:' + ax + ':' + Math.round(a) + ':' + Math.round(b);
+    if (KN0.length && !(r.walls.some(e => e.w.o === (ax === 'X' ? 'V' : 'H') && Math.abs(e.w.c - a) < 0.6 * E0) && r.walls.some(e => e.w.o === (ax === 'X' ? 'V' : 'H') && Math.abs(e.w.c - b) < 0.6 * E0))) continue; /* v3.00: uz kosi zid nema zida s druge strane – mjere idu do kutova kosog zida */
     if (!V.skip.has(key) && !hasSpan(r, ax, a, b)) out.push({ type: 'rdim', key, ax, si: a, sj: b, room: r, band: sp ? [sp.b0, sp.b1] : null }); }
   try { for (const q of localDims(r, out)) out.push(q); } catch (e) { console.warn(e); }
+  try { for (const q of kosiSteps(r)) out.push(q); } catch (e) { console.warn(e); } /* v3.00: duljina kosog zida i dijagonala do njegova kuta */
   take(q => q.type === 'viol' || q.type === 'rd');
   /* ista mjera se ne traži dvaput: razmak između ista dva zida koji je već „unutarnja mjera” prostorije */
   for (const q of qs) if (!used.has(q) && q.type === 'gap' && out.some(d => d.type === 'rdim' && d.ax === q.ax && Math.abs(d.si - q.si) < E0 && Math.abs(d.sj - q.sj) < E0) && inRoomQ(r, q)) used.add(q);
@@ -214,7 +249,7 @@ function roomSteps(r, qs, used) {
   /* otvori, niše, zubovi: redom „u krug” po prostoriji (od vrata, u smjeru kazaljke), za svaki odmah mjere pa udaljenost */
   const m = T.m, th = m.theta || 0, G = new Map(), opKey = op => 'o:' + op.wall + ':' + Math.round(op.s0), opPt = op => { const w = m.walls[op.wall], u = (op.s0 + op.s1) / 2; return w.o === 'H' ? { x: u, y: w.c } : { x: w.c, y: u }; };
   const gAdd = (key, p, q, door) => { let g = G.get(key); if (!g) G.set(key, g = { p, steps: [], door: false }); g.steps.push(q); if (door) g.door = true; };
-  for (const B of blocks()) { if (used.has('b:' + B.id)) continue; const h = blkWallOf(B); if (!h || !roomWallAt(r, h.w.id, h.u)) continue; used.add('b:' + B.id); const st0 = [], eW = r.walls.find(x => x.w.id === h.w.id); blkSteps(B, st0, r, eW ? (eW.sides.has(1) ? 1 : -1) : 0); const pB = C.rotP(B.c, -th); st0.forEach(q => gAdd('b:' + B.id, pB, q, B.t === 'vrata')); }
+  for (const B of blocks()) { if (used.has('b:' + B.id)) continue; { const kz = kosiOfBlk(B.id); if (kz) { if (!kz.refPt || !r.has(kz.refPt)) continue; used.add('b:' + B.id); if (!(B.w > 0) && !V.skip.has('blk:' + B.id)) gAdd('b:' + B.id, C.rotP(B.c, -th), { type: 'blk', key: 'blk:' + B.id, id: B.id, p: B.c, room: r }, B.t === 'vrata'); continue; } } /* v3.00: prozor/vrata na kosom zidu – samo mjere otvora */ const h = blkWallOf(B); if (!h || !roomWallAt(r, h.w.id, h.u)) continue; used.add('b:' + B.id); const st0 = [], eW = r.walls.find(x => x.w.id === h.w.id); blkSteps(B, st0, r, eW ? (eW.sides.has(1) ? 1 : -1) : 0); const pB = C.rotP(B.c, -th); st0.forEach(q => gAdd('b:' + B.id, pB, q, B.t === 'vrata')); }
   for (const q of qs) { if (used.has(q) || !/^(ow|nd|nk|od|st)$/.test(q.type) || !inRoomQ(r, q)) continue; used.add(q); const b = q.op && blkOfOp(q.op);
     const p = q.op ? opPt(q.op) : q.nis ? (q.nis.o === 'H' ? { x: (q.nis.s0 + q.nis.s1) / 2, y: q.nis.cW } : { x: q.nis.cW, y: (q.nis.s0 + q.nis.s1) / 2 }) : q.label ? { x: q.label.cx, y: q.label.cy } : q.stair ? { x: (q.stair.a0 + q.stair.a1) / 2, y: (q.stair.c0 + q.stair.c1) / 2 } : r.c;
     gAdd(b ? 'b:' + b.id : q.op ? opKey(q.op) : q.nis ? 'n:' + Math.round(q.nis.s0) + ':' + Math.round(q.nis.cW) : q.key, p, q, q.op && q.op.type === 'vrata'); }
@@ -290,10 +325,15 @@ function targetOf(q) {
   if (q.type === 'ood') { const g = opGeo(q, oodSide(q)); return { kind: 'dim', a: raw(g.A), b: raw(g.B), p: raw({ x: (g.A.x + g.B.x) / 2, y: (g.A.y + g.B.y) / 2 }), A: g.A, B: g.B, r: 14 }; }
   if (q.type === 'vis') return { kind: 'pt', p: raw({ x: q.room.x, y: q.room.y }), r: 30 };
   if (q.type === 'nsb') { const b = nsbBand(q.e); return { kind: 'pt', p: b ? raw(b.mid) : q.e.p, r: 30 }; }
+  if (q.type === 'kosi' || q.type === 'kdg') { const [a, b] = q.type === 'kosi' && !q.part ? kosiEnds(q.K) : [q.a, q.b], K = q.K; return { kind: 'dim', a: raw(a), b: raw(b), p: raw({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }), A: a, B: b, r: 14, wall: [raw(K.p), raw(K.q)] }; }
   return null;
 }
 function qText(q) {
   switch (q.type) {
+    case 'kosi': { const s = scaleNow(), est = s > 0 ? Math.round((q.part ? Math.hypot(q.b.x - q.a.x, q.b.y - q.a.y) : Math.hypot(q.K.q.x - q.K.p.x, q.K.q.y - q.K.p.y)) * s) : null;
+      if (q.part) return { t: '⟋ Kosi zid u ovoj prostoriji – duljina', h: 'Uzduž kosog zida, od kuta do pregrade (narančasta crta)' + (est ? ', procjena iz skice ' + est + ' cm' : '') + '. Za provjeru, a ako neka mjera do kuta nedostaje, iz nje se izračuna smjer kosog zida.' };
+      return { t: '⟋ Kosi zid – duljina', h: 'Od kuta do kuta uzduž kosog zida, s unutarnje strane (narančasta crta)' + (est ? ', procjena iz skice ' + est + ' cm' : '') + '. Služi za provjeru, a ako neka mjera do kuta nedostaje, iz nje se izračuna.' }; }
+    case 'kdg': { const s = scaleNow(), est = s > 0 ? Math.round(Math.hypot(q.b.x - q.a.x, q.b.y - q.a.y) * s) : null; return { t: '⤢ Dijagonala do kuta kosog zida', h: 'Od kuta gdje počinje kosi zid do suprotnog kuta prostorije (narančasta crta)' + (est ? ', procjena iz skice ' + est + ' cm' : '') + ' – provjera da je kosi zid dobro postavljen.' }; }
     case 'rdim': { const s = scaleNow(), est = s > 0 ? Math.round((q.sj - q.si) * s) : null, hor = scrHor(q.ax === 'X' ? { x: q.si, y: 0 } : { x: 0, y: q.si }, q.ax === 'X' ? { x: q.sj, y: 0 } : { x: 0, y: q.sj });
       if (q.loc) return { t: (hor ? '↔ Još jedna mjera prostorije lijevo–desno' : '↕ Još jedna mjera prostorije gore–dolje'), h: 'Prostorija nije pravokutna – i ova mjera, da se može nacrtati sama. Od zida do zida (narančasta crta)' + (est ? ', procjena iz skice ' + est + ' cm' : '') + '.' };
       return { t: (hor ? '↔ Unutarnja mjera lijevo–desno' : '↕ Unutarnja mjera gore–dolje'), h: 'Od zida do zida (narančasta crta)' + (est ? ', procjena iz skice ' + est + ' cm' : '') + '.' }; }
@@ -371,6 +411,7 @@ function answer(v, extra) {
   else if (q.type === 'nm') { const c = raw(q.room.c), it = addTyped(extra, { x: c.x, y: c.y }, 'H', null, 'opisi'); it.color = '#64748b'; /* v2.25: nazivi prostorija sivi */ const n = nameCounts(); n[extra] = (n[extra] || 0) + 1; store.set('izmjera-nazivi', JSON.stringify(n)); }
   else if (q.type === 'vis') { const c = raw({ x: q.room.x, y: q.room.y }); addTyped('h=' + fmt(v), { x: c.x, y: c.y + 26 }, 'H'); V.lastH = v; store.set('izmjera-zadnja-visina', String(v)); }
   else if (q.type === 'nsb') { q.e.d = v; }
+  else if (q.type === 'kosi' || q.type === 'kdg') { const tg = V.target, rr = p => ({ x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10 }), it = addTyped(fmt(v), { x: (tg.a.x + tg.b.x) / 2, y: (tg.a.y + tg.b.y) / 2 }, 'H', null); it[q.type] = { a: rr(tg.a), b: rr(tg.b) }; } /* v3.00 */
   app.save(); T.sig = ''; T.mGeo = null; return true;
 }
 function allHeights(v) { app.snapshot(); for (const r of roomsNoHeight()) { const c = raw({ x: r.x, y: r.y }); addTyped('h=' + fmt(v), { x: c.x, y: c.y + 26 }, 'H'); } V.lastH = v; store.set('izmjera-zadnja-visina', String(v)); app.save(); T.sig = ''; }
@@ -914,9 +955,34 @@ function nsbDraw(ctx, s) { const f = app.currentFloor(); if (!f || !f.energija |
     ctx.strokeStyle = 'rgba(245,158,11,.45)'; ctx.lineWidth = 2.5 / s; ctx.beginPath(); const st = 10 / s; for (let t = X0 - (Y1 - Y0); t < X1; t += st) { ctx.moveTo(t, Y1); ctx.lineTo(t + (Y1 - Y0), Y0); } ctx.stroke(); ctx.restore();
     if (poly) { ctx.beginPath(); shp(poly); ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2 / s; ctx.setLineDash([7 / s, 5 / s]); ctx.stroke(); ctx.setLineDash([]); }
     const q = raw(lab.p); ctx.font = '800 ' + (13 / s) + 'px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const tw = ctx.measureText(lab.t).width; ctx.fillStyle = 'rgba(255,247,237,.92)'; ctx.fillRect(q.x - tw / 2 - 5 / s, q.y - 10 / s, tw + 10 / s, 20 / s); ctx.fillStyle = '#9a3412'; ctx.fillText(lab.t, q.x, q.y); ctx.restore(); } }
+/* ======================= v3.00: ⟋ Kosi zid – ručna oznaka za zid koji je samo blago ukoso ======================= */
+const KZ = { mode: false };
+function kzSync() { const b = $('kzBtn'); if (b) b.classList.toggle('on', KZ.mode); }
+function kzSet(on) { KZ.mode = !!on; if (on) { offModes('kz'); if (NS.mode) northSet(false); if (NSB.mode) nsbSet(false); T.blkMode = null; T.delMode = false; T.splitMode = false; ['terenProzor', 'terenVrata', 'terenDel', 'terenSplit'].forEach(x => $(x) && $(x).classList.remove('active'));
+    toast('⟋ Kosi zid: dodirni zid koji je blago ukoso. Zid koji je jasno ukoso aplikacija prepozna sama. Dodir na već označeni zid miče oznaku.'); }
+  kzSync(); app.redraw(); }
+function kzTap(p) { const sc = (app.scale && app.scale()) || 1, tol = 30 / sc; let best = null, bd = tol;
+  const dSeg = (q, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((q.x - a.x) * dx + (q.y - a.y) * dy) / l2)); return { d: Math.hypot(q.x - a.x - t * dx, q.y - a.y - t * dy), pr: { x: a.x + t * dx, y: a.y + t * dy } }; };
+  for (const o of app.items()) { if (!o || o.layer !== 'nacrt' || o.type === 'text' || !Array.isArray(o.pts) || o.pts.length < 2 || o.blk) continue; for (let i = 1; i < o.pts.length; i++) { const r = dSeg(p, o.pts[i - 1], o.pts[i]); if (r.d < bd) { bd = r.d; best = { o, pr: r.pr }; } } }
+  KZ.mode = false; kzSync();
+  if (!best) { toast('Tu nema zida – dodirni crtu zida na sloju Nacrt.'); app.redraw(); return; }
+  const o = best.o, mk = Array.isArray(o.kosi) ? o.kosi : [], hit = mk.findIndex(q => Math.hypot(q.x - best.pr.x, q.y - best.pr.y) < 3 * tol); app.snapshot();
+  if (hit >= 0) { mk.splice(hit, 1); if (!mk.length) delete o.kosi; app.save(); T.sig = ''; T.mGeo = null; toast('Oznaka kosog zida uklonjena.'); app.redraw(); return; }
+  (o.kosi = mk).push({ x: Math.round(best.pr.x * 10) / 10, y: Math.round(best.pr.y * 10) / 10 }); app.save(); T.sig = ''; T.mGeo = null;
+  try { TR.analyzeNow(true); } catch (e) { }
+  const m = T.m, a = m && C.rotP(best.pr, -(m.theta || 0)), ok = m && (m.kosi || []).some(K => { const dx = K.q.x - K.p.x, dy = K.q.y - K.p.y, l2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((a.x - K.p.x) * dx + (a.y - K.p.y) * dy) / l2)); return Math.hypot(a.x - K.p.x - t * dx, a.y - K.p.y - t * dy) < 3 * m.E; });
+  toast(ok ? '⟋ Kosi zid označen – u vođenom mjerenju pita mjere do kutova, duljinu i dijagonalu.' : '⚠ Ta je crta nacrtana ravno – kosi zid nacrtaj ukoso (od kuta do kuta), pa ga označi.'); app.redraw(); }
+function kzDraw(ctx, s) { const m = T.m; if (!m || !(m.kosi || []).length || !app.visible('nacrt') || !(KZ.mode || V.on)) return; const th = m.theta || 0, rw = q => C.rotP(q, th);
+  ctx.save(); for (const K of m.kosi) { const a = rw(K.p), b = rw(K.q), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, nr = K.ref > 0 ? K.n : { x: -K.n.x, y: -K.n.y }, nw = rw(nr);
+    ctx.strokeStyle = 'rgba(13,148,136,.75)'; ctx.lineWidth = 5 / s; ctx.setLineDash([10 / s, 7 / s]); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.setLineDash([]);
+    const t = '⟋ kosi zid' + (K.manual ? ' (označen)' : ''), px = mx - nw.x * 22 / s, py = my - nw.y * 22 / s; ctx.font = '800 ' + (12 / s) + 'px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const tw = ctx.measureText(t).width; ctx.fillStyle = 'rgba(240,253,250,.92)'; ctx.fillRect(px - tw / 2 - 4 / s, py - 9 / s, tw + 8 / s, 18 / s); ctx.fillStyle = '#0f766e'; ctx.fillText(t, px, py); }
+  ctx.restore(); }
+function kzButton() { const M = $('ui2MorePop'); if (!M || $('kzBtn')) return; const g = M.querySelector('.ui2-tiles'); if (!g) return; const b = document.createElement('button'); b.type = 'button'; b.id = 'kzBtn'; b.textContent = '⟋ Kosi zid'; b.title = 'Označi zid koji je blago ukoso (jasno kose zidove aplikacija prepozna sama)';
+  b.onclick = e => { e.stopPropagation(); document.querySelectorAll('.ui2-pop').forEach(x => x.hidden = true); kzSet(!KZ.mode); }; g.appendChild(b); }
+setInterval(kzButton, 1500);
 /* ======================= v2.06: ➕ Ostalo (blokovi), ▭ Prostorija, 🔎 Provjera, veza kote ======================= */
 const FRM = { mode: false, t: 'greda' }, RMR = { mode: false, drag: null }, PV = { on: false, list: [], sig: '' };
-function offModes(except) { if (except !== 'nsb' && NSB.mode) { NSB.mode = false; try { window.IzmjeraPut && IzmjeraPut.sjSync && IzmjeraPut.sjSync(); } catch (e) { } } if (except !== 'fr' && FRM.mode) { FRM.mode = false; $('terenOstalo') && $('terenOstalo').classList.remove('active'); } if (except !== 'rm' && RMR.mode) { RMR.mode = false; $('terenProstorija') && $('terenProstorija').classList.remove('active'); }
+function offModes(except) { if (except !== 'kz' && KZ.mode) { KZ.mode = false; kzSync(); } if (except !== 'nsb' && NSB.mode) { NSB.mode = false; try { window.IzmjeraPut && IzmjeraPut.sjSync && IzmjeraPut.sjSync(); } catch (e) { } } if (except !== 'fr' && FRM.mode) { FRM.mode = false; $('terenOstalo') && $('terenOstalo').classList.remove('active'); } if (except !== 'rm' && RMR.mode) { RMR.mode = false; $('terenProstorija') && $('terenProstorija').classList.remove('active'); }
   if (except) { if (ST.mode) { ST.mode = false; $('terenStube') && $('terenStube').classList.remove('active'); } if (ZB.mode) { ZB.mode = false; $('terenZub') && $('terenZub').classList.remove('active'); } if (T.blkMode || T.delMode || T.splitMode) { T.blkMode = null; T.delMode = false; T.splitMode = false; ['terenProzor', 'terenVrata', 'terenDel', 'terenSplit'].forEach(x => $(x) && $(x).classList.remove('active')); } } }
 /* v2.26: brzi izbor za Ostalo (i Stubište) iznad trake */
 (window.__ctxP = window.__ctxP || []).push(() => { try { const st = $('terenStube'), stOn = !!(st && st.classList.contains('active')); if (!FRM.mode && !stOn) return null; if (document.getElementById('frPop')) return { t: '', items: [] };
@@ -995,6 +1061,7 @@ function freeDragDraw(ctx, s) { const d = RMR.drag; if (!d) return; ctx.save(); 
 app.hooks.tap.unshift((p, e) => {
   if (NS.mode && e) { northStart(p, e); return true; }
   if (NSB.mode) { if (e && e.pointerType === 'touch') return TR.fingerTap(p, e, () => nsbTap(p)); nsbTap(p); return true; }
+  if (KZ.mode) { if (e && e.pointerType === 'touch') return TR.fingerTap(p, e, () => kzTap(p)); kzTap(p); return true; }
   if (e && e.pointerType === 'touch' && !RMR.mode && !FRM.mode && !ST.mode && !T.blkMode && !T.delMode && !T.splitMode && NISL.length) { const n = nisLblHit(p); if (n) return TR.fingerTap(p, e, () => nisEdit(n)); }
   if (PV.on && e) { const q = pvHit(p); if (q) { toast('🔎 ' + (PV.list.indexOf(q) + 1) + ': ' + q.t); return true; } }
   if (RMR.mode && e) { if (e.pointerType === 'touch') return false; /* v2.38: prsti samo pomiču i zumiraju, prostoriju crta olovka */ dragStart(p, e, roomRect); return true; }
@@ -1007,7 +1074,9 @@ app.hooks.tap.unshift((p, e) => {
   if (V.on && V.pick && T.m) { const a = C.rotP(p, -(T.m.theta || 0)), r = (V.P ? V.P.rooms : roomsOf()).find(x => x.has(a)); if (!r) return false; if (e && e.pointerType === 'touch') return TR.fingerTap(p, e, () => pickRoom(r.key)); pickRoom(r.key); return true; }
   return false;
 });
-function fillRoom(ctx, r) { ctx.beginPath(); for (const [x0, y0, x1, y1] of r.rects) { const a = raw({ x: x0, y: y0 }), b = raw({ x: x1, y: y0 }), c = raw({ x: x1, y: y1 }), d = raw({ x: x0, y: y1 }); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(c.x, c.y); ctx.lineTo(d.x, d.y); ctx.closePath(); } ctx.fill(); }
+function fillRoom(ctx, r) { ctx.beginPath(); for (const [x0, y0, x1, y1] of r.rects) { const a = raw({ x: x0, y: y0 }), b = raw({ x: x1, y: y0 }), c = raw({ x: x1, y: y1 }), d = raw({ x: x0, y: y1 }); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(c.x, c.y); ctx.lineTo(d.x, d.y); ctx.closePath(); }
+  let hole = false; for (const K of (T.m && T.m.kosi) || []) { if (!K.R) continue; const cen = { x: (K.p.x + K.q.x + K.R.x) / 3, y: (K.p.y + K.q.y + K.R.y) / 3 }; if (!r.has || !r.has(cen)) continue; const a = raw(K.p), b = raw(K.R), c = raw(K.q); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(c.x, c.y); ctx.closePath(); hole = true; } /* v3.00: trokut iza kosog zida nije dio prostorije */
+  hole ? ctx.fill('evenodd') : ctx.fill(); }
 /* izmjerene mjere izbočenja / niše na skici (širina × dubina) */
 /* v2.38: ispravak upisanih mjera izbočenja/niše – dodir prstom na narančastu oznaku (▨ 97×52) ili alat Zub/niša pa dodir na plohu */
 function nisAt(p, tol) { const B = T.B, m = T.m; if (!B || !B.nis || !m) return null; const a = C.rotP(p, -(m.theta || 0)), E = tol != null ? tol : m.E;
@@ -1046,6 +1115,7 @@ app.hooks.draw.push((ctx, s) => {
   try { nisLabels(ctx); } catch (e) { }
   try { northDraw(ctx, s); } catch (e) { }
   try { nsbDraw(ctx, s); } catch (e) { }
+  try { kzDraw(ctx, s); } catch (e) { }
   try { pvDraw(ctx, s); kotaBind(ctx, s); freeDragDraw(ctx, s); } catch (e) { }
   if (app.visible('nacrt')) for (const g of zubGroups()) { let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; for (const o of g.its) for (const q of o.pts) { x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }
     ctx.save(); ctx.strokeStyle = g.k === 'izb' ? 'rgba(71,85,105,.55)' : 'rgba(37,99,235,.5)'; ctx.lineWidth = 1.2 / s;
@@ -1243,7 +1313,7 @@ function addButtons() {
 addButtons(); document.addEventListener('DOMContentLoaded', addButtons); setTimeout(addButtons, 500);
 /* v2.02: olovka/linija/gumica i Prozor/Vrata/Stubište/Zub/Izbriši nikad istovremeno uključeni */
 const TX = { saved: null };
-function toolExcl() { const any = !!(T.blkMode || T.delMode || T.splitMode || ST.mode || ZB.mode || NS.mode || FRM.mode || RMR.mode || NSB.mode), tb = [...document.querySelectorAll('[data-tool]')];
+function toolExcl() { const any = !!(T.blkMode || T.delMode || T.splitMode || ST.mode || ZB.mode || NS.mode || FRM.mode || RMR.mode || NSB.mode || KZ.mode), tb = [...document.querySelectorAll('[data-tool]')];
   if (any) { const on = tb.find(b => b.classList.contains('active')); if (on) { TX.saved = on.dataset.tool; tb.forEach(b => { if (b.dataset.tool === TX.saved) b.classList.remove('active'); }); } }
   else if (TX.saved) { tb.forEach(b => { if (b.dataset.tool === TX.saved) b.classList.add('active'); }); TX.saved = null; } }
 document.addEventListener('click', e => { const tb = e.target && e.target.closest && e.target.closest('[data-tool]');
@@ -1251,7 +1321,7 @@ document.addEventListener('click', e => { const tb = e.target && e.target.closes
   setTimeout(toolExcl, 0); setTimeout(toolExcl, 60); }, true);
 setInterval(toolExcl, 800);
 
-const css = document.createElement('style'); css.textContent =
+const css = document.createElement('style'); css.textContent = 'html body #ui2MorePop .ui2-tiles button#kzBtn.on{background:#0d9488!important;color:#fff!important}' +
   '.vd-rooms{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.vd-rooms button{min-height:44px;padding:4px 10px;border-radius:12px;border:2px solid #fdba74;background:#fff7ed;color:#9a3412;font:700 14px Arial}.vd-rooms button span{display:inline-block;min-width:22px;margin-left:4px;padding:1px 6px;border-radius:10px;background:#f97316;color:#fff;font-size:12px}.vd-rooms button.ok{border-color:#86efac;background:#f0fdf4;color:#166534}.vd-rooms button.ok span{background:#15803d}.vd-rooms button.sug{border-color:#f97316;box-shadow:0 0 0 3px #fed7aa}.vd-names button{min-height:40px;padding:4px 10px;border-radius:18px;border:1px solid #fca5a5;background:#fff5f5;color:#b91c1c;font:700 14px Arial}.vd-quick{flex-wrap:nowrap!important}.vd-quick button{flex:1 1 0;min-width:0;padding-left:2px;padding-right:2px}' +
   '#vdPanel{position:fixed;right:10px;top:120px;width:330px;max-width:calc(100vw - 20px);max-height:calc(100dvh - 140px);overflow:auto;z-index:45;background:#fff;border:3px solid #f97316;border-radius:16px;padding:10px 12px;box-shadow:0 10px 30px #0004;font:15px Arial;color:#102b52;-webkit-user-select:none;user-select:none}' +
   '@media (orientation:portrait){#vdPanel{left:10px;right:10px;top:auto;bottom:10px;width:auto;max-height:52dvh}}' +

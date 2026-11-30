@@ -22,7 +22,7 @@ function cutAdd(info, pos) { pos = Math.round(pos * 10) / 10; if (!(pos > 4 && p
 function cutToggle(info, cut) { const c = cutCfg(info); if (cut.auto) { const off = c.off || []; c.off = cut.on ? off.concat(cut.pos) : off.filter(v => Math.abs(v - cut.pos) >= 3); } else c.man = (c.man || []).filter(v => Math.abs(v - cut.pos) > 0.5); cutClean(info); }
 const sideW = (info, end) => info.o === 'H' ? (end ? 'desnog' : 'lijevog') : (end ? 'donjeg' : 'gornjeg');
 const cm = v => String(Math.round(v * 10) / 10).replace('.', ',');
-function segTitle(s) { return 'Pročelje ' + esc(s.lab || String(s.n)) + ' · ' + esc(s.strana) + ' · ' + cm(s.L) + ' cm' + (s.roomName ? ' <span style="color:#64748b;font-weight:400">(iza: ' + esc(s.roomName) + ')</span>' : ''); }
+function segTitle(s) { return 'Pročelje ' + esc(s.lab || String(s.n)) + ' · ' + esc(s.strana) + ' · ' + cm(s.L) + ' cm' + (s.kosi ? ' · kosi zid' : '') + (s.roomName ? ' <span style="color:#64748b;font-weight:400">(iza: ' + esc(s.roomName) + ')</span>' : ''); }
 function segEditor(s, idp) { const ov = segOvOf(s), k = ov.k || 'vanjski';
   return '<div class="tl-chips">' + SEG_KINDS.map(([kk, n]) => '<button class="tl-chip' + (kk === k ? ' on' : '') + '" data-' + idp + 'k="' + kk + '" data-seg="' + esc(s.key) + '">' + n + '</button>').join('') + '</div>' +
     (k !== 'vanjski' && ov.L != null && !(s.np > 1) ? '<label class="tl-field">Samo dio duljine (m) – staro; bolje prereži zid ✂ ispod<input data-' + idp + 'l="1" data-seg="' + esc(s.key) + '" inputmode="decimal" value="' + esc(String(ov.L).replace('.', ',')) + '"></label>' : '') + cutEditor(s, idp); }
@@ -1152,8 +1152,9 @@ function draw() {
   for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { const c = i * ny + j, t = res.T[c]; let col = null;
     if (t === -2) col = res.Z[c] ? '#6b4f35' : '#94a3b8'; else if (t >= 0) { const k = res.rooms[t].kind; col = !isEnerg() ? '#f1f5f9' : k === 'grijano' ? '#fde7c7' : k === 'vanjski' ? null : '#dbeafe'; }
     if (!col) continue; const a = tr({ x: xs[i], y: ys[j] }), q = tr({ x: xs[i + 1], y: ys[j + 1] }); cx.fillStyle = col; cx.fillRect(a.x, a.y, q.x - a.x + 0.6, q.y - a.y + 0.6); }
+  for (const k of res.kosi || []) for (const pg of k.poly) { cx.fillStyle = k.heated ? '#6b4f35' : '#94a3b8'; cx.beginPath(); pg.forEach((q, i) => { const a = tr(q); i ? cx.lineTo(a.x, a.y) : cx.moveTo(a.x, a.y); }); cx.closePath(); cx.fill(); } /* v3.00: kosi zid */
   cx.lineCap = 'round';
-  for (const s of res.segs) { const a = tr(s.o === 'H' ? { x: s.s0, y: s.at } : { x: s.at, y: s.s0 }), q = tr(s.o === 'H' ? { x: s.s1, y: s.at } : { x: s.at, y: s.s1 }); if (S.selSeg === s.key) { cx.strokeStyle = 'rgba(14,116,144,.35)'; cx.lineWidth = 16; cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(q.x, q.y); cx.stroke(); } cx.strokeStyle = COL[s.el] || '#ea580c'; cx.lineWidth = 5; cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(q.x, q.y); cx.stroke();
+  for (const s of res.segs) { const a = tr(s.p0 ? s.p0 : s.o === 'H' ? { x: s.s0, y: s.at } : { x: s.at, y: s.s0 }), q = tr(s.p1 ? s.p1 : s.o === 'H' ? { x: s.s1, y: s.at } : { x: s.at, y: s.s1 }); /* v3.00: kosi zid ima krajnje točke */ if (S.selSeg === s.key) { cx.strokeStyle = 'rgba(14,116,144,.35)'; cx.lineWidth = 16; cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(q.x, q.y); cx.stroke(); } cx.strokeStyle = COL[s.el] || '#ea580c'; cx.lineWidth = 5; cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(q.x, q.y); cx.stroke();
     if (s.Atlo > 0) { cx.strokeStyle = '#92400e'; cx.setLineDash([4, 4]); cx.lineWidth = 9; cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(q.x, q.y); cx.stroke(); cx.setLineDash([]); }
     const m = { x: (a.x + q.x) / 2 + s.nxs * 16, y: (a.y + q.y) / 2 + s.nys * 16 }; cx.fillStyle = COL[s.el] || '#ea580c'; cx.beginPath(); cx.arc(m.x, m.y, 11, 0, 7); cx.fill(); cx.fillStyle = '#fff'; cx.font = 'bold 10px Arial'; cx.textAlign = 'center'; cx.fillText(s.cls === 'ext' ? (s.lab || s.n) + (s.strana === '—' || (s.lab || '').length > 2 ? '' : s.strana) : '', m.x, m.y + 4);
     if (s.part) { const f = s.part.L / s.L, q2 = { x: a.x + (q.x - a.x) * f, y: a.y + (q.y - a.y) * f }; cx.strokeStyle = '#ea580c'; cx.lineWidth = 5; cx.setLineDash([7, 4]); cx.beginPath(); cx.moveTo(a.x + s.nxs * 4, a.y + s.nys * 4); cx.lineTo(q2.x + s.nxs * 4, q2.y + s.nys * 4); cx.stroke(); cx.setLineDash([]); } }
@@ -1206,7 +1207,7 @@ function tap(pt) {
       p.hidden = false; $('enPx').onclick = hidePop; $('enCx').onclick = () => { cutToggle(info, c); save(); refresh(); const sc = $('enPanel').scrollTop; go(S.tab); $('enPanel').scrollTop = sc; hidePop(); }; return; } }
   // dio pročelja
   let best = null, bd = tol;
-  for (const s of res.segs) { const u = s.o === 'H' ? w.x : w.y, v = s.o === 'H' ? w.y : w.x; if (u < s.s0 - tol || u > s.s1 + tol) continue; const d = Math.abs(v - s.at); if (d < bd) { bd = d; best = s; } }
+  for (const s of res.segs) { if (s.p0 && s.p1) { const dx = s.p1.x - s.p0.x, dy = s.p1.y - s.p0.y, l2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((w.x - s.p0.x) * dx + (w.y - s.p0.y) * dy) / l2)), d = Math.hypot(w.x - s.p0.x - t * dx, w.y - s.p0.y - t * dy); if (d < bd) { bd = d; best = s; } continue; } const u = s.o === 'H' ? w.x : w.y, v = s.o === 'H' ? w.y : w.x; if (u < s.s0 - tol || u > s.s1 + tol) continue; const d = Math.abs(v - s.at); if (d < bd) { bd = d; best = s; } }
   const p = $('enPop');
   if (best && best.cls === 'ext') { segPop(best); return; }
   // prostorija
