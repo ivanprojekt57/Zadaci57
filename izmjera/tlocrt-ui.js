@@ -72,7 +72,7 @@ function persist() {
 function ensureDom() {
   if ($('tlWiz')) return;
   const d = document.createElement('div'); d.id = 'tlWiz'; d.hidden = true;
-  d.innerHTML = '<div class="tl-head"><b>Tlocrt → DXF</b><span class="tl-ver">v2.98</span><span id="tlFloor"></span><div class="tl-steps" id="tlSteps"></div><button id="tlClose" class="tl-btn">✕ Zatvori</button></div><div id="tlFlow" hidden style="background:#12305e;padding:6px 12px"></div>' +
+  d.innerHTML = '<div class="tl-head"><b>Tlocrt → DXF</b><span class="tl-ver">v2.99</span><span id="tlFloor"></span><div class="tl-steps" id="tlSteps"></div><button id="tlClose" class="tl-btn">✕ Zatvori</button></div><div id="tlFlow" hidden style="background:#12305e;padding:6px 12px"></div>' +
     '<div class="tl-body"><div class="tl-view"><canvas id="tlCanvas"></canvas><div class="tl-zoom"><button id="tlFit" class="tl-btn" title="Prikaži sve">⤢</button></div><div id="tlWallPop" class="tl-pop" hidden></div></div><div class="tl-panel" id="tlPanel"></div></div>';
   document.body.appendChild(d);
   $('tlClose').onclick = close; $('tlFit').onclick = () => { W.view = null; draw(); };
@@ -241,6 +241,10 @@ function bindBig() {
 
 function go(step) {
   if (step === 3 && !W.forceQ) step = 4; /* v1.99: pitanja su u vođenom mjerenju (📏 Mjeri) – ovdje odmah rezultat */
+  if (step >= 2 && !W.m) { /* v2.99: ponovno otvaranje gotovog tlocrta (tijek → odmah Rezultat) – skica još nije analizirana */
+    try { W.m = C.analyze(W.floor, { splits: W.st.wallSplit }); W.m.labels.forEach(l => { const k = l.ocrKey || l.sig; if (W.st.rec[k] != null) l.rec = W.st.rec[k]; }); } catch (e) { alert('Analiza nije uspjela: ' + (e.message || e)); step = 1; }
+    if (W.m && step >= 2) setTimeout(runOcr, 0);
+  }
   if (step >= 3) { autoSplit(); gapSplit(); softSplit(); }
   W.step = step; if ($('tlWallPop')) $('tlWallPop').hidden = true; W.selWall = null;
   $('tlSteps').innerHTML = [[1, 'Postavke'], [2, 'Kote'], [4, 'Rezultat']].map(([k, n], i) => '<span class="' + (k === step || (step === 3 && k === 4) ? 'on' : k < step ? 'done' : '') + '">' + (i + 1) + '. ' + n + '</span>').join('');
