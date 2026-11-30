@@ -184,11 +184,29 @@ function viewDims() { const m = T.m, out = []; if (!m) return out; const E = m.E
     const mid = ((a.e0 + a.e1) / 2 + (b.e0 + b.e1) / 2) / 2, at = W.c + Math.sign(mid - W.c) * 1.4 * E;
     out.push({ type: 'gap', view: true, rest: true, key: 'vdim:' + ax + ':' + Math.round(si) + ':' + Math.round(sj), ax, si, sj, at, est: sc > 0 ? Math.round((sj - si) * sc) : 0, room: REST }); }
   return out; }
+/* v2.98: svaka prostorija „kao da je crtam posebno” – po svakoj osi sve mjere koje trebaju da se ta prostorija nacrta sama, bez susjednih (nepravilne prostorije: L, T, s izbočenjima) */
+function labInRoom(r, l) { if (nearRoom(r, { x: l.cx, y: l.cy })) return true; const pn = l.pin; if (!pn || !pn.a || !pn.b) return false; const th = T.m.theta || 0, a = C.rotP(pn.a, -th), b = C.rotP(pn.b, -th), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, E = T.m.E, hz = Math.abs(b.x - a.x) >= Math.abs(b.y - a.y);
+  return [1.2, -1.2].some(k => r.has(hz ? { x: mx, y: my + k * E } : { x: mx + k * E, y: my })); }
+function spansIn(r, ax) { const m = T.m, A = m.axes[ax] || [], out = []; for (const l of m.labels) { if (!labInRoom(r, l)) continue; const sp = l.span; if (sp && sp.ax === ax && A[sp.i] && A[sp.j]) out.push([A[sp.i].s, A[sp.j].s]); else if (l.gap && l.gap.ax === ax) out.push([l.gap.si, l.gap.sj]); } return out; }
+function localDims(r, pend) { const m = T.m, E = m.E, faces = V.faces || new Set(), res = [];
+  for (const ax of ['X', 'Y']) { const o = ax === 'X' ? 'V' : 'H', ws = r.walls.filter(e => e.w.o === o && !e.w.view && !faces.has(e.w.id)), nodes = [];
+    for (const e of ws) if (!nodes.some(c => Math.abs(c - e.w.c) < 0.6 * E)) nodes.push(e.w.c); nodes.sort((a, b) => a - b); if (nodes.length < 3) continue; /* pravokutnik: dovoljne su unutarnje mjere */
+    const idx = v => { let k = -1, bd = 0.8 * E; nodes.forEach((c, i) => { const d = Math.abs(c - v); if (d < bd) { bd = d; k = i; } }); return k; }, par = nodes.map((_, i) => i), f = i => par[i] === i ? i : (par[i] = f(par[i])), U = (a, b) => { if (a >= 0 && b >= 0) par[f(a)] = f(b); };
+    for (const [a, b] of spansIn(r, ax)) U(idx(a), idx(b)); for (const q of pend) if (q.type === 'rdim' && q.ax === ax && q.room === r) U(idx(q.si), idx(q.sj));
+    const conn = () => nodes.every((_, i) => f(i) === f(0)); if (conn()) continue;
+    const cov = c => ws.filter(e => Math.abs(e.w.c - c) < 0.6 * E).map(e => [e.u0, e.u1]), cands = [];
+    for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) { let best = null;
+      for (const [a0, a1] of cov(nodes[i])) for (const [b0, b1] of cov(nodes[j])) { const lo = Math.max(a0, b0), hi = Math.min(a1, b1); if (hi - lo < 1.2 * E) continue; const v = (lo + hi) / 2, ok = [0.15, 0.5, 0.85].every(t => { const s0 = nodes[i] + t * (nodes[j] - nodes[i]); return r.has(ax === 'X' ? { x: s0, y: v } : { x: v, y: s0 }); }); if (ok && (!best || hi - lo > best[1] - best[0])) best = [lo, hi]; }
+      if (best) cands.push({ i, j, band: best }); }
+    cands.sort((p, q) => (p.j - p.i) - (q.j - q.i) || (nodes[p.j] - nodes[p.i]) - (nodes[q.j] - nodes[q.i]));
+    for (const c of cands) { if (conn()) break; if (f(c.i) === f(c.j)) continue; U(c.i, c.j); const a = nodes[c.i], b = nodes[c.j], key = 'rdim:' + ax + ':' + Math.round(a) + ':' + Math.round(b); if (V.skip.has(key)) continue; res.push({ type: 'rdim', key, ax, si: a, sj: b, room: r, band: c.band, loc: true }); } }
+  return res; }
 function roomSteps(r, qs, used) {
   const out = [], take = f => { for (const q of qs) if (!used.has(q) && f(q) && inRoomQ(r, q)) { used.add(q); out.push(q); } };
   const E0 = T.m.E, faces = V.faces || new Set();
   for (const ax of ['X', 'Y']) { const sp = mainSpan(r, ax), a = sp ? sp.a : (ax === 'X' ? r.x0 : r.y0), b = sp ? sp.b : (ax === 'X' ? r.x1 : r.y1), key = 'rdim:' + ax + ':' + Math.round(a) + ':' + Math.round(b);
     if (!V.skip.has(key) && !hasSpan(r, ax, a, b)) out.push({ type: 'rdim', key, ax, si: a, sj: b, room: r, band: sp ? [sp.b0, sp.b1] : null }); }
+  try { for (const q of localDims(r, out)) out.push(q); } catch (e) { console.warn(e); }
   take(q => q.type === 'viol' || q.type === 'rd');
   /* ista mjera se ne traži dvaput: razmak između ista dva zida koji je već „unutarnja mjera” prostorije */
   for (const q of qs) if (!used.has(q) && q.type === 'gap' && out.some(d => d.type === 'rdim' && d.ax === q.ax && Math.abs(d.si - q.si) < E0 && Math.abs(d.sj - q.sj) < E0) && inRoomQ(r, q)) used.add(q);
@@ -277,6 +295,7 @@ function targetOf(q) {
 function qText(q) {
   switch (q.type) {
     case 'rdim': { const s = scaleNow(), est = s > 0 ? Math.round((q.sj - q.si) * s) : null, hor = scrHor(q.ax === 'X' ? { x: q.si, y: 0 } : { x: 0, y: q.si }, q.ax === 'X' ? { x: q.sj, y: 0 } : { x: 0, y: q.sj });
+      if (q.loc) return { t: (hor ? '↔ Još jedna mjera prostorije lijevo–desno' : '↕ Još jedna mjera prostorije gore–dolje'), h: 'Prostorija nije pravokutna – i ova mjera, da se može nacrtati sama. Od zida do zida (narančasta crta)' + (est ? ', procjena iz skice ' + est + ' cm' : '') + '.' };
       return { t: (hor ? '↔ Unutarnja mjera lijevo–desno' : '↕ Unutarnja mjera gore–dolje'), h: 'Od zida do zida (narančasta crta)' + (est ? ', procjena iz skice ' + est + ' cm' : '') + '.' }; }
     case 'bod': { const M = TR.blkMain(q.id), B = M && M.blk; if (!B) return { t: '', h: '' }; const ws = bodWs(q, B), end = bodEnd(B, ws), isV = B.t === 'vrata', two = Math.abs(end) === 2, three = Math.abs(end) === 3, izC = three && TR.blkIz ? TR.blkIz(B, Math.sign(end), ws) : null;
       const cs = [[-1, TR.blkEndWord(B, -1)], [1, TR.blkEndWord(B, 1)]]; for (const d of [-1, 1]) { const nb = TR.blkNb ? TR.blkNb(B, d, ws) : null; if (nb) { const wd = TR.blkEndWord(B, d), ar = wd.startsWith('←') ? ['← ', ''] : wd.startsWith('↑') ? ['↑ ', ''] : wd.startsWith('↓') ? ['↓ ', ''] : ['', ' →']; cs.push([2 * d, ar[0] + 'Od ' + (nb.t === 'vrata' ? 'susjednih vrata' : 'susjednog prozora') + ar[1]]); } }
@@ -1265,5 +1284,5 @@ function pdfTexts(floor, cur) { const out = [], put = (t, p, layer, color, fs) =
       for (const ax of ['X', 'Y']) { const ps = c.pos[ax]; if (!ps || !ps.w || !ps.vod) continue; const e = ps.dir > 0 ? (ax === 'X' ? b.x0 : b.y0) : (ax === 'X' ? b.x1 : b.y1), mid = (ps.w.c + e) / 2; put(fmt(ps.value), raw(ax === 'X' ? { x: mid, y: (b.y0 + b.y1) / 2 - 1.6 * E } : { x: (b.x0 + b.x1) / 2 + 2.4 * E, y: mid }), 'kote', '#ea580c', 14); } } }
   return out; }
 (T.after = T.after || []).push(() => { if (V.on) return; /* vodič to radi sam prije pitanja */ if (autoStep()) app.redraw(); });
-window.IzmjeraVodic = { nsbToggle: () => nsbSet(!NSB.mode), nsbOn: () => NSB.mode, nsbList, autoStep, roomCheck, roomCheckData, qText, targetOf, stBuild, stCopyUp, pvList: () => (pvCompute(), PV.list), left: () => NZ.n, nzOn: v => { if (v != null) { nzOn = !!v; store.set('izmjera-neizm', v ? '1' : '0'); app.redraw(); } return nzOn; }, pvCount: () => { try { pvCompute(); return PV.list.length; } catch (e) { return 0; } }, stReplace, pdfTexts, krPlace, zubTap, laserFeed, refresh: () => { if (!V.on) return; if (!V.val || V.fresh) step(true); else { const b = panelEl().querySelector('[data-a="laser"]'); if (b) b.outerHTML = laserBtn(); bindPanel(); } }, goBack, roomsOf, plan, start, stop, V, ST, stMenu, copyOutline, exportAll, backup, setSun };
+window.IzmjeraVodic = { _plan: () => plan(), nsbToggle: () => nsbSet(!NSB.mode), nsbOn: () => NSB.mode, nsbList, autoStep, roomCheck, roomCheckData, qText, targetOf, stBuild, stCopyUp, pvList: () => (pvCompute(), PV.list), left: () => NZ.n, nzOn: v => { if (v != null) { nzOn = !!v; store.set('izmjera-neizm', v ? '1' : '0'); app.redraw(); } return nzOn; }, pvCount: () => { try { pvCompute(); return PV.list.length; } catch (e) { return 0; } }, stReplace, pdfTexts, krPlace, zubTap, laserFeed, refresh: () => { if (!V.on) return; if (!V.val || V.fresh) step(true); else { const b = panelEl().querySelector('[data-a="laser"]'); if (b) b.outerHTML = laserBtn(); bindPanel(); } }, goBack, roomsOf, plan, start, stop, V, ST, stMenu, copyOutline, exportAll, backup, setSun };
 })();

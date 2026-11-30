@@ -1361,7 +1361,12 @@ function quick() { const old = $('ecqOv'); if (old) old.remove(); qCss(); const 
   const kon = o => { if (!o) return; if (o.ime) V.invIme = o.ime; if (o.tel) b.tel = o.tel; if (o.adr) V.invAdresa = o.adr; draw(); };
   const commit = how => { const fresh = floors().length === 1 && !(floors()[0].items || []).length && !floors()[0].bld, names = qFloors(b);
     ['invIme', 'invOib', 'invAdresa', 'god'].forEach(k => { const v = String(V[k] || '').trim(); if (v) I[k] = v; else delete I[k]; });
-    b.seen = 1; if (how === 'skip') b.skip = 1; else delete b.skip; b.t = Date.now(); qApply(b); P().brzo = b; ov.remove(); save(); try { syncButton(); } catch (e) { }
+    b.seen = 1; if (how === 'skip') b.skip = 1; else delete b.skip; b.t = Date.now(); qApply(b); P().brzo = b; ov.remove();
+    /* v2.98: naziv izmjere „EC stan – Bulinačka 2a” dok ga nisi sam promijenio */
+    try { const A = window.IzmjeraApp, H = A && A.home, pid = A && A.projectId && A.projectId(), ps = H ? H.getProjects() : [], pr = ps.find(x => x.id === pid), pe = $('project'), cur = String((pe && pe.value) || '').trim();
+      if (pr && pe && b.tip && (pr.autoName ? cur === pr.autoName : /^(ec|e\.c\.|energetski( certifikat)?|izmjera|nova izmjera)?$/i.test(cur))) { const nn = ['EC ' + (b.tip === 'stan' ? 'stan' : 'kuća'), String(I.adresa || '').trim() || String(I.invIme || '').trim()].filter(Boolean).join(' – ');
+        if (nn !== cur) { pe.value = nn; const an = $('activeProjectName'); if (an) an.textContent = nn; pr.autoName = nn; H.setProjects(ps); } } } catch (e) { }
+    save(); try { syncButton(); } catch (e) { }
     const A = window.IzmjeraApp; if (how === 'go' && fresh && names.length && (names.length > 1 || names[0] !== floors()[0].name) && A && A.saveNow && A.projectId) {
       try { A.saveNow(); const id = A.projectId(), d = JSON.parse(A.home.getProjRaw(id)); const fi = b.tip === 'stan' ? Math.max(0, names.indexOf(cap1(katN(+b.st.k)))) : Math.max(0, names.indexOf('Prizemlje'));
         d.floors = names.map(n => ({ name: n, items: [] })); d.floorIndex = fi; A.home.storeProject(id, JSON.stringify(d)); A.home.openProject(id); qToast('✓ Podaci EC spremljeni · etaže: ' + names.join(', ')); } catch (e) { console.warn(e); } }
