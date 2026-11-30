@@ -372,7 +372,7 @@ function qText(q) {
     case 'rd': return { t: 'Mjere prostorije', h: 'Koja mjera ide vodoravno?', btns: [['ab', '↔ ' + fmt(q.a) + ' / ↕ ' + fmt(q.b)], ['ba', '↔ ' + fmt(q.b) + ' / ↕ ' + fmt(q.a)]] };
     case 'st': return { t: '🪜 Stubište nacrtano rukom', h: 'Rukom nacrtano stubište program ne čita pouzdano. Zamijeni ga blokom: crte stubišta se brišu, a blok dobije isti položaj, smjer i broj stuba. Mjere (gazište, širinu, položaj od zida) zatim upiši u bloku.', btns: [['stblk', '🪜 Zamijeni blokom']] };
     case 'blk': { const M = TR.blkMain(q.id), B = M && M.blk; return { t: (B && B.t === 'vrata' ? (B.bk ? '▭ Otvor (bez krila)' : B.gar ? '🚗 Garažna vrata' : '🚪 Vrata') : '🪟 Prozor') + ' bez mjera', h: 'Širina/visina' + (B && B.t === 'prozor' ? ' i parapet, npr. 120/140 p=90' : B && B.gar ? ', npr. 250/220' : ', npr. 90/205 (dvokrilna nesimetrična: 80+40/205)') + '.', keys: B && B.t === 'vrata' ? (B.gar ? ['/'] : ['+', '/']) : ['/', ' p='] }; }
-    case 'vis': return { t: 'Svijetla visina – ' + q.room.text, h: 'Od poda do stropa (cm).', keys: [], same: true };
+    case 'vis': return { t: 'Svijetla visina – ' + rTxt(q.room), h: 'Od poda do stropa (cm).', keys: [], same: true };
     case 'nsb': return { t: 'Dubina negrijanog stubišta', h: 'Ispred stana: od zida stana do suprotnog zida stubišta (cm).', keys: [] };
   }
   return { t: q.text || '', h: '' };
@@ -502,28 +502,31 @@ function roomCheck(r, P) {
   T.rcRoom = r; app.redraw(); return true;
 }
 function pickPanel(P) {
-  const p = panelEl(); V.q = null; V.target = null; V.pick = true; const sug = suggestNext(P); V.sug = sug ? sug.key : null;
+  const p = panelEl(); V.q = null; V.target = null; V.pick = true; const sug = suggestNext(P); V.sug = sug ? sug.key : null; V.rn = dupNames(P.rooms);
   const nAll = P.rest.length + [...P.per.values()].reduce((a, v) => a + v.length, 0);
   if (!nAll) { V.pick = false; p.innerHTML = '<div class="vd-head"><b>📏 Mjerenje</b><button data-a="x">✕</button></div><div class="vd-done">✓ Sve potrebno je izmjereno' + (V.skip.size ? ' (preskočeno: ' + V.skip.size + ')' : '') + '.</div><div class="vd-row">' + (V.skip.size ? '<button data-a="unskip">Vrati preskočeno</button>' : '') + '<button data-a="miss">❓ Što nedostaje</button><button data-a="x" class="pri">Gotovo</button></div>'; bindPanel(); app.redraw(); return; }
   const btn = (key, text, n) => '<button data-r="' + esc(key) + '" class="vd-room' + (n ? '' : ' ok') + (key === V.sug ? ' sug' : '') + '">' + (key === V.sug ? '➜ ' : '') + esc(text) + ' <span>' + (n ? n : '✓') + '</span></button>';
-  p.innerHTML = '<div class="vd-head"><b>📏 Mjerenje' + (V.lastDone ? ' – ✓ ' + esc(V.lastDone.text) : '') + '</b><span class="vd-left">još ' + nAll + '</span><button data-a="x">✕</button></div>' +
+  p.innerHTML = '<div class="vd-head"><b>📏 Mjerenje' + (V.lastDone ? ' – ✓ ' + esc(rTxt(V.lastDone)) : '') + '</b><span class="vd-left">još ' + nAll + '</span><button data-a="x">✕</button></div>' +
     '<div class="vd-q">' + (P.rooms.length ? 'Koju prostoriju mjeriš' + (V.lastDone ? ' sljedeću' : '') + '?' : 'Mjerenje') + '</div>' +
     '<div class="vd-h">' + (P.rooms.length ? 'Dodirni prostoriju na skici ili je odaberi s popisa. Redom se mjeri: unutarnje mjere, pa u krug po prostoriji od vrata (u smjeru kazaljke): dužine zidova, otvori (mjere i udaljenost od ugla) i debljine' + (needHeights() ? ', visina' : '') + ', naziv – na kraju kratka provjera.' : 'Na skici nema zatvorenih prostorija – pitanja idu redom.') + '</div>' +
-    '<div class="vd-rooms">' + P.rooms.map(r => btn(r.key, r.text, (P.per.get(r.key) || []).length)).join('') + (P.rest.length ? btn('rest', P.rooms.length ? 'Ostalo (između prostorija)' : 'Kreni', P.rest.length) : '') + '</div>' +
+    '<div class="vd-rooms">' + P.rooms.map(r => btn(r.key, rTxt(r), (P.per.get(r.key) || []).length)).join('') + (P.rest.length ? btn('rest', P.rooms.length ? 'Ostalo (između prostorija)' : 'Kreni', P.rest.length) : '') + '</div>' +
     (V.skip.size ? '<div class="vd-row"><button data-a="unskip">Vrati preskočeno (' + V.skip.size + ')</button></div>' : '') +
     (store.get('izmjera-provjera-sobe', '1') !== '1' ? '<div class="vd-row"><button data-rcon="1">✓ Uključi provjeru na kraju prostorije</button></div>' : '');
   bindPanel(); { const b = p.querySelector('[data-rcon]'); if (b) b.onclick = () => { store.set('izmjera-provjera-sobe', '1'); toast('Provjera na kraju prostorije uključena.'); pickPanel(P); }; } app.redraw();
 }
 function pickRoom(key) { const P = V.P || plan(); V.room = key === 'rest' ? REST : P.rooms.find(r => r.key === key) || null; V.pick = false; if (V.room && V.room.c) { const cv = $('canvas'), s = app.screen(raw(V.room.c)); if (!(s.x > cv.clientWidth * 0.1 && s.x < cv.clientWidth * 0.65 && s.y > cv.clientHeight * 0.1 && s.y < cv.clientHeight * 0.9)) app.centerOn(raw(V.room.c)); } step(); }
+/* v3.01: iste prostorije (Soba, Soba) na popisu i u pitanjima dobiju broj – Soba 1, Soba 2 (naziv na skici ostaje) */
+function dupNames(rooms) { const m = new Map(), cnt = {}, k = {}; (rooms || []).forEach(x => { const t = String(x.text || '').trim(); cnt[t] = (cnt[t] || 0) + 1; }); (rooms || []).forEach(x => { const t = String(x.text || '').trim(); if (cnt[t] > 1) { k[t] = (k[t] || 0) + 1; m.set(x.key, t + ' ' + k[t]); } }); return m; }
+const rTxt = r => (r && V.rn && V.rn.get(r.key)) || (r ? r.text : '');
 function step(noCenter) {
-  if (!V.on) return; const P = V.P = plan(), p = panelEl(); V.val = '';
+  if (!V.on) return; const P = V.P = plan(), p = panelEl(); V.val = ''; V.rn = dupNames(P.rooms);
   if (V.room && V.room.key !== 'rest') { if (P.cur) V.room = P.cur; else V.room = null; }
   const list = V.room ? (V.room.key === 'rest' ? P.rest : (P.per.get(V.room.key) || [])) : null;
   if (V.room && !list.length) { V.lastDone = V.room; V.room = null; if (V.lastDone.key !== 'rest' && store.get('izmjera-provjera-sobe', '1') === '1' && roomCheck(V.lastDone, P)) return; }
   if (!V.room) { if (!P.rooms.length && P.rest.length && !V.lastDone) { V.room = REST; return step(noCenter); } pickPanel(P); return; }
   V.pick = false; const q = V.q = list[0], Q = qText(q); V.target = targetOf(q); V.fresh = false; if (Q.pre) { V.val = Q.pre; V.fresh = true; } if (q.type === 'vis' && V.lastH == null) { const lh = num(store.get('izmjera-zadnja-visina', '')); if (lh > 0) V.lastH = lh; }
   const pad = !Q.btns;
-  p.innerHTML = '<div class="vd-head"><b>📏 ' + esc(V.room.text) + '</b><span class="vd-left">još ' + list.length + '</span>' + laserBtn() + (V.prev ? '<button data-a="back" title="Ponovi zadnju mjeru: ' + esc(V.prev.text || '') + '">↺</button>' : '') + '<button data-a="rooms" title="Druga prostorija">🏠</button><button data-a="x">✕</button></div>' +
+  p.innerHTML = '<div class="vd-head"><b>📏 ' + esc(rTxt(V.room)) + '</b><span class="vd-left">još ' + list.length + '</span>' + laserBtn() + (V.prev ? '<button data-a="back" title="Ponovi zadnju mjeru: ' + esc(V.prev.text || '') + '">↺</button>' : '') + '<button data-a="rooms" title="Druga prostorija">🏠</button><button data-a="x">✕</button></div>' +
     '<div class="vd-q">' + esc(Q.t) + '</div><div class="vd-h">' + esc(Q.h) + '</div>' +
     (Q.corner ? '<div class="vd-row" style="flex-wrap:wrap">' + Q.corner.map(([k, n]) => '<button data-c="' + k + '"' + (k === Q.cur ? ' class="pri"' : '') + '>' + esc(n) + '</button>').join('') + (Q.flip ? '<button data-flip="1" title="Mjerio sam s druge strane zida">⇄ Druga strana zida</button>' : '') + '</div>' : '') +
     (pad ? '<div class="vd-val" id="vdVal">' + esc(V.val || ' ') + '</div>' + (Q.zero ? '<div class="vd-row vd-quick"><button data-q="0" style="flex:1">⌐ Uz ugao (0)</button>' + ((Q.keys || []).some(k => k.trim() === '0') ? '<button data-k="0" style="flex:1">Isti zid (0)</button>' : '') + '</div>' : '') + (Q.quick ? '<div class="vd-row vd-quick">' + Q.quick.map(k => '<button data-q="' + k + '">' + k + '</button>').join('') + '</div>' : '') + '<div class="vd-pad">' + ['7', '8', '9', '4', '5', '6', '1', '2', '3', ',', '0', '⌫'].map(k => '<button data-k="' + k + '">' + k + '</button>').join('') + '</div>' +
@@ -596,8 +599,8 @@ function liveCheck() {
   const viol = qs.filter(q => q.type === 'viol').map(q => ({ p: raw({ x: q.label.cx, y: q.label.cy }), n: q.label.n }));
   V.live = { n: qs.length + ex, viol, f: app.currentFloor() }; badge(); app.redraw();
 }
-function badge() { const b = document.querySelector('#ui2Quick button[title^="Mjeri"]') || $('terenMjeri'); if (!b) return; let s = b.querySelector('.vd-badge'); const L = V.live; if (!L || !L.n) { if (s) s.remove(); return; }
-  if (!s) { s = document.createElement('span'); s.className = 'vd-badge'; b.style.position = 'relative'; b.appendChild(s); } s.textContent = L.n > 99 ? '99+' : String(L.n); s.style.background = L.viol.length ? '#dc2626' : '#f59e0b'; }
+function badge() { const b = document.querySelector('#ui2Quick button[title^="Mjeri"]') || $('terenMjeri'); if (!b) return; let s = b.querySelector('.vd-badge'); const L = V.live, n = NZ.n >= 0 ? NZ.n : L ? L.n : 0; /* v3.01: isti broj kao „još N” gore i na kartici */ if (!n) { if (s) s.remove(); return; }
+  if (!s) { s = document.createElement('span'); s.className = 'vd-badge'; b.style.position = 'relative'; b.appendChild(s); } s.textContent = n > 99 ? '99+' : String(n); s.style.background = L && L.viol.length ? '#dc2626' : '#f59e0b'; }
 setInterval(liveCheck, 1500);
 
 /* ======================= 🪜 STUBIŠTE IZ BLOKA ======================= */
@@ -1105,7 +1108,7 @@ function nisLabels(ctx) { NISL.length = 0; const B = T.B, m = T.m; if (!B || !B.
 /* v2.26: koliko je još za izmjeriti (za gornju traku) i neizmjereno na crtežu – narančasti iscrtkani trag (samo na ekranu, ne u DXF/PDF) */
 const NZ = { sig: '', n: -1, tg: [], busy: false }; let nzOn = false; /* v2.27: narančasti trag isključen (zbunjuje) – ostaje samo broj „još N” */
 function nzUpd() { try { if (NZ.busy || !T.sig || NZ.sig === T.sig || !document.documentElement.classList.contains('ui2-draw')) return; NZ.busy = true; const sv = { room: V.room, pick: V.pick, q: V.q, c3: V.c3 };
-    const P = V.on && V.P ? V.P : plan(); if (!V.on) Object.assign(V, sv); const all = P.rest.concat(...P.per.values()); NZ.n = all.length; NZ.tg = []; for (const q of all) { try { const t = targetOf(q); if (t) NZ.tg.push(t); } catch (e) { } } NZ.sig = T.sig; app.redraw(); } catch (e) { NZ.n = -1; } finally { NZ.busy = false; } }
+    const P = V.on && V.P ? V.P : plan(); if (!V.on) Object.assign(V, sv); const all = P.rest.concat(...P.per.values()); NZ.n = all.length; try { badge(); } catch (e) { } NZ.tg = []; for (const q of all) { try { const t = targetOf(q); if (t) NZ.tg.push(t); } catch (e) { } } NZ.sig = T.sig; app.redraw(); } catch (e) { NZ.n = -1; } finally { NZ.busy = false; } }
 setInterval(nzUpd, 2500);
 function nzDraw(ctx, s) { if (!nzOn || V.on || !NZ.tg.length || !app.visible('nacrt')) return; ctx.save(); ctx.strokeStyle = 'rgba(234,88,12,.32)'; ctx.fillStyle = 'rgba(234,88,12,.3)'; ctx.lineWidth = 3 / s; ctx.setLineDash([7 / s, 7 / s]); ctx.lineCap = 'round';
   for (const t of NZ.tg) { if (t.kind === 'dim' && t.a && t.b) { ctx.beginPath(); ctx.moveTo(t.a.x, t.a.y); ctx.lineTo(t.b.x, t.b.y); ctx.stroke(); } else if (t.wall && t.wall.length === 2) { ctx.beginPath(); ctx.moveTo(t.wall[0].x, t.wall[0].y); ctx.lineTo(t.wall[1].x, t.wall[1].y); ctx.stroke(); } else if (t.p) { ctx.beginPath(); ctx.arc(t.p.x, t.p.y, 4 / s, 0, Math.PI * 2); ctx.fill(); } }
@@ -1256,12 +1259,14 @@ async function exportAll(mode) {
   EX.saveBytes(zip, zn, 'application/zip');
   toast('📦 Izvezeno ' + files.length + ' datoteka u ' + zn + (notes.length ? ' (' + notes.length + ' napomena u PROCITAJ.txt)' : ''));
 }
-const BK = { sig: '', when: 0 };
+const BK = { sig: '', when: 0, live: '' };
 function backup(force) {
   const A = window.AndroidApp, folder = window.IzmjeraSpremi && window.IzmjeraSpremi.folder && window.IzmjeraSpremi.folder();
   let txt; try { txt = JSON.stringify(app.pack()); } catch (e) { return false; }
   const sig = txt.length + ':' + hash(txt); if (!force && sig === BK.sig) return true;
   const day = new Date().toISOString().slice(0, 10), nm = clean(app.projectName()) + '_' + day + '.json';
+  if (A && A.saveToFolder && folder && sig !== BK.live) { /* v3.01: uvijek svježa izmjera u podmapi projekta (uz PDF/DXF) – Autosync je šalje na Disk, otvara se kao i svaki .json */
+    try { const SP = window.IzmjeraSpremi, sub = SP && SP.sub ? SP.sub() : '', ln = clean(app.projectName()) + ' (izmjera).json'; if (A.saveToFolder(sub, ln, 'application/json', btoa(unescape(encodeURIComponent(txt)))) === 'ok') BK.live = sig; } catch (e) { } }
   if (A && A.saveToFolder && folder) { let r = ''; try { const b64 = btoa(unescape(encodeURIComponent(txt))); r = A.saveToFolder('Sigurnosne kopije', nm, 'application/json', b64); } catch (e) { r = String(e.message || e); }
     if (r === 'ok') { BK.sig = sig; BK.when = Date.now(); store.set('izmjera-kopija-zadnja', String(BK.when)); if (force) toast('💾 Sigurnosna kopija spremljena: ' + folder + ' / Sigurnosne kopije / ' + nm); return true; }
     if (force) alert('Kopija nije spremljena: ' + r); return false; }
