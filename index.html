@@ -178,6 +178,10 @@ body.desk.brd{height:100vh;overflow:hidden;display:flex;flex-direction:column}
 body.desk.brd main{flex:1;min-height:0;display:flex;flex-direction:column;padding:0 28px 12px;max-width:none;width:100%;margin:0}
 body.desk.brd #list{flex:1;min-height:0;display:flex;flex-direction:column}body.desk.brd #novi{display:none}
 body.desk.pkv main{max-width:none;padding:0 28px 24px}
+.izov{position:fixed;inset:0;z-index:200;background:rgba(35,41,47,.55);display:flex;align-items:center;justify-content:center;padding:16px}
+.izb{background:#fff;border:1.5px solid var(--ink);border-radius:6px;max-width:520px;width:100%;padding:18px 20px}.izb small{display:block;font:700 13px Barlow,Arial;color:#ef7d1a}.izb b{display:block;font:700 21px "Barlow Semi Condensed",Barlow,Arial;margin:6px 0 14px;color:var(--ink)}
+.izb .r{display:flex;flex-wrap:wrap;gap:8px}.izb .r button{min-height:50px;padding:8px 16px;border-radius:5px;font:700 16px Barlow,Arial;background:#fff;color:var(--ink);border:1.5px solid var(--ink)}.izb .r button.p{background:#ef7d1a;border-color:#ef7d1a}
+.izb .x{text-align:right;margin-top:12px}.izb .x button{border:0;background:none;color:var(--mut);font:700 14px Barlow,Arial;padding:8px}
 .pk{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;align-items:start;margin:8px 0 18px}
 .pk-c{background:rgba(255,255,255,.55);border:1.5px solid var(--line);border-radius:6px;padding:8px}
 .pk-h{font:700 16px "Barlow Semi Condensed",Barlow,Arial,sans-serif;color:var(--ink);display:flex;gap:8px;align-items:center;margin:2px 4px 8px}.pk-h span{border:1px solid var(--line);border-radius:999px;padding:0 8px;font-size:12px;color:var(--mut);background:#fff}
@@ -259,6 +263,19 @@ html body main .z>.xask,html body main .z>.xans{flex-basis:100%;margin:0 12px 8p
 #ekon .kib{flex:none;display:inline-flex;align-items:center;justify-content:center;border:1.5px solid var(--ink,#23292f);background:#fff;border-radius:10px;padding:0 12px;font-weight:700;font-size:14px;color:var(--ink,#23292f);text-decoration:none;white-space:nowrap}
 #ekon .kbt{display:flex;gap:6px}#ekon .kbt button{font-weight:700;color:var(--pen,#0f7c8c);border:1.3px solid var(--pen,#0f7c8c);border-radius:999px;padding:2px 10px;font-size:12.5px;background:#fff}
 .kadd1[hidden],#ekc[hidden],#ekon[hidden]{display:none!important}.kadd1{display:block;width:100%;margin:0 0 10px;border:1.5px dashed var(--ln,#a3abb3);background:#fff;border-radius:10px;padding:10px;font-weight:600;color:var(--pen,#0f7c8c);text-align:left}
+</style>
+<style>/* v16 okvir: tinta + narančasta, isti stil kao Izmjera 57 */
+html body .hd{background:#23292f!important;border-bottom:0!important;color:#fff;padding-top:10px}
+html body .hd b{color:#fff}html body .hd small{color:#a3abb3!important}
+html body .hd .r1 button{background:transparent!important;border-color:#5b646d!important;color:#fff!important}
+html body .hd .tabs{background:#2d343b!important;border-color:#5b646d!important}
+html body .hd .tabs button{color:#c9cfd4!important;border-color:#5b646d!important}
+html body .hd .tabs button.on{background:#ef7d1a!important;color:#23292f!important}
+html body .hd .tabs button:not(.on):hover{background:rgba(255,255,255,.07)!important}
+html body .add button{background:#ef7d1a!important;border-color:#ef7d1a!important;color:#23292f!important}
+body.desk .hd{padding:12px 28px!important;margin-bottom:14px}
+body.desk .hd .add{border-bottom-color:#5b646d!important}
+body.desk .hd .add input{color:#fff!important}body.desk .hd .add input::placeholder{color:#8f98a1}
 </style>
 </head><body>
 <div class="hd"><div class="r1"><span class="lg"></span><div style="flex:1"><b>Zadaci</b><span class="off" id="off" onclick="netInfo()">bez veze</span><small id="dt"></small></div><button id="cmpB" onclick="cmpT()" title="Zbijeni prikaz">☰</button><button id="rfB" onclick="load()" title="Osvježi">⟳</button></div><div class="tabs" id="tabs"></div></div>
@@ -505,11 +522,24 @@ function fApply(it, k, ex) { const I = tInfo(it), T = I.T; let st = null;
     st = tGo(T, go, skm); if (!st) return null; }
   return tSave(it, T, st, ex); }
 /* pomakni projekt (kvačica, ›) – sprema u tablicu */
-function fGo(iid, k) { const p = (S.proj || []).find(q => (q.id || q.b) === iid), it = p && pIt(p); if (!it) return; const o = fApply(it, k); if (!o) return; const b0 = JSON.parse(JSON.stringify(p));
+/* v13: nakon izmjere → izrada → predaja/račun sami idu u Zadatke (certifikat, etažni, legalizacija, tlocrt) – isto kao na tabletu */
+const IZT = ['energetski', 'etazni', 'legalizacija', 'tlocrt'];
+const izScope = it => !!it && fZiv(it.status) && IZT.includes((it.vrsta || [])[0]) && ['cert', 'ost', 'part'].includes(tOf(it).k);
+function izNext(iid, nd) { const it = fById(iid); if (!izScope(it) || fN(it.status) === 'Na čekanju') return null; const I = tInfo(it); if (!I.s || I.w || !['izrada', 'predaja', 'naplata'].includes(I.v)) return null;
+  const id = 'zf-' + it.id + '-' + I.s.id; if ((S.tasks || []).some(q => q.id === id && !q.done)) return null; const x = fTask(iid, nd || today()); if (x) api('save', x); return x; }
+function izItem(x) { if (!x || x.done || !x.b || x.v !== 'izmjera' || /^zf-/.test(x.id || '')) return null; const p = (S.proj || []).find(q => q.b === x.b || q.id === x.b), it = p && pIt(p); if (!izScope(it)) return null; const I = tInfo(it); return I.s && I.s.id === 'izm' ? it : null; }
+function izAsk(x, it) { const old = document.getElementById('izAskOv'); if (old) old.remove(); const T = tOf(it), nk = T.s.filter(z => !z.sk), i = nk.findIndex(z => z.id === 'izm'), nx = nk[i + 1], nm = nx ? nx.t : 'Izrada';
+  const dl = [['Danas', today()], ['Sutra', addD(1)], [dTxt(addD(2)), addD(2)], [dTxt(addD(3)), addD(3)], ['Bez datuma', '']];
+  const ov = document.createElement('div'); ov.id = 'izAskOv'; ov.className = 'izov';
+  ov.innerHTML = '<div class="izb"><small>✓ Izmjera obavljena – ' + esc(fNm(it)) + '</small><b>Kad radiš: ' + esc(nm.toLowerCase()) + '?</b><div class="r">' + dl.map(([l, d], k) => '<button data-d="' + d + '" class="' + (k ? '' : 'p') + '">' + esc(l) + '</button>').join('') + '</div><div class="x"><button data-x="1">Odustani</button></div></div>';
+  document.body.appendChild(ov);
+  ov.addEventListener('click', e => { const b = e.target.closest('button'); if (e.target === ov || (b && b.dataset.x)) { ov.remove(); return; } if (!b) return; const nd = b.dataset.d; ov.remove();
+    x.done = true; x.doneAt = Date.now(); api('done', { id: x.id, on: true }); const op = fOpts(it); if (op.length) fGo(it.id, op[0], nd || null); else render(); if (nd) msg('📝 ' + nm + ' – ' + fNm(it) + ': ' + (nd === today() ? 'danas' : dTxt(nd))); }); }
+function fGo(iid, k, nd) { const p = (S.proj || []).find(q => (q.id || q.b) === iid), it = p && pIt(p); if (!it) return; const o = fApply(it, k); if (!o) return; const b0 = JSON.parse(JSON.stringify(p));
   askId = null; Object.assign(p, { st: o.status, fod: o.fod, cek: o.cek, prov: o.prov, fp: o.fp, tj: o.tj }); const cl = (S.tasks || []).filter(x => !x.done && x.id.indexOf('zf-' + iid + '-') === 0); cl.forEach(x => { x.done = true; x.doneAt = Date.now(); }); render();
   const ns = tCur(o.tj), st = fN(o.status), e = fE(st);
   undoMsg((st === 'Odbijeno' || st === 'Račun poslan' || st === 'Na čekanju' || !ns ? (e ? e[3] : st) : '→ ' + ns.t) + ' – ' + fNm(it), () => { Object.assign(p, b0); cl.forEach(x => { x.done = false; }); render(); api('faza', { b: p.b, f: fN(b0.st) || 'Treba ponuda', tj: b0.tj || tOf(pIt(b0)), korak: tTxt(b0.tj || tOf(pIt(b0))), cek: b0.cek || '', prov: b0.prov || '' }); });
-  api('faza', { b: p.b, f: o.status, tj: o.tj, korak: o.korak, cek: o.cek || '', prov: o.prov || '' }); }
+  api('faza', { b: p.b, f: o.status, tj: o.tj, korak: o.korak, cek: o.cek || '', prov: o.prov || '' }); if (nd !== null) try { if (izNext(iid, nd)) render(); } catch (e) { } }
 function fTick(iid, tid) { const it = fById(iid); if (!it) return; const op = fOpts(it), key = tid || 'fz:' + iid; if (op.length === 1) { fGo(iid, op[0]); return; } askId = askId === key ? null : key; render(); }
 const fzAskH = it => '<div class="xask fzask" onclick="event.stopPropagation()"><div class="r">' + fOpts(it).map(k => { const l = fLbl(it, k), odb = /^Odbi/.test(l); return '<button class="' + (odb ? 'e' : 'g') + '" onclick="fGo(\'' + esc(it.id) + '\',\'' + esc(k) + '\')">' + esc(l) + (odb ? '' : ' ›') + '</button>'; }).join('') + '</div><div class="ch">' + (fN(it.status) !== 'Na čekanju' ? '<button onclick="fGo(\'' + esc(it.id) + '\',\'__ceka\')">‖ Na čekanju…</button>' : '') + '<button class="x" onclick="askId=null;render()">Odustani</button></div></div>';
 /* korak povučen na dan / odgođen → pravi zadatak zf-<projekt>-<korak> */
@@ -669,7 +699,8 @@ function stepTick(id, i) { const x = S.tasks.find(q => q.id === id); if (!x || !
   render(); api('save', x); }
 function stepAdd(id, t) { t = String(t || '').trim(); if (!t) return; const x = S.tasks.find(q => q.id === id); if (!x) return; (x.k = x.k || []).push({ t, d: '', done: false }); exp[id] = true; render();
   const inp = document.querySelector('.z[data-id="' + id + '"] .kadd input'); if (inp) inp.focus(); api('save', x); }
-function tick(id, f) { if (/^zf-/.test(id) && !f) { const y = S.tasks.find(q => q.id === id), iid = fPid(id), it = fById(iid), e = it && fE(it.status); if (y && !y.done && e && fZiv(it.status) && (id === 'zf-' + iid + '-' + e[1] || (tInfo(it).s && id === 'zf-' + iid + '-' + tInfo(it).s.id))) { fTick(iid, id); return; } } /* v9: korak */
+function tick(id, f) { if (!f) { const x0 = (S.tasks || []).find(q => q.id === id), iz = izItem(x0); if (iz) { izAsk(x0, iz); return; } }
+  if (/^zf-/.test(id) && !f) { const y = S.tasks.find(q => q.id === id), iid = fPid(id), it = fById(iid), e = it && fE(it.status); if (y && !y.done && e && fZiv(it.status) && (id === 'zf-' + iid + '-' + e[1] || (tInfo(it).s && id === 'zf-' + iid + '-' + tInfo(it).s.id))) { fTick(iid, id); return; } } /* v9: korak */
   const x = S.tasks.find(q => q.id === id); if (!x) return; if (!f && !x.done && !x.w && !x.rp && ASK[x.v] && askId !== id) { askId = id; render(); return; } askId = null; x.done = !x.done; render(); if (x.done) { if (x.rp) msg('✓ Gotovo – sljedeći se pravi sam'); else undoMsg('✓ Gotovo', () => { x.done = false; render(); api('done', { id, on: false }); }); } api('done', { id, on: x.done }); }
 function later(id, n) { n = n || 1; const x = S.tasks.find(q => q.id === id); if (!x) return; const t = today(), b = x.w ? t : (x.d && x.d > t ? x.d : t), d = new Date(b + 'T12:00:00'); d.setDate(d.getDate() + n); const d0 = x.d; x.d = ymd(d); render(); undoMsg((x.w ? 'Provjera ' : 'Odgođeno na ') + dTxt(x.d), () => { x.d = d0; render(); api('save', x); }); if (x.w) api('save', x); else api('later', { id, days: n, d: x.d }); }
 function openEd(id, pb) { cur = id ? Object.assign({}, S.tasks.find(q => q.id === id)) : { t: '', v: 'ostalo', d: today(), h: '', b: pb || '', rp: '', u: '', n: '', w: '' };

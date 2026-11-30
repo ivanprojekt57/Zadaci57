@@ -1,0 +1,146 @@
+/* v3.02 – izgled „tinta i narančasta”
+   Gornja traka i stupac alata lijevo čine jedan okvir oko crteža (papir ostaje svijetao).
+   Koraci su kotna crta u gornjoj traci. Skica: Linija, Prostorija, Prozor, Vrata veći na vrhu.
+   Mjere: Mjeri prvi i veći. Poništi/Vrati (i Hvatanje/Orto u Skici) dolje desno.
+   Slojevi: vidi se samo aktivni, dodir otvara popis. */
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const INK = '#23292f', LN = '#4a535c', MU = '#a3abb3', OR = '#ef7d1a', PA = '#f1f2f0';
+  const CSS = `
+@font-face{font-family:"Barlow Semi Condensed";font-weight:600;src:url(fonts/barlow-semi-condensed-latin-600-normal.woff2)}
+@font-face{font-family:"Barlow Semi Condensed";font-weight:600;src:url(fonts/barlow-semi-condensed-latin-ext-600-normal.woff2);unicode-range:U+0100-024F}
+@font-face{font-family:"Barlow Semi Condensed";font-weight:700;src:url(fonts/barlow-semi-condensed-latin-700-normal.woff2)}
+@font-face{font-family:"Barlow Semi Condensed";font-weight:700;src:url(fonts/barlow-semi-condensed-latin-ext-700-normal.woff2);unicode-range:U+0100-024F}
+body.okv.okv-ed{background:${INK}!important}
+html body.okv.okv-ed #status{display:none!important}
+html body.ui2.okv.okv-ed #work:not(.hidden){margin-left:84px!important;width:calc(100% - 84px)!important;border-top-left-radius:18px!important}
+html body.ui2.okv.okv-ed.fullscreen #work:not(.hidden){margin-left:84px!important;width:calc(100% - 84px)!important}
+/* gornja traka */
+html body.okv:not(.sun) #appTop{height:auto!important;min-height:0!important;max-height:none!important;background:${INK}!important;border-bottom:0!important;flex-wrap:wrap!important;row-gap:0!important;padding-bottom:2px!important}
+html body.okv:not(.sun) #appTop button:not(.put-st){background:transparent!important;border:1.5px solid ${LN}!important;color:${PA}!important;border-radius:5px!important;box-shadow:none!important}
+html body.okv:not(.sun) #appTop #ui2Tabs button.on{background:${OR}!important;border-color:${OR}!important;color:${INK}!important}
+html body.okv:not(.sun) #appTop #ui2Dxf{background:${OR}!important;color:${INK}!important;border-color:${OR}!important;box-shadow:none!important}
+/* koraci kao kotna crta */
+html body.okv #appTop #putSteps{order:99!important;flex:1 0 100%!important;display:flex!important;align-items:stretch!important;justify-content:stretch!important;position:relative!important;height:30px!important;margin:0 10px 2px!important;padding:0!important;gap:0!important;overflow:visible!important;background:none!important;border:0!important}
+html body.okv #appTop #putSteps::before{content:"";position:absolute;left:0;right:0;top:15px;border-top:1.5px solid #69727b}
+html body.okv #appTop #putSteps::after{content:"";position:absolute;right:0;top:6px;height:18px;border-left:1.5px solid #69727b}
+html body.okv #appTop #putSteps .put-sep{display:none!important}
+html body.okv #appTop #putSteps .put-st{flex:1 1 0!important;min-width:0!important;position:relative!important;background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important;height:30px!important;min-height:0!important;padding:0!important;margin:0!important;display:flex!important;align-items:center!important;justify-content:center!important;gap:0!important;color:${MU}!important;font:600 15px "Barlow Semi Condensed",Arial!important;opacity:1!important}
+html body.okv #appTop #putSteps .put-st::before{content:"";position:absolute;left:0;top:6px;height:18px;border-left:1.5px solid #69727b}
+html body.okv #appTop #putSteps .put-st.on::after{content:"";position:absolute;left:0;right:0;top:13px;height:5px;background:${OR}}
+html body.okv #appTop #putSteps .put-st>*{position:relative;z-index:1;background:${INK}!important;white-space:nowrap}
+html body.okv #appTop #putSteps .put-n{width:auto!important;height:auto!important;min-width:0!important;border-radius:0!important;border:0!important;padding:0 4px 0 7px!important;color:#69727b!important;font:700 15px "Barlow Semi Condensed",Arial!important;box-shadow:none!important}
+html body.okv #appTop #putSteps .put-lb{padding:0 7px 0 0!important;color:${MU}!important;font:600 15px "Barlow Semi Condensed",Arial!important}
+html body.okv #appTop #putSteps .put-ic{display:none!important}
+html body.okv #appTop #putSteps .put-st i{font:600 14px "Barlow Semi Condensed",Arial!important;font-style:normal!important;color:${MU}!important;background:${INK}!important;border:0!important;padding:0 7px 0 0!important;margin:0 0 0 -4px!important;border-radius:0!important}
+html body.okv #appTop #putSteps .put-st i::before{content:"· "}
+html body.okv #appTop #putSteps .put-st.done .put-lb,html body.okv #appTop #putSteps .put-st.done .put-n{color:#5fd0dc!important}
+html body.okv #appTop #putSteps .put-st.on .put-lb,html body.okv #appTop #putSteps .put-st.on .put-n,html body.okv #appTop #putSteps .put-st.on i{color:#ff9a45!important;font-weight:700!important}
+/* stupac alata lijevo */
+html body.okv:not(.okv-ed) #ui2Quick#ui2Quick#ui2Quick#ui2Quick{display:none!important}
+html body.okv.okv-ed #ui2Quick#ui2Quick#ui2Quick#ui2Quick{position:fixed!important;left:0!important;right:auto!important;top:var(--ui2-top,46px)!important;bottom:0!important;width:84px!important;max-width:84px!important;min-width:84px!important;height:auto!important;transform:none!important;flex-direction:column!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:flex-start!important;border-radius:0!important;padding:4px 0 10px!important;margin:0!important;gap:0!important;background:${INK}!important;border:0!important;box-shadow:none!important;overflow-y:auto!important;overflow-x:hidden!important;z-index:40!important}
+html body.okv.okv-ed.fullscreen #ui2Quick#ui2Quick#ui2Quick#ui2Quick{top:0!important}
+html body.okv #ui2Quick#ui2Quick#ui2Quick#ui2Quick::before,html body.okv #ui2Quick#ui2Quick#ui2Quick#ui2Quick::after{display:none!important}
+html body.okv #ui2Quick#ui2Quick#ui2Quick#ui2Quick>span{display:none!important}
+html body.okv #ui2Quick#ui2Quick#ui2Quick#ui2Quick>.ui2-grp{flex:none!important}
+html body.okv #ui2Quick#ui2Quick#ui2Quick#ui2Quick>.ui2-grp:not(.put-hid){display:flex!important;flex-direction:column!important;align-items:center!important;width:100%!important;border-top:1.5px solid #3d454d!important;padding:5px 0!important;margin:0!important;background:none!important}
+html body.okv #ui2Quick#ui2Quick#ui2Quick#ui2Quick>.ui2-grp.okv-first{border-top:0!important}
+html body.okv #ui2Quick#ui2Quick#ui2Quick#ui2Quick .ui2-gt{display:none!important}
+html body.okv #ui2Quick#ui2Quick#ui2Quick#ui2Quick .ui2-gr{display:flex!important;flex-direction:column!important;flex-wrap:nowrap!important;gap:3px!important;width:auto!important;align-items:center!important;padding:0!important;margin:0!important;background:none!important}
+html body.okv #ui2Quick#ui2Quick#ui2Quick#ui2Quick button{width:68px!important;min-width:68px!important;max-width:68px!important;height:38px!important;min-height:38px!important;max-height:none!important;padding:1px!important;margin:0!important;border:1.5px solid ${LN}!important;border-radius:5px!important;background:transparent!important;color:${PA}!important;box-shadow:none!important;font:600 12px "Barlow Semi Condensed",Arial!important}
+html body.okv #ui2Quick#ui2Quick#ui2Quick#ui2Quick button *{color:inherit!important;font-family:"Barlow Semi Condensed",Arial!important}
+html body.okv #ui2Quick#ui2Quick#ui2Quick#ui2Quick button svg{width:18px!important;height:18px!important}
+html body.okv #ui2Quick#ui2Quick#ui2Quick#ui2Quick button.okv-big{height:50px!important;min-height:50px!important;border-color:#c9ced3!important;font-size:13.5px!important}
+html body.okv #ui2Quick#ui2Quick#ui2Quick#ui2Quick button.okv-big svg{width:23px!important;height:23px!important}
+html body.okv #ui2Quick#ui2Quick#ui2Quick#ui2Quick button.on,html body.okv #ui2Quick#ui2Quick#ui2Quick#ui2Quick button.active{background:${OR}!important;border-color:${OR}!important;color:${INK}!important}
+html body.okv #ui2Quick#ui2Quick#ui2Quick#ui2Quick button.put-hid{display:none!important}
+/* Poništi / Vrati (+ Hvatanje / Orto u Skici) dolje desno */
+html body.okv #work #ui2Un{top:auto!important;left:auto!important;right:14px!important;bottom:14px!important;transform:none!important;border-radius:6px!important;background:#fff!important;border:1.5px solid ${INK}!important;padding:6px!important;gap:6px!important;box-shadow:0 4px 14px rgba(35,41,47,.18)!important;flex-direction:row!important;align-items:center!important;z-index:30!important}
+html body.okv #work #ui2Un>span{display:none!important}
+html body.okv #work #ui2Un>button{width:56px!important;min-width:56px!important;height:46px!important;border:1.5px solid #9aa3ad!important;background:#fff!important;color:${INK}!important;border-radius:5px!important;box-shadow:none!important}
+html body.okv #work #ui2Un>button.on,html body.okv #work #ui2Un>button.active{background:#fff1e6!important;border-color:${OR}!important;color:#c2560c!important}
+html body.okv.put-mjere #work #ui2Un .ui2-unt{display:none!important}
+/* slojevi: samo aktivni, dodir otvara popis */
+html body.okv #ui2Lay:not(.okv-open) button:not(.on){display:none!important}
+html body.okv #ui2Lay:not(.okv-open) button.on{display:inline-flex!important;flex-direction:row!important;align-items:center!important;white-space:nowrap!important}html body.okv #ui2Lay:not(.okv-open) button.on::after{content:"▾";font-size:12px;margin-left:6px;position:static!important;display:inline!important}
+html body.okv #ui2Lay button.on{background:${INK}!important;border-color:${INK}!important}
+html body.okv #vdPanel .vd-row button.pri{background:${INK}!important;border-color:${INK}!important}
+/* početni zaslon: Izmjere, Projekti, Zadaci – isti stil */
+@font-face{font-family:Barlow;font-weight:500;src:url(fonts/barlow-latin-500-normal.woff2)}@font-face{font-family:Barlow;font-weight:500;src:url(fonts/barlow-latin-ext-500-normal.woff2);unicode-range:U+0100-024F}
+@font-face{font-family:Barlow;font-weight:600;src:url(fonts/barlow-latin-600-normal.woff2)}@font-face{font-family:Barlow;font-weight:600;src:url(fonts/barlow-latin-ext-600-normal.woff2);unicode-range:U+0100-024F}
+@font-face{font-family:Barlow;font-weight:700;src:url(fonts/barlow-latin-700-normal.woff2)}@font-face{font-family:Barlow;font-weight:700;src:url(fonts/barlow-latin-ext-700-normal.woff2);unicode-range:U+0100-024F}
+html body.okv:not(.okv-ed) #ui2Un{display:none!important}
+html body.okv #home{background:${PA}!important}
+html body.okv #home,html body.okv #home button,html body.okv #home input,html body.okv #home select{font-family:Barlow,Arial,sans-serif!important}
+html body.okv #homeMain{background:${PA}!important}
+html body.okv #homeSide{background:${INK}!important;color:${PA}!important;border:0!important;box-shadow:none!important}
+html body.okv #homeSide .brand-home-title{color:#fff!important;font-family:"Barlow Semi Condensed",Arial!important}
+html body.okv #homeSide .brand-home-number{color:${OR}!important}
+html body.okv #homeSide .brand-home-subtitle{color:${MU}!important}
+html body.okv #homeSide .hv2-sec{color:#8b949e!important;border-color:#3d454d!important}
+html body.okv #homeSide button{background:transparent!important;color:#e6e9ec!important;box-shadow:none!important;border-color:${LN}!important}
+html body.okv #homeSide button span{color:${MU}!important;background:transparent!important}
+html body.okv #homeSide button.on{background:${OR}!important;color:${INK}!important;border-color:${OR}!important}
+html body.okv #homeSide button.on span,html body.okv #homeSide button.on i{color:${INK}!important}
+html body.okv #homeSide #newproject,html body.okv #homeSide #hkNewReg,html body.okv #homeSide #newTaskSide,html body.okv #homeSide #newMeet{background:${OR}!important;color:${INK}!important;border:0!important;border-radius:6px!important;font-family:"Barlow Semi Condensed",Arial!important;font-weight:700!important;box-shadow:none!important}
+html body.okv #homeSide #pcOpen{background:transparent!important;border:1.5px dashed #69727b!important;color:${PA}!important;border-radius:6px!important}
+html body.okv #homeSide #pcOpen small{color:${MU}!important}
+html body.okv #hkTabs{background:${INK}!important;border-radius:6px!important}
+html body.okv #hkTabs button{color:#c9ced3!important;font-family:"Barlow Semi Condensed",Arial!important;font-weight:700!important;font-size:17px!important;border-radius:4px!important}
+html body.okv #hkTabs button.on{background:${OR}!important;color:${INK}!important;box-shadow:none!important}
+html body.okv #hkTabs button span{background:rgba(255,255,255,.14)!important;color:inherit!important}
+html body.okv #hkTabs button.on span{background:rgba(35,41,47,.15)!important}
+html body.okv .hk-gh{font-family:"Barlow Semi Condensed",Arial!important;font-weight:700!important;font-size:14px!important;color:${INK}!important}
+html body.okv .hk-gh span{background:#fff!important;border:1.5px solid #c9ced3!important;color:${INK}!important}
+html body.okv .hk-r{border-top:1.5px solid #dde1e5!important;border-right:1.5px solid #dde1e5!important;border-bottom:1.5px solid #dde1e5!important;border-radius:6px!important;box-shadow:none!important}
+html body.okv .hk-r .fnx{border:1.5px solid ${INK}!important;color:${INK}!important;border-radius:5px!important;background:#fff!important}
+html body.okv .fz-chip{border:1.5px solid #c9ced3!important;border-radius:6px!important;background:#fff!important;color:${INK}!important}
+html body.okv .fz-chip.on{background:${INK}!important;color:#fff!important;border-color:${INK}!important}
+html body.okv #homeMain input[type="search"],html body.okv #homeMain input.hk-srch,html body.okv #homeMain .hk-srch input{border:1.5px solid #c9ced3!important;border-radius:6px!important;box-shadow:none!important;background:#fff!important}
+html body.okv [style*="linear-gradient(135deg,#0f2a4a"]{background:${INK}!important}
+html body.okv [style*="linear-gradient(135deg,#1d4ed8"]{background:${INK}!important}
+html body.okv #npOv{background:rgba(35,41,47,.6)!important}
+html body.okv button[style*="background:#17457f"]{background:${INK}!important}
+html body.okv button[data-a="ok"][style*="background:#2563eb"],html body.okv button[data-a="ok"][style*="background:#17457f"]{background:${OR}!important;color:${INK}!important}
+html body.okv #homeSide#homeSide#homeSide button[data-f]{background:transparent!important;color:#e6e9ec!important;border-color:transparent!important}
+html body.okv #homeSide#homeSide#homeSide button[data-f] *{color:inherit!important}
+html body.okv #homeSide#homeSide#homeSide button[data-f][style*="#1e40af"]{background:${OR}!important;color:${INK}!important}
+html body.okv #homeContinue{background:${INK}!important;background-image:none!important;border-radius:6px!important;box-shadow:none!important}html body.okv #homeContinue .hv2-k{color:${OR}!important}html body.okv #homeContinue#homeContinue{background:${INK}!important;color:#fff!important}html body.okv #homeContinue button.go{background:${INK}!important;background-image:none!important;color:#fff!important;box-shadow:none!important}html body.okv #homeContinue .hv2-b{background:${OR}!important;color:${INK}!important;border:0!important;box-shadow:none!important}
+html body.okv .it-now{background:#fff6ee!important;border-color:#f3c59a!important}html body.okv .it-now small{color:#c2560c!important}html body.okv .it-now .b button{border-color:${INK}!important;color:${INK}!important}html body.okv .it-now .b button.p{background:${OR}!important;border-color:${OR}!important;color:${INK}!important}
+html body.okv #homeSide .hv2-file,html body.okv #homeSide .hv2-file span{color:#e6e9ec!important}html body.okv #homeSide .hv2-file small{color:${MU}!important}
+/* duplikati */
+html body.okv.okv-en #terenSjever{display:none!important}`;
+  const T0 = b => (b.dataset.t || b.title || '').split(' (')[0];
+  let laid = false;
+  function inject() { if ($('okvCss')) return; const s = document.createElement('style'); s.id = 'okvCss'; s.textContent = CSS; document.head.appendChild(s); document.body.classList.add('okv'); }
+  function reorg() {
+    const q = $('ui2Quick'); if (!q || !q.querySelector('.ui2-grp')) return; if (q.parentNode !== document.body) document.body.appendChild(q); /* izvan #work – stupac lijevo, ne reže se */
+    const B = t => [...q.querySelectorAll('button')].find(b => T0(b) === t);
+    const G = t => [...q.children].find(g => g.classList.contains('ui2-grp') && g.querySelector('.ui2-gt') && ((g.querySelector('.ui2-gt').dataset.t0 || g.querySelector('.ui2-gt').textContent.trim()) === t));
+    let br = $('okvBrzi');
+    if (!br) { br = document.createElement('div'); br.id = 'okvBrzi'; br.className = 'ui2-grp'; br.dataset.put = 'skica'; br.innerHTML = '<div class="ui2-gt" data-t0="Brzi">Brzi</div><div class="ui2-gr"></div>'; q.insertBefore(br, q.firstChild); }
+    if (br !== q.firstElementChild) q.insertBefore(br, q.firstChild);
+    const gr = br.querySelector('.ui2-gr');
+    for (const t of ['Linija', 'Prostorija', 'Prozor', 'Vrata']) { const b = B(t); if (b) { if (b.parentNode !== gr) gr.appendChild(b); b.classList.add('okv-big'); } }
+    const mj = G('Mjerenje'); if (mj && br.nextElementSibling !== mj) br.after(mj);
+    const mb = B('Mjeri'); if (mb) { mb.classList.add('okv-big'); if (mb.parentNode && mb !== mb.parentNode.firstElementChild) mb.parentNode.insertBefore(mb, mb.parentNode.firstElementChild); }
+    const sk = document.body.classList.contains('put-mjere') ? 'mjere' : 'skica'; br.classList.toggle('put-hid', sk !== 'skica');
+    let first = true; for (const g of q.children) { if (!g.classList.contains('ui2-grp')) continue; const vis = !g.classList.contains('put-hid') && [...g.querySelectorAll('button')].some(b => !b.classList.contains('put-hid') && getComputedStyle(b).display !== 'none'); g.classList.toggle('okv-first', vis && first); if (vis) first = false; }
+    const sz = B('SZ') || [...q.querySelectorAll('button')].find(b => /^SZ|Sjever/.test(T0(b))); document.body.classList.toggle('okv-en', !!(sz && sz.offsetParent));
+  }
+  function sync() {
+    inject(); const h = $('home'), ed = !!(h && h.classList.contains('hidden'));
+    const was = document.body.classList.contains('okv-ed'); document.body.classList.toggle('okv-ed', ed);
+    if (ed) { reorg(); const tp = $('appTop'); if (tp && tp.offsetHeight) document.documentElement.style.setProperty('--ui2-top', tp.offsetHeight + 'px'); document.documentElement.style.setProperty('--ui2-st', '0px'); document.documentElement.style.setProperty('--ui2-qb', '0px'); }
+    if (ed !== was || !laid) { laid = true; setTimeout(() => { try { window.dispatchEvent(new Event('resize')); } catch (e) { } }, 30); }
+  }
+  // slojevi: prvi dodir na aktivni sloj otvara popis
+  document.addEventListener('click', e => { const L = $('ui2Lay'); if (!L || !document.body.classList.contains('okv')) return; const b = e.target.closest && e.target.closest('#ui2Lay button');
+    if (!b) { L.classList.remove('okv-open'); return; } if (!L.classList.contains('okv-open') && b.classList.contains('on')) { e.stopPropagation(); e.preventDefault(); L.classList.add('okv-open'); return; } setTimeout(() => L.classList.remove('okv-open'), 0); }, true);
+  // ⋯ izbornik: Jaki kontrast ide u Zaslon
+  document.addEventListener('click', e => { if (!e.target.closest || !e.target.closest('#ui2MenuBtn')) return; setTimeout(() => { const su = $('ui2Sun'), fs = $('fullscreen'); if (su && fs && fs.parentNode && su.parentNode !== fs.parentNode) fs.parentNode.insertBefore(su, fs.nextSibling); }, 80); }, true);
+  const start = () => { inject(); sync(); setInterval(sync, 700); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+  window.IzmjeraOkvir = { sync };
+})();
