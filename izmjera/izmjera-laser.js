@@ -5,7 +5,7 @@
   const toast = m => { try { window.IzmjeraTeren ? IzmjeraTeren.toast(m) : (A && A.toast(m)); } catch (e) { } };
   const fmt = v => String(Math.round(v * 10) / 10).replace('.', ',');
   function paint() {
-    const b = $('laserBtn'); if (b) { b.textContent = L.s === 'on' ? (M.on ? '📡 Ručno ✓' : '📡 Laser ✓') : /scan|connecting/.test(L.s) ? '📡 Spajam…' : '📡 Laser'; b.classList.toggle('active', L.s === 'on'); b.style.boxShadow = L.s === 'on' ? 'inset 0 -3px 0 #4ade80' : /scan|connecting/.test(L.s) ? 'inset 0 -3px 0 #fbbf24' : ''; b.title = L.msg || 'Laserski metar'; }
+    const b = $('laserBtn'); if (b) { { const t = L.s === 'on' ? (M.on ? 'Ručno ✓' : 'Laser ✓') : /scan|connecting/.test(L.s) ? 'Spajam…' : 'Laser'; /* v3.06: ikona laser + Bluetooth umjesto 📡 */ b.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><rect x="3" y="4" width="9" height="16" rx="2"/><path d="M5.5 7.5h4"/><circle cx="7.5" cy="14.5" r="1.4"/><path d="M15.6 8.2l4.6 4.5-2.3 2.3V5.9l2.3 2.3-4.6 4.5"/></svg><span>' + t + '</span>'; b.style.display = 'inline-flex'; b.style.alignItems = 'center'; b.style.gap = '6px'; } b.classList.toggle('active', L.s === 'on'); b.style.boxShadow = L.s === 'on' ? 'inset 0 -3px 0 #4ade80' : /scan|connecting/.test(L.s) ? 'inset 0 -3px 0 #fbbf24' : ''; b.title = L.msg || 'Laserski metar'; }
     try { window.IzmjeraVodic && IzmjeraVodic.refresh(); } catch (e) { }
   }
   function status(s, msg, trig) { const was = L.s; if (s !== 'on' && M.on) { M.on = false; M.target = null; } L.s = s; L.msg = msg || ''; L.trig = !!trig; paint(); if (msg && (s !== was || s === 'err' || s === 'perm')) toast('📡 ' + msg); }
@@ -95,7 +95,7 @@
   window.IzmjeraLaser = { L, M, tray, status, value, toggle, trigger, setMode, found };
   /* gumb u gornjoj traci (uz Kote) */
   function addBtn() { if ($('laserBtn') || !A || !A.laserConnect) return; const top = $('appTop'), ref = $('terenKote') || $('ui2Dxf'); if (!top || !ref) return setTimeout(addBtn, 800);
-    const b = document.createElement('button'); b.id = 'laserBtn'; b.type = 'button'; b.textContent = '📡 Laser'; b.onclick = toggle; ref.parentNode.insertBefore(b, ref); paint();
+    const b = document.createElement('button'); b.id = 'laserBtn'; b.type = 'button'; b.textContent = 'Laser'; b.onclick = toggle; ref.parentNode.insertBefore(b, ref); paint();
     try { const st = (A.laserState() || '').split('|'); if (st[0] === 'on') status('on', '', st[1] === 'true'); } catch (e) { } }
   addBtn();
 })();

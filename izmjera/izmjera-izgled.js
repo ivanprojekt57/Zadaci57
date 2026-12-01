@@ -192,7 +192,7 @@ function build() {
     pogled: SV('<path d="M4 9s3-4.5 8-4.5S20 9 20 9s-3 4.5-8 4.5S4 9 4 9z"/><circle cx="12" cy="9" r="2"/><path d="M3 19h18" stroke-dasharray="3 2.6"/>'),
     prozor: SV('<path d="M2 12h3M19 12h3"/><rect x="5" y="8.5" width="14" height="7" rx="0.8"/><path d="M5 12h14" stroke-width="1.4"/>'),
     vrata: SV('<path d="M2 20h3M19 20h3"/><path d="M5 20V6"/><path d="M5 6a14 14 0 0114 14" stroke-dasharray="0"/>'),
-    snap: SV('<path d="M6 4v8a6 6 0 0012 0V4"/><path d="M6 4h3v8a3 3 0 006 0V4h3"/><path d="M6 8h3M15 8h3"/>'),
+    snap: SV('<path d="M6 15l-4-4 6.75-6.77a7.79 7.79 0 0 1 11 11L13 22l-4-4 6.39-6.36a2.14 2.14 0 0 0-3-3L6 15"/><path d="M5 8l4 4M12 15l4 4"/>'),
     orto: SV('<path d="M5 4v15h15"/><path d="M5 14h5v5"/>'),
     type: SV('<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10"/>'),
     mjeri: SV('<path d="M3 17l14-14 4 4-14 14z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/>'),
@@ -330,7 +330,7 @@ html body #ui2Un>button.ui2-unt.on{box-shadow:inset 0 0 0 2px #2dd4bf!important;
 #ui2Sel{z-index:8}`;
     document.head.appendChild(st2); }
   { /* v2.41: gore desno samo ikone – Hvatanje, Orto | Natrag, Naprijed; gumb Cijeli maknut (zumira se s dva prsta / dvoklik) */
-    const SV = { snap: '<path d="M6 4v8a6 6 0 0012 0V4"/><path d="M6 4h3v8a3 3 0 006 0V4h3"/><path d="M6 8h3M15 8h3"/>', orto: '<path d="M5 4v15h15"/><path d="M5 14h5v5"/>',
+    const SV = { snap: '<path d="M6 15l-4-4 6.75-6.77a7.79 7.79 0 0 1 11 11L13 22l-4-4 6.39-6.36a2.14 2.14 0 0 0-3-3L6 15"/><path d="M5 8l4 4M12 15l4 4"/>', orto: '<path d="M5 4v15h15"/><path d="M5 14h5v5"/>',
       undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/>', redo: '<path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 000 11H13"/>' };
     const svg = k => '<span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + SV[k] + '</svg></span>';
     const bs = [...un.querySelectorAll(':scope>button')], tg = bs.filter(b => b.classList.contains('ui2-unt'));
@@ -425,7 +425,7 @@ html body #ui2Menu .files-group .controls>.dxf-btn{background:#60a5fa!important;
   { /* v2.31: baterija olovke u gornjoj traci (ako je tablet javlja); ispod 20 % narančasto + jednom upozorenje */
     const pb = document.createElement('span'); pb.id = 'ui2Pen'; pb.className = 'ui2-top'; pb.style.display = 'none'; pb.title = 'Baterija olovke'; const lf = $('ui2Left'); if (lf) lf.before(pb);
     let warned = false; const upd = () => { if (window.AndroidApp && AndroidApp.penBatteryAsync) { try { AndroidApp.penBatteryAsync(); } catch (e) { } } }; window.__penBat = r => { try { const [src, v, nm, ch] = String(r).split('|'), n = parseInt(v, 10); if (!(n >= 0)) { pb.style.display = 'none'; return; }
-        pb.style.display = ''; pb.textContent = '✒ ' + n + '%' + (ch === 'c' ? ' ⚡' : ''); pb.title = 'Baterija olovke' + (nm ? ' (' + nm + ')' : ''); pb.classList.toggle('low', n <= 20 && ch !== 'c');
+        pb.style.display = ''; { /* v3.06 (B2): olovka je baterija – puni se od vrha prema kraju; slaba narančasto, na punjaču tirkizno s munjom */ const c = ch === 'c', lo = n <= 20 && !c, sun = document.body.classList.contains('sun'), fc = c ? '#5fd0dc' : lo ? '#ef7d1a' : (sun ? '#17457f' : '#e6e9ec'), oc = sun ? '#17457f' : '#c9ced3', f = Math.round(32 * Math.min(100, n) / 100), P = 'M2 8L9 3.5H42a2.5 2.5 0 0 1 2.5 2.5v4a2.5 2.5 0 0 1-2.5 2.5H9z'; pb.innerHTML = '<svg width="46" height="16" viewBox="0 0 46 16" style="flex:none"><defs><clipPath id="penCp"><path d="' + P + '"/></clipPath></defs><rect x="0" y="0" width="' + (9 + f) + '" height="16" fill="' + fc + '" clip-path="url(#penCp)"/><path d="' + P + '" fill="none" stroke="' + oc + '" stroke-width="1.5" stroke-linejoin="round"/><path d="M9 3.5v9" stroke="' + oc + '" stroke-width="1.2"/>' + (c ? '<path d="M13 2L5 13h6l-1 9 8-11h-6z" transform="translate(20 1.5) scale(.55)" fill="#23292f"/>' : '') + '</svg><span>' + n + '%</span>'; pb.classList.toggle('chg', c); } pb.title = 'Baterija olovke' + (nm ? ' (' + nm + ')' : ''); pb.classList.toggle('low', n <= 20 && ch !== 'c');
         if (n <= 15 && ch !== 'c' && !warned) { warned = true; const t = window.IzmjeraTeren && IzmjeraTeren.toast; if (t) t('✒ Olovka ima još ' + n + ' % baterije – stavi je puniti.'); } if (n > 25) warned = false; } catch (e) { } };
     setTimeout(upd, 3000); setInterval(upd, 120000);
     const ps = document.createElement('style'); ps.textContent = '#ui2Pen{display:inline-flex;align-items:center;height:34px;padding:0 10px;border-radius:9px;font:700 13px Arial;color:#dbe7f5;box-shadow:inset 0 0 0 1px #24446b;background:rgba(255,255,255,.06);white-space:nowrap}#ui2Pen.low{color:#0f2a4a;background:#fb923c;box-shadow:none}body.sun #ui2Pen{color:#17457f;background:#fff;box-shadow:inset 0 0 0 1px #b8cde5}'; document.head.appendChild(ps); }

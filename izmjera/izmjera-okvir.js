@@ -61,7 +61,13 @@ html body.okv #ui2Quick#ui2Quick#ui2Quick#ui2Quick button.put-hid{display:none!i
 html body.okv #work #ui2Un{top:auto!important;left:auto!important;right:14px!important;bottom:14px!important;transform:none!important;border-radius:6px!important;background:#fff!important;border:1.5px solid ${INK}!important;padding:6px!important;gap:6px!important;box-shadow:0 4px 14px rgba(35,41,47,.18)!important;flex-direction:row!important;align-items:center!important;z-index:30!important}
 html body.okv #work #ui2Un>span{display:none!important}
 html body.okv #work #ui2Un>button{width:56px!important;min-width:56px!important;height:46px!important;border:1.5px solid #9aa3ad!important;background:#fff!important;color:${INK}!important;border-radius:5px!important;box-shadow:none!important}
-html body.okv #work #ui2Un>button.on,html body.okv #work #ui2Un>button.active{background:#fff1e6!important;border-color:${OR}!important;color:#c2560c!important}
+html body.okv #work #ui2Un>button.on,html body.okv #work #ui2Un>button.active{background:${OR}!important;border-color:${OR}!important;color:${INK}!important}
+/* v3.06: ikone dolje desno tamne, uključeno narančasto */
+html body.okv #work #ui2Un>button svg,html body.okv #work #ui2Un>button.ui2-ico svg{color:${INK}!important}
+html body.okv #work #ui2Un>button.on svg,html body.okv #work #ui2Un>button.active svg{color:${INK}!important}
+html body.okv #work #ui2Un>button:disabled svg,html body.okv #work #ui2Un>button.dis svg{color:#b8bec4!important}
+html body.okv #ui2Pen{gap:7px}html body.okv:not(.sun) #ui2Pen#ui2Pen{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 10px;border-radius:5px;background:transparent!important;box-shadow:none!important;border:1.5px solid ${LN};box-sizing:border-box;font:700 15px "Barlow Semi Condensed",Arial!important;color:#fff!important}html body.okv:not(.sun) #ui2Pen#ui2Pen.low{border-color:${OR}!important;color:${OR}!important}html body.okv:not(.sun) #ui2Pen#ui2Pen.chg{color:#5fd0dc!important}
+html body.okv:not(.sun) #appTop #laserBtn.active{background:${OR}!important;border-color:${OR}!important;color:${INK}!important;box-shadow:none!important}
 /* slojevi: samo aktivni, dodir otvara popis */
 html body.okv #ui2Lay:not(.okv-open) button:not(.on){display:none!important}
 html body.okv #ui2Lay:not(.okv-open) button.on{display:inline-flex!important;flex-direction:row!important;align-items:center!important;white-space:nowrap!important}html body.okv #ui2Lay:not(.okv-open) button.on::after{content:"▾";font-size:12px;margin-left:6px;position:static!important;display:inline!important}
