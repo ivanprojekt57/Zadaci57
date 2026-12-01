@@ -4,8 +4,8 @@
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
- "background_color": "#0f2a4a",
- "theme_color": "#0f2a4a",
+ "background_color": "#23292f",
+ "theme_color": "#23292f",
  "icons": [
   {
    "src": "icon-192.png",
@@ -16,6 +16,12 @@
    "src": "icon-512.png",
    "sizes": "512x512",
    "type": "image/png"
+  },
+  {
+   "src": "icon-maskable.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
   }
  ]
 }
