@@ -35,7 +35,7 @@ function questions(limit) {
   V.simSt = st; return out;
 }
 /* prostorije (nazivi s Opisa) bez svijetle visine h=… */
-function needHeights() { const v = projVrsta(); return v.includes('legalizacija') || v.includes('energetski') || labelsOfKind('visina').length > 0; }
+function needHeights() { try { if (TR.hRule) return TR.hRule().need; } catch (e) { } const v = projVrsta(); return v.includes('legalizacija') || v.includes('energetski') || labelsOfKind('visina').length > 0; } /* v3.07: pravilo po vrsti projekta (teren hRule) */
 function labelVal(l) { const ov = (T.st && T.st.labels[l.sig]) || {}; return ov.value != null ? ov.value : (l.text != null ? l.text : l.rec); }
 function labelsOfKind(kind) { if (!T.m) return []; return T.m.labels.filter(l => { const t = labelVal(l); if (t == null) return false; try { return C.parseLabel(String(t)).kind === kind; } catch (e) { return false; } }); }
 function roomsNoHeight() {

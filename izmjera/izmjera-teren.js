@@ -134,7 +134,7 @@ function spanSegs(l) { const m = T.m, sp = l.span, out = []; if (!sp) return out
   else if (sp.room && sp.h && sp.v) { if (sp.h.ax) one(sp.h.ax, sp.h.i, sp.h.j, sp.h.ax === 'X' ? l.cy : l.cx); if (sp.v.ax) one(sp.v.ax, sp.v.i, sp.v.j, sp.v.ax === 'X' ? l.cy : l.cx); }
   return out; }
 function drawFlash(ctx, s) {
-  if (!T.flash || !T.m || Date.now() > T.flash.until || !app.visible('kote')) return; ctx.save(); ctx.lineCap = 'round';
+  if (!T.flash || !T.flash.sigs || !T.m || Date.now() > T.flash.until || !app.visible('kote')) return; ctx.save(); ctx.lineCap = 'round'; /* v3.07: T.flash je i stavka iz „Što nedostaje” (bez sigs) – crtanje se više ne prekida */
   for (const l of T.m.labels) { if (!T.flash.sigs.has(l.sig)) continue; const st = labelState(l), segs = spanSegs(l), b = l.src === 'text' ? textBox(l) : rawBox(l), cx0 = (b.x0 + b.x1) / 2, cy0 = (b.y0 + b.y1) / 2;
     const want = l.info && (l.info.kind === 'mjera' || l.info.kind === 'udaljenost'); let msg = '';
     if (segs.length) { for (const [P0, P1] of segs) { const ux = P1.x - P0.x, uy = P1.y - P0.y, L = Math.hypot(ux, uy) || 1, tk = 9 / s, nx = -uy / L * tk, ny = ux / L * tk;
@@ -196,13 +196,13 @@ function collectMissing(silent) {
     else if (q.type === 'nd' || q.type === 'nk') { const nn = q.nis, u = (nn.s0 + nn.s1) / 2; add(nn.o === 'H' ? { x: u, y: nn.cW } : { x: nn.cW, y: u }, q.type === 'nd' ? q.text : 'Zub u zidu: niša ili zadebljanje? (odlučuje se u uredu)', 'nisa'); if (q.type === 'nd') st.niches[q.key] = { d: q.est, est: true }; else st.nicheKind[q.key] = nn.kind; }
     else if (q.type === 'st') { const S = q.stair, a = (S.a0 + S.a1) / 2, c = (S.c0 + S.c1) / 2; const miss = [!S.n ? 'broj visina' : null, !S.L ? 'duljina kraka' : null, !S.w ? 'širina' : null].filter(Boolean); add(S.o === 'H' ? { x: a, y: c } : { x: c, y: a }, 'Stubište: ' + (miss.length ? 'nedostaje ' + miss.join(', ') : 'provjeri podatke') + ' (n=… uz krak).', 'stube'); st.stairs[q.key] = { n: q.est.n, L: q.est.L, w: q.est.w, dir: S.dir || 1, est: true }; }
     else break; }
-  // v1.36: za legalizaciju i energetski certifikat još i visine otvora, parapeti i visina etaže
-  const vr = (window.projectInfo && window.projectInfo.vrsta) || [];
-  if (Array.isArray(vr) && (vr.includes('legalizacija') || vr.includes('energetski'))) {
+  // v1.36: visine otvora, parapeti i visina etaže; v3.07: prema vrsti projekta (hRule) – etažni ne treba, izrada tlocrta pita
+  const HR = hRule();
+  if (HR.need) {
     const floor = app.currentFloor(), EO = (floor.energija && floor.energija.otvori) || {}; let B2 = null; try { B2 = C.buildConstraints(m, st); } catch (e) { }
     for (const o of (B2 && B2.ops) || []) { if (o.type === 'prolaz' && !o.arc) continue; const w = m.walls[o.wall]; if (!w) continue;
       const ov = EO[o.key] || {}, hasH = o.h > 0 || num0(ov.h) > 0, isWin = o.type === 'prozor', hasP = o.p != null || (ov.p != null && ov.p !== '');
-      const defP = window.projectEnergija && window.projectEnergija.defaults && window.projectEnergija.defaults.pProzor, needP = vr.includes('legalizacija') && !(defP != null && defP !== ''); /* parapet treba samo za pročelja (legalizacija); energetici treba samo površina */
+      const defP = window.projectEnergija && window.projectEnergija.defaults && window.projectEnergija.defaults.pProzor, needP = HR.par && !(defP != null && defP !== ''); /* parapet treba samo za pročelja (legalizacija); energetici treba samo površina */
       const miss = [!hasH ? 'visina' : null, isWin && !hasP && needP ? 'parapet' : null].filter(Boolean); if (!miss.length) continue;
       const u = (o.s0 + o.s1) / 2; add(w.o === 'H' ? { x: u, y: w.c } : { x: w.c, y: u }, (isWin ? 'Prozor' : o.type === 'vrata' ? 'Vrata' : 'Otvor') + (o.w ? ' ' + C.fmt(o.w) : '') + ': nedostaje ' + miss.join(' i ') + ' (upiši uz otvor npr. ' + (isWin ? '120/140 p=90' : '90/205') + ').', 'otvor'); }
     const hasRoomH = m.labels.some(l => { const t = l.text != null ? l.text : l.rec; try { return t && C.parseLabel(String(t)).kind === 'visina'; } catch (e) { return false; } });
@@ -211,6 +211,11 @@ function collectMissing(silent) {
   for (const b of blkMissing()) out.push({ p: b.p, text: b.text, kind: 'otvor' });
   return out;
 }
+/* v3.07: trebaju li visine (prostorija i otvora) – etažni ne; legalizacija, certifikat, projekti i ostalo da; izrada tlocrta (ili bez vrste) pita – projectInfo.visine */
+function hRule() { const I = window.projectInfo || {}, v = Array.isArray(I.vrsta) ? I.vrsta : [];
+  if (v.some(k => k !== 'etazni' && k !== 'tlocrt')) return { need: true, par: v.includes('legalizacija') || v.includes('idejni') || v.includes('projekt'), ask: false };
+  if (v.includes('tlocrt') || !v.length) return { need: I.visine === true, par: I.visine === true, ask: I.visine == null };
+  return { need: false, par: false, ask: false }; }
 function num0(v) { const x = parseFloat(String(v == null ? '' : v).replace(',', '.')); return Number.isFinite(x) ? x : 0; }
 function gapPoint(q) {
   const m = T.m, o = q.ax === 'X' ? 'V' : 'H', wi = m.walls.filter(w => w.o === o && Math.abs(w.c - q.si) < 1), wj = m.walls.filter(w => w.o === o && Math.abs(w.c - q.sj) < 1);
@@ -833,7 +838,7 @@ addButtons(); document.addEventListener('DOMContentLoaded', addButtons);
   if (T.blkMode === 'prozor') { const L = getL('prozor'), cur = L.pv || '', lp = lastOf('prozor');
     return { t: '🪟 Prozor:', items: [['Prozor', ''], ['Fiksno ostakljenje', 'fix'], ['Staklena opeka', 'opeka']].map(([l, k]) => ({ l, on: cur === k, fn: () => { setL('prozor', { pv: k }); if (lp && (lp.pv || '') !== k && Date.now() - parseInt(String(lp.id).slice(1), 36) < 15000) { lp.pv = k; blkBuild(lp, true); } } })) }; }
 } catch (e) { } return null; });
-window.IzmjeraTeren = { blkIz, blkSides, blkWideWarn, blkPlaceOd, blkEndWord, blkCorner, blkNb, blkWd, T, tl, stateOf, analyzeNow, schedule, collectMissing, gapPoint, labelState, toast, sheet, esc, geoM, blkScale, blkMain, blkBuild, blkText, blkMenu, blkMissing, fingerTap, signature, toRaw };
+window.IzmjeraTeren = { blkIz, blkSides, blkWideWarn, blkPlaceOd, blkEndWord, blkCorner, blkNb, blkWd, T, tl, stateOf, analyzeNow, schedule, collectMissing, certMissing, hRule, gapPoint, labelState, toast, sheet, esc, geoM, blkScale, blkMain, blkBuild, blkText, blkMenu, blkMissing, fingerTap, signature, toRaw };
 const css = document.createElement('style'); css.textContent =
   '#terenPanel{position:fixed;right:10px;top:56px;width:340px;max-width:calc(100vw - 20px);max-height:calc(100vh - 80px);overflow:auto;z-index:40;background:#fff;border:2px solid #dc2626;border-radius:12px;padding:10px 12px;box-shadow:0 8px 24px #0003;font:14px Arial;color:#102b52}' +
   '#terenPanel[hidden]{display:none}.tp-head{display:flex;gap:8px;align-items:center;justify-content:space-between}.tp-head b{flex:1}.tp-head button,.tp-row button{min-height:40px;padding:6px 12px;border-radius:9px;border:1px solid #b8cde5;background:#fff;color:#17457f;font-weight:700;font-size:14px}' +

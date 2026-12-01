@@ -13,7 +13,8 @@
 
   /* ---------- koraci ---------- */
   function steps() {
-    const s = [['skica', '✏️', 'Skica'], ['mjere', '📏', 'Mjere'], ['provjera', '🔎', 'Provjera']]; if (isEn()) s.unshift(['ecpod', '⚡', 'Podaci EC']); /* v2.93 */
+    /* v3.07: dvije skupine – Na terenu (Podaci EC, Skica, Mjere, Prije odlaska) i U uredu (Tlocrt, Energetika / Pročelja, Predaja) */
+    const s = [['skica', '✏️', 'Skica'], ['mjere', '📏', 'Mjere'], ['odlazak', '🔎', 'Prije odlaska'], ['tlocrt', '📐', 'Tlocrt']]; if (isEn()) s.unshift(['ecpod', '⚡', 'Podaci EC']); /* v2.93 */
     if (isLeg() && isEn()) s.push(['racun', '🏠', 'Pročelja, GBP, energ.']); else if (isLeg()) s.push(['racun', '🏠', 'Pročelja i GBP']); else if (isEn()) s.push(['racun', '⚡', 'Energetika']);
     s.push(['predaja', '📄', 'Predaja']); return s;
   }
@@ -23,10 +24,20 @@
   const hasNacrt = f => (f.items || []).some(o => o.layer === 'nacrt');
   function done() {
     const fs = floors(), sk = fs.length > 0 && fs.every(hasNacrt), n = left(); let pv = false; try { pv = fs.length > 0 && fs.every(f => NC().status(f) === 'ok'); } catch (e) { }
-    const I = window.projectInfo || {}; return { ecpod: ecN() === 9, skica: sk, mjere: sk && n === 0, provjera: pv, racun: pv && !!store.get('izmjera-put-racun:' + pname(), ''), predaja: !!I.predaja };
+    const I = window.projectInfo || {}; return { ecpod: ecN() === 9, skica: sk, mjere: sk && n === 0, odlazak: sk && odlN() === 0, tlocrt: pv, racun: pv && !!store.get('izmjera-put-racun:' + pname(), ''), predaja: !!I.predaja };
   }
   const ecN = () => { try { return EN().quickCnt(); } catch (e) { return 0; } };
   function provN() { const el = $('ui2ProvN'); return el && !el.hidden ? +el.textContent || 0 : 0; }
+  /* v3.07: Prije odlaska = mjere koje nedostaju + crtež + (certifikat: fotografije i podaci) + pitanje o visinama kod izrade tlocrta */
+  const hRule = () => { try { return TR().hRule(); } catch (e) { return { need: false }; } };
+  const certL = () => { try { return TR().certMissing() || []; } catch (e) { return []; } };
+  function vodList() { try { const V = VD().V, P = V && V.on && V.P ? V.P : VD().plan(); return P ? P.rest.concat(...P.per.values()) : []; } catch (e) { return []; } }
+  function extraMiss(ml, vl) { const hasVis = vl.some(q => q.type === 'vis'); return (ml || []).filter(it => it.kind === 'kota' || /nedostaje (visina|parapet)/.test(it.text) || (/^Svijetla visina etaže/.test(it.text) && !hasVis)); }
+  const OC = { sig: '', n: 0 };
+  function odlCalc() { let T0 = null; try { T0 = TR().T; } catch (e) { } if (!T0 || !T0.m) return; let hk = ''; try { hk = JSON.stringify(hRule()); } catch (e) { } const sg = T0.sig + hk + '|' + left(); if (sg === OC.sig) return; OC.sig = sg;
+    let ml = []; try { ml = TR().collectMissing(true) || []; } catch (e) { } let pv = 0; try { pv = VD().pvCount(); } catch (e) { } OC.n = extraMiss(ml, vodList()).length + pv; hsig = ''; }
+  setInterval(() => { try { if (document.documentElement.classList.contains('ui2-draw') || $('putSteps')) odlCalc(); } catch (e) { } }, 2500);
+  function odlN() { const n = left(); return (n > 0 ? n : 0) + OC.n + certL().length + (hRule().ask ? 1 : 0); }
 
   /* ---------- zaglavlje ---------- */
   function header() {
@@ -37,19 +48,22 @@
   }
   let hsig = '';
   function renderHeader() {
-    const d = $('putSteps'); if (!d) return; const D = done(), n = left(), pv = provN(), S = steps();
-    const act = open || mode; const fsN = floors().length; let okN = 0; try { okN = floors().filter(f => NC().status(f) === 'ok').length; } catch (e) { }
+    const d = $('putSteps'); if (!d) return; const D = done(), n = left(), pv = odlN(), S = steps();
+    const act = (open === 'odlazak' ? 'odlazak' : open) || mode; const fsN = floors().length; let okN = 0; try { okN = floors().filter(f => NC().status(f) === 'ok').length; } catch (e) { }
     const ec = isEn() ? ecN() : -1, sig = JSON.stringify([S, D, n, pv, act, okN, fsN, ec]); if (sig === hsig) return; hsig = sig;
     d.innerHTML = S.map(([k, ic, lb], i) => { const dn = D[k] && k !== act; let bd = '';
-      if (k === 'ecpod' && ec < 9) bd = '<i>' + ec + '/9</i>'; else if (k === 'mjere' && n > 0) bd = '<i>još ' + n + '</i>'; else if (k === 'provjera') bd = pv ? '<i>' + pv + '</i>' : fsN > 1 ? '<i class="g">' + okN + '/' + fsN + '</i>' : '';
-      return (i ? '<span class="put-sep">›</span>' : '') + '<button type="button" class="put-st' + (k === act ? ' on' : '') + (dn ? ' done' : '') + '" data-st="' + k + '" title="' + esc(lb) + '"><span class="put-n">' + (dn ? '✓' : i + 1) + '</span><span class="put-lb"><span class="put-ic">' + ic + ' </span>' + esc(lb) + '</span>' + bd + '</button>'; }).join('');
+      if (k === 'ecpod' && ec < 9) bd = '<i>' + ec + '/9</i>'; else if (k === 'mjere' && n > 0) bd = '<i>još ' + n + '</i>'; else if (k === 'odlazak') bd = pv ? '<i>' + pv + '</i>' : ''; else if (k === 'tlocrt' && fsN && okN < fsN) bd = '<i class="g">' + okN + '/' + fsN + '</i>';
+      const grp = i === 0 ? '<span class="put-grp">Na terenu</span>' : k === 'tlocrt' ? '<span class="put-grp g2">U uredu</span>' : '<span class="put-sep">›</span>';
+      return grp + '<button type="button" class="put-st' + (k === act ? ' on' : '') + (dn ? ' done' : '') + '" data-st="' + k + '" title="' + esc(lb) + '"><span class="put-n">' + (dn ? '✓' : i + 1) + '</span><span class="put-lb"><span class="put-ic">' + ic + ' </span>' + esc(lb) + '</span>' + bd + '</button>'; }).join('');
     /* ime projekta umjesto „Izlaz” */
     const bh = $('backhome'); if (bh) { const t = [...bh.childNodes].reverse().find(x => x.nodeType === 3); const nm = ' ' + (pname() || 'Izlaz'); if (t && t.textContent !== nm) t.textContent = nm; bh.title = 'Natrag na popis projekata'; }
   }
   function go(k, anchor) {
+    if (k !== 'odlazak') closeOdl();
     if (k === 'ecpod') { closePredaja(); try { EN().quick(); } catch (e) { } return; }
     if (k === 'skica' || k === 'mjere') { closePredaja(); setMode(k, true); return; }
-    if (k === 'provjera') { provPop(anchor); return; }
+    if (k === 'odlazak') { odlPop(anchor); return; }
+    if (k === 'tlocrt') { closePredaja(); try { NC().open(); } catch (e) { toast('Tlocrt se ne može otvoriti.'); } return; }
     if (k === 'racun') { closePredaja(); store.set('izmjera-put-racun:' + pname(), '1'); try { EN().open(); } catch (e) { toast('Proračun se ne može otvoriti.'); } return; }
     if (k === 'predaja') openPredaja();
   }
@@ -113,19 +127,47 @@
     syncExtra();
   }
 
-  /* ---------- Provjera (skočni izbornik) ---------- */
-  function provPop(anchor) {
-    let P = $('putProvPop'); if (P && !P.hidden) { P.hidden = true; return; } if (!P) { P = document.createElement('div'); P.id = 'putProvPop'; P.className = 'ui2-pop'; document.body.appendChild(P); }
-    let nM = 0, nP = 0; try { const l = TR().collectMissing(true); nM = l ? l.length : 0; } catch (e) { } try { nP = VD().pvCount(); } catch (e) { }
-    const fs = floors(); let ok = 0; try { ok = fs.filter(f => NC().status(f) === 'ok').length; } catch (e) { }
-    P.innerHTML = '<div class="ui2-sec">Prije odlaska s objekta</div><div class="ui2-mrow"><button type="button" data-p="m">❓ Što nedostaje – mjere (' + nM + ')</button></div><div class="ui2-mrow"><button type="button" data-p="c">🔎 Provjera crteža – rupe, dvostruke crte, kote u zraku (' + nP + ')</button></div>' +
-      '<div class="ui2-sec">U uredu</div><div class="ui2-mrow"><button type="button" data-p="t">📐 Tlocrt po etažama – provjera i izračun (' + ok + '/' + fs.length + ' gotovo)</button></div>';
-    P.querySelector('[data-p="m"]').onclick = () => { P.hidden = true; const b = $('terenMissing'); if (b) b.click(); };
-    P.querySelector('[data-p="c"]').onclick = () => { P.hidden = true; const b = $('terenProvjera'); if (b) b.click(); };
-    P.querySelector('[data-p="t"]').onclick = () => { P.hidden = true; closePredaja(); try { NC().open(); } catch (e) { } };
-    document.querySelectorAll('.ui2-pop').forEach(x => { if (x !== P) x.hidden = true; });
-    P.hidden = false; const r = (anchor || $('putSteps')).getBoundingClientRect(); P.style.position = 'fixed'; P.style.top = (r.bottom + 6) + 'px'; P.style.left = Math.max(6, Math.min(innerWidth - 470, r.left)) + 'px'; P.style.zIndex = 70;
-    setTimeout(() => document.addEventListener('click', function cl(e) { if (!P.contains(e.target)) { P.hidden = true; document.removeEventListener('click', cl, true); } }, true), 0);
+  /* ---------- v3.07: Prije odlaska s objekta (popis s „Pokaži”) ---------- */
+  const VRN = { etazni: 'Etažni elaborat', legalizacija: 'Legalizacija', energetski: 'Energetski certifikat', tlocrt: 'Izrada tlocrta' };
+  function hNote(HR) { const v = ((window.projectInfo || {}).vrsta || []).filter(Boolean), nm = v.map(k => VRN[k] || k).join(', ');
+    if (HR.ask) return ''; if (!HR.need) return (nm || 'Ovaj projekt') + ': visine prostorija i otvora se ne traže.';
+    if (v.length && v.every(k => k === 'tlocrt')) return 'Izrada tlocrta: visine se traže.';
+    return (nm ? nm + ': ' : '') + 'traže se visine prostorija i otvora' + (HR.par ? ' i parapeti' : '') + '.'; }
+  function closeOdl() { const P = $('putOdl'); if (P) P.remove(); if (open === 'odlazak') { open = null; hsig = ''; renderHeader(); } }
+  function odlShow(p) { try { const T = TR().T, it = { p, text: '', kind: 'gap' }; T.missing = [it]; T.flash = it; A().centerOn(p); A().redraw(); setTimeout(() => { T.flash = null; try { A().redraw(); } catch (e) { } }, 1500); setTimeout(() => { if (T.missing && T.missing[0] === it) { T.missing = null; try { A().redraw(); } catch (e) { } } }, 6000); } catch (e) { } }
+  function odlPop(anchor) {
+    if ($('putOdl')) { closeOdl(); return; }
+    document.querySelectorAll('.ui2-pop').forEach(x => x.hidden = true); closePredaja();
+    const P = document.createElement('div'); P.id = 'putOdl'; document.body.appendChild(P); open = 'odlazak'; hsig = ''; renderHeader();
+    const draw = () => {
+      let miss = null, pvl = []; try { miss = TR().collectMissing(true); } catch (e) { } try { pvl = VD().pvList() || []; } catch (e) { }
+      const vl = miss === null ? [] : vodList(), xm = extraMiss(miss, vl), mItems = vl.map(q => { let Q = {}, t = null; try { Q = VD().qText(q) || {}; } catch (e) { } try { t = VD().targetOf(q); } catch (e) { } const rn = q.room && q.room.key !== 'rest' && q.room.text ? String(q.room.text) : ''; return { t: String(Q.t || q.type).replace(/^[^\wčćžšđČĆŽŠĐ]+\s*/, ''), sub: rn && !String(Q.t || '').includes(rn) ? rn : '', p: t && t.p }; })
+        .concat(xm.map(it => { const s0 = String(it.text || ''), k = s0.indexOf(':'); return k > 0 && k < 48 ? { t: s0.slice(0, k), sub: s0.slice(k + 1).trim(), p: it.p } : { t: s0, sub: '', p: it.p }; }));
+      const HR = hRule(), cert = certL(), fs = (() => { try { return A().zg ? (A().zg.floorsOf(A().zg.cur()) || []) : []; } catch (e) { return []; } })(); let fi = -1; try { fi = A().floorIndex(); } catch (e) { }
+      const ml = mItems, tot = ml.length + pvl.length + cert.length + (HR.ask ? 1 : 0);
+      const sp = t => { const s0 = String(t || '').replace(/^[○✎⚠]\s*/, ''), k = s0.indexOf(':'); return k > 0 && k < 48 ? [s0.slice(0, k), s0.slice(k + 1).trim()] : [s0, '']; };
+      const row = (t, sub, i, kind) => '<div class="po-r"><span class="po-d">!</span><div class="po-t"><b>' + esc(t) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</div>' + (kind ? '<button type="button" class="po-b" data-k="' + kind + '" data-i="' + i + '">Pokaži</button>' : '') + '</div>';
+      let h = '<div class="po-hd"><div><b>Prije odlaska s objekta</b><small>' + (tot ? tot + (tot === 1 ? ' stvar' : tot < 5 ? ' stvari' : ' stvari') + ' za provjeriti – Pokaži vodi na mjesto u skici' : 'Sve je u redu – možeš otići s objekta.') + '</small></div><button type="button" class="po-x" title="Zatvori">✕</button></div>';
+      if (fs.length > 1) h += '<div class="po-fl">' + fs.map((f, i) => '<button type="button" data-f="' + i + '" class="' + (i === fi ? 'on' : '') + '">' + esc(f.name || 'Etaža ' + (i + 1)) + '</button>').join('') + '</div>';
+      if (HR.ask) h += '<div class="po-ask"><b>Trebaju li ti visine prostorija i otvora?</b><small>' + (((window.projectInfo || {}).vrsta || []).includes('tlocrt') ? 'Kod izrade tlocrta nekad trebaju, nekad ne.' : 'Vrsta projekta nije odabrana.') + ' Odgovor vrijedi za ovaj projekt.</small><div><button type="button" class="po-b pri" data-h="1">Da, trebam</button><button type="button" class="po-b" data-h="0">Ne trebam</button></div></div>';
+      else { const nt = hNote(HR); if (nt) h += '<div class="po-note">' + esc(nt) + (HR.ask === false && (((window.projectInfo || {}).vrsta || []).includes('tlocrt') || !((window.projectInfo || {}).vrsta || []).length) && (window.projectInfo || {}).visine != null ? ' <button type="button" class="po-lk" data-h="x">Promijeni</button>' : '') + '</div>'; }
+      if (miss === null) h += '<div class="po-sec">Mjere</div><div class="po-r"><div class="po-t"><small>Nema dovoljno za provjeru – treba nacrtati zidove (Nacrt) i upisati kote.</small></div></div>';
+      else if (ml.length) h += '<div class="po-sec">Mjere koje nedostaju · ' + ml.length + (vl.length ? '<button type="button" class="po-lk po-go">Mjeri redom</button>' : '') + '</div>' + ml.map((it, i) => row(it.t, it.sub, i, it.p ? 'm' : '')).join('');
+      if (pvl.length) h += '<div class="po-sec">Crtež · ' + pvl.length + '</div>' + pvl.map((q, i) => { const [t, sub] = sp(q.t); return row(t, sub, i, 'c'); }).join('');
+      if (cert.length) h += '<div class="po-sec">Za energetski certifikat · ' + cert.length + '</div><ul class="po-c">' + cert.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>';
+      if (!tot && miss !== null) h += '<div class="po-ok">✓ Mjere i crtež su u redu' + (isEn() ? ', a fotografije i podaci za certifikat su na broju' : '') + '.</div>';
+      if (fs.length > 1) h += '<div class="po-note">Popis je za odabranu etažu – provjeri i ostale.</div>';
+      P.innerHTML = h;
+      P.querySelector('.po-x').onclick = closeOdl;
+      P.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { try { A().switchFloor(+b.dataset.f); } catch (e) { } setTimeout(draw, 250); });
+      P.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { const I = window.projectInfo = window.projectInfo || {}; if (b.dataset.h === 'x') delete I.visine; else I.visine = b.dataset.h === '1'; try { A().save && A().save(); } catch (e) { } try { TR().T.sig = ''; TR().schedule && TR().schedule(); } catch (e) { } setTimeout(() => { draw(); hsig = ''; renderHeader(); }, 350); });
+      P.querySelectorAll('.po-b[data-k]').forEach(b => b.onclick = () => { const i = +b.dataset.i, it = b.dataset.k === 'm' ? ml[i] : pvl[i]; if (!it || !it.p) return; closeOdl(); odlShow(it.p); });
+      const gm = P.querySelector('.po-go'); if (gm) gm.onclick = () => { closeOdl(); setMode('mjere', true); };
+      const an = ($('putSteps') && $('putSteps').querySelector('[data-st="odlazak"]')) || anchor || $('putSteps'), r = an.getBoundingClientRect(), th = ($('appTop') && $('appTop').getBoundingClientRect().bottom) || r.bottom, w = Math.min(480, innerWidth - 20);
+      P.style.top = (th + 6) + 'px'; P.style.left = Math.max(10, Math.min(innerWidth - w - 10, r.left + r.width / 2 - w / 2)) + 'px'; P.style.width = w + 'px'; P.style.maxHeight = (innerHeight - th - 18) + 'px';
+    };
+    draw();
+    setTimeout(() => document.addEventListener('click', function cl(e) { const Q = $('putOdl'); if (!Q) { document.removeEventListener('click', cl, true); return; } if (!Q.contains(e.target) && !e.target.closest('[data-st="odlazak"]')) { closeOdl(); document.removeEventListener('click', cl, true); } }, true), 0);
   }
 
   /* ---------- ⋯ i Više ---------- */
@@ -162,7 +204,7 @@
     let h = '<div class="pp-col" style="flex:1.25"><h2>📄 Predaja' + (VR() ? ' – ' + esc(VR().toLowerCase()) : '') + '</h2><p class="pp-sub">Sve što ide van na jednom mjestu. Zeleno je gotovo, narančasto treba dovršiti.</p>';
     const miss = [];
     h += '<h3>NACRTI (M 1:100)</h3>'; let st = []; try { st = fs.map(f => [f, NC().status(f)]); } catch (e) { }
-    for (const [f, s] of st) if (s !== 'ok') { h += it(false, 'Tlocrt – ' + (f.name || 'etaža'), s === 'chg' ? 'mijenjan nakon što je označen gotovim' : 'nije označen kao gotov (Provjera → Tlocrt po etažama)', 'Otvori', 'tl'); miss.push('tlocrt ' + (f.name || '')); }
+    for (const [f, s] of st) if (s !== 'ok') { h += it(false, 'Tlocrt – ' + (f.name || 'etaža'), s === 'chg' ? 'mijenjan nakon što je označen gotovim' : 'nije označen kao gotov (korak Tlocrt)', 'Otvori', 'tl'); miss.push('tlocrt ' + (f.name || '')); }
     for (const x of P.lst) h += it(true, x.no + ' ' + x.name, x.fmt + ' · ' + x.sc, '', '');
     for (const w of P.warn || []) { h += it(false, w, '', isLeg() ? 'Otvori' : '', 'racun'); miss.push(w); }
     if (!P.lst.length && !(P.warn || []).length) h += it(false, 'Nema listova', 'nacrtaj i izmjeri tlocrt', '', '');
@@ -242,6 +284,22 @@ html body #putSteps .put-st.on{background:#60a5fa!important;color:#0b2140!import
 #putSteps .put-st.on .put-n{background:#0b2140;color:#fff}#putSteps .put-st.on i{color:#7c2d12}
 html body #putSteps .put-st.done{color:#86efac!important}#putSteps .put-st.done .put-n{background:#166534;color:#fff}
 #putSteps .put-sep{color:#5d7ba0;font:700 16px Arial;margin:0 1px;flex:none}
+#putSteps .put-grp{flex:none;color:#9fb6d3;font:600 11px Arial;margin:0 4px 0 8px;white-space:nowrap}
+#putOdl{position:fixed;z-index:80;background:#fff;border:1.5px solid #23292f;border-radius:9px;box-shadow:0 10px 30px rgba(20,25,30,.28);overflow:auto;color:#23292f;font:500 14px Barlow,Arial,sans-serif}
+#putOdl .po-hd{display:flex;align-items:flex-start;gap:10px;padding:12px 14px 10px;position:sticky;top:0;background:#fff;z-index:1;border-bottom:1px solid #e3e6e8}
+#putOdl .po-hd>div{flex:1}#putOdl .po-hd b{display:block;font:700 19px "Barlow Semi Condensed",Arial}#putOdl small{display:block;font:500 13px Barlow,Arial;color:#5b646d;margin-top:1px}
+#putOdl .po-x{flex:none;width:36px;height:34px;border:1.5px solid #c9ced3;border-radius:6px;background:#fff;color:#23292f;font:700 15px Arial}
+#putOdl .po-fl{display:flex;gap:6px;flex-wrap:wrap;padding:10px 14px 0}#putOdl .po-fl button{min-height:34px;padding:0 12px;border:1.5px solid #c9ced3;border-radius:6px;background:#fff;color:#23292f;font:600 14px "Barlow Semi Condensed",Arial}#putOdl .po-fl button.on{background:#23292f;border-color:#23292f;color:#fff}
+#putOdl .po-sec{display:flex;align-items:center;gap:8px;font:600 12.5px Barlow,Arial;color:#7d868f;padding:12px 14px 4px}#putOdl .po-go{margin-left:auto;font-size:13.5px}
+#putOdl .po-r{display:flex;align-items:center;gap:10px;padding:9px 14px;border-top:1px solid #eceef0}
+#putOdl .po-d{flex:none;width:22px;height:22px;border-radius:50%;border:1.5px solid #ef7d1a;background:#fff1e6;color:#ef7d1a;display:flex;align-items:center;justify-content:center;font:700 13px "Barlow Semi Condensed",Arial}
+#putOdl .po-t{flex:1;min-width:0}#putOdl .po-t b{display:block;font:600 14.5px Barlow,Arial}
+#putOdl .po-b{flex:none;min-height:36px;padding:0 12px;border:1.5px solid #23292f;border-radius:6px;background:#fff;color:#23292f;font:600 14px "Barlow Semi Condensed",Arial}#putOdl .po-b.pri{background:#ef7d1a;border-color:#ef7d1a}
+#putOdl .po-ask{margin:10px 14px 2px;padding:10px 12px;border:1.5px solid #ef7d1a;border-radius:8px;background:#fff7f0}#putOdl .po-ask b{display:block;font:700 15.5px "Barlow Semi Condensed",Arial}#putOdl .po-ask>div{display:flex;gap:8px;margin-top:8px}
+#putOdl .po-note{padding:8px 14px 0;font:500 13px Barlow,Arial;color:#5b646d}#putOdl .po-lk{border:0;background:none;color:#c2560c;font:600 13px Barlow,Arial;text-decoration:underline;padding:0}
+#putOdl .po-c{margin:0;padding:4px 14px 2px 34px;border-top:1px solid #eceef0}#putOdl .po-c li{padding:3px 0;font:500 13.5px Barlow,Arial;color:#3b434b}#putOdl .po-c li::marker{color:#ef7d1a}
+#putOdl .po-ok{margin:12px 14px;padding:10px 12px;border-radius:8px;background:#e3f6f8;color:#14808c;font:600 14px Barlow,Arial}
+#putOdl>:last-child{margin-bottom:10px}
 body.sun #putSteps .put-st{color:#17457f!important;background:#fff!important;border-color:#b8cde5!important}
 #putSteps.cmp .put-st:not(.on) .put-lb{display:none}html body #putSteps.cmp .put-st:not(.on){padding:0 8px 0 6px!important}
 #ui2MorePop .ui2-tiles{grid-template-columns:repeat(2,110px)!important}html body #ui2MorePop .ui2-tiles button{width:110px!important}
