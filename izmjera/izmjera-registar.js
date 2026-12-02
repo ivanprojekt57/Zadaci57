@@ -73,7 +73,9 @@ function link(pid, rid) { const ps = getPs(), pr = ps.find(p => p.id === pid); i
 function fillLinked() { const H = HM(); if (!H) return; const byId = {}; items().forEach(x => byId[x.id] = x); const ps = getPs(); let ch = false;
   for (const pr of ps) { const it = pr.regId && byId[pr.regId], want = it ? (it.broj || '') : (pr.regId ? pr.broj || '' : ''); if (!pr.regId) continue; if (!it) continue;
     if ((pr.broj || '') !== want) { if (want) pr.broj = want; else delete pr.broj; ch = true; }
+    if ((!pr.vrsta || !pr.vrsta.length) && it.vrsta && it.vrsta.length) { pr.vrsta = it.vrsta.slice(); ch = true; } /* v3.14: izmjera dobiva vrstu od projekta */
     try { const open = isOpen(pr.id), d = open ? null : raw(pr.id), inf = open ? window.projectInfo : d && d.info; if (!inf) continue;
+      if ((!inf.vrsta || !inf.vrsta.length) && it.vrsta && it.vrsta.length) { inf.vrsta = it.vrsta.slice(); if (d) { d.info = inf; H.storeProject(pr.id, JSON.stringify(d)); } } /* v3.14: pravila mjera (visine) po vrsti projekta */
       if ((inf.broj || '') !== (it.broj || '') || (inf.mapa || '') !== (it.mapa || '')) { if (it.broj) inf.broj = it.broj; else delete inf.broj; if (it.mapa) inf.mapa = it.mapa; else delete inf.mapa; if (d) { d.info = inf; H.storeProject(pr.id, JSON.stringify(d)); } else try { IzmjeraApp.save(); } catch (e) { } } } catch (e) { } }
   if (ch) setPs(ps); }
 /* jednom: stari način (svaki projekt s tableta = red u tablici) → novi */
