@@ -445,14 +445,25 @@ function sazData() { const K = kiData(), T = K.T, sIdx = st => { const i = STR_R
   const wr = T.rows.filter(r => r.el.startsWith('zid_') && r.el !== 'zid_susjed_g'), W = new Map(); for (const r of wr) { const o = W.get(r.el) || { el: r.el, po: {}, uk: 0 }; if (r.strana && r.strana !== '—') o.po[r.strana] = (o.po[r.strana] || 0) + r.A / 1e4; o.uk += r.A / 1e4; W.set(r.el, o); }
   for (const F of K.inc) for (const sg of F.res.segs) { if (sg.cls !== 'ext' || !sg.el || !sg.el.startsWith('zid_') || sg.el === 'zid_vanjski' || sg.el === 'zid_susjed_g' || !sg.strana || sg.strana === '—' || !W.has(sg.el)) continue; const o = W.get(sg.el), A = (sg.Aneto != null ? sg.Aneto : sg.A - (sg.Aotv || 0)) / 1e4; if (A > 0) o.po[sg.strana] = (o.po[sg.strana] || 0) + A; } /* pročelje označeno kao zid prema negrijanom – zna se strana */
   const walls = [...W.values()].sort((a, b) => EC.EL_ORDER.indexOf(a.el) - EC.EL_ORDER.indexOf(b.el)), G = new Map();
-  for (const o of K.ops) { const g = G.get(o.naziv) || { naziv: o.naziv, kind: o.kind, Aw: o.Aw, mj: new Set(), po: {}, neg: 0, n: 0 }; g.mj.add(Math.round(o.w) + ' × ' + Math.round(o.h)); if (o.strana === '—') g.neg += o.n; else g.po[o.strana] = (g.po[o.strana] || 0) + o.n; g.n += o.n; G.set(o.naziv, g); }
+  for (const o of K.ops) { const g = G.get(o.naziv) || { naziv: o.naziv, kind: o.kind, Aw: o.Aw, sA: 0, mj: new Set(), po: {}, neg: 0, n: 0 }; g.sA += o.Aw * o.n; g.mj.add(Math.round(o.w) + ' × ' + Math.round(o.h)); if (o.strana === '—') g.neg += o.n; else g.po[o.strana] = (g.po[o.strana] || 0) + o.n; g.n += o.n; G.set(o.naziv, g); }
+  G.forEach(g => { if (g.n) g.Aw = r2(g.sA / g.n); }); /* v3.08: spojeni otvori (±0,05 m²) – površina po komadu je prosjek */
   const ops = [...G.values()].sort((a, b) => +a.naziv.slice(1) - +b.naziv.slice(1)), strane = [...new Set([...walls.flatMap(w => Object.keys(w.po)), ...ops.flatMap(o => Object.keys(o.po))])].sort((a, b) => sIdx(a) - sIdx(b));
   /* v2.80: podovi, stropovi i krovovi prema negrijanom, vanjskom zraku i tlu – po etažama */
   const PM = new Map(), pfl = []; for (const r of K.flat) { if (!(r.A > 0) || !EC.EL[r.el]) continue; const fn = String(r.fl || '').replace(/ – ručno$/, ''); if (!pfl.includes(fn)) pfl.push(fn); const o = PM.get(r.el) || { el: r.el, po: {}, uk: 0 }; o.po[fn] = (o.po[fn] || 0) + r.A; o.uk += r.A; PM.set(r.el, o); }
   const plohe = [...PM.values()].sort((a, b) => EC.EL_ORDER.indexOf(a.el) - EC.EL_ORDER.indexOf(b.el)), pflo = K.fl.map(f => f.name).filter(n => pfl.includes(n)).concat(pfl.filter(n => !K.fl.some(f => f.name === n)));
   return { Ak: T.Ak / 1e4, Af: K.fl.reduce((a, f) => a + f.Af, 0), Ve: T.Ve / 1e6, walls, ops, strane, neg: ops.some(o => o.neg > 0), plohe, pfl: pflo }; }
-function sazPdfBlocks() { const Z = sazData(), f = v => v.toFixed(2).replace('.', ','), dash = '–', bl = [{ h: 'Sažetak površina', blue: true }, { p: 'Zgrada ukupno, sve etaže. Mjere su vanjske, zidovi su neto (bez otvora). Kako je izračunata svaka površina piše u nastavku ispisa.' }];
-  bl.push({ table: { style: 'plavo', size: 13, sizeH: 8.5, cols: [{ t: 'Ploština korisne površine Ak', w: 34, al: 'c' }, { t: 'Ploština poda grijanog dijela Af', w: 34, al: 'c' }, { t: 'Bruto obujam grijanog dijela Ve', w: 34, al: 'c' }], rows: [[f(Z.Ak) + ' m²', f(Z.Af) + ' m²', f(Z.Ve) + ' m³']], boldCol: [0, 1, 2] } });
+/* v3.08: na početku ispisa podaci o građevini (što je upisano) i svijetla visina uz Ak */
+function topInfo() { const I = window.projectInfo || {}, b = qB() || {}, c = []; let et = ''; try { if (b.tip === 'stan') et = qSum(b).replace(/<[^>]+>/g, '').replace(/^Stan:\s*/, ''); } catch (e) { }
+  if (I.adresa) c.push(['Adresa građevine', I.adresa]); const kc = [I.kc, I.ko].filter(Boolean).join(' / '); if (kc) c.push(['k.č. / k.o.', kc]); if (I.god || b.god) c.push(['Godina izgradnje', String(I.god || b.god)]); if (et) c.push(['Etaža stana', et]);
+  const inv = [I.invIme].filter(Boolean).join(''); if (inv) c.push(['Investitor', inv]); return c; }
+function hInfo() { const K = kiData(), cm = v => Math.round(v * 100), mt = c => (c / 100).toFixed(2).replace('.', ','), mj = (K.inc || []).map((F, i) => { const b = S.built && S.built[F.i]; return !!(b && b.out && (b.out.rooms || []).some(r => r.h > 0)); });
+  const hs = K.fl.map(f => cm(f.h)), same = hs.every(v => v === hs[0]), txt = !hs.length ? '–' : same ? mt(hs[0]) + ' m' : K.fl.map(f => f.name + ' ' + mt(cm(f.h))).join(' · ') + ' m'; /* v3.08: u metrima, kako traži KI Expert */
+  return { txt, ok: mj.length ? mj.every(Boolean) : false, same }; }
+function sazPdfBlocks() { const Z = sazData(), f = v => v.toFixed(2).replace('.', ','), dash = '–', TI = topInfo(), HI = hInfo(), bl = [];
+  if (TI.length) bl.push({ h: 'Građevina', blue: true }, { table: { style: 'plavo', size: 11, sizeH: 8.5, cols: TI.map(([t]) => ({ t, w: t === 'Adresa građevine' || t === 'Investitor' ? 30 : t === 'Etaža stana' ? 26 : 18, al: 'c' })), rows: [TI.map(x => x[1])], boldCol: TI.map((x, i) => i) } });
+  bl.push({ h: 'Sažetak površina', blue: true }, { p: 'Zgrada ukupno, sve etaže. Mjere su vanjske, zidovi su neto (bez otvora). Kako je izračunata svaka površina piše u nastavku ispisa.' });
+  bl.push({ table: { style: 'plavo', size: 13, sizeH: 8.5, cols: [{ t: 'Ploština korisne površine Ak', w: 30, al: 'c' }, { t: 'Svijetla visina', w: HI.same ? 20 : 30, al: 'c' }, { t: 'Ploština poda grijanog dijela Af', w: 30, al: 'c' }, { t: 'Bruto obujam grijanog dijela Ve', w: 30, al: 'c' }], rows: [[f(Z.Ak) + ' m²', HI.txt, f(Z.Af) + ' m²', f(Z.Ve) + ' m³']], boldCol: [0, 1, 2, 3] } });
+  if (!HI.ok) bl.push({ p: 'Svijetla visina nije izmjerena (u skici nema natpisa h=) – uzeta je ' + HI.txt + '.' });
   if (Z.walls.length) { const tot = Z.strane.map(st => Z.walls.reduce((a, w) => a + (w.po[st] || 0), 0));
     bl.push({ h: 'Zidovi – neto površine (m²)', blue: true }, { table: { style: 'plavo', cols: [{ t: 'Zid', w: 40 }, ...Z.strane.map(st => ({ t: st, w: 11, al: 'r' })), { t: 'Ukupno', w: 14, al: 'r' }], boldCol: [Z.strane.length + 1], rows: [...Z.walls.map(w => [EC.EL[w.el], ...Z.strane.map(st => w.po[st] ? f(w.po[st]) : dash), f(w.uk)]), ['Ukupno', ...tot.map(v => v ? f(v) : dash), f(Z.walls.reduce((a, w) => a + w.uk, 0))]], bold: [Z.walls.length] } });
     bl.push({ p: 'Zidovi prema grijanom (susjedna grijana zgrada, grijani prostor) nisu u ovoj tablici.' }); }
@@ -463,7 +474,7 @@ function sazPdfBlocks() { const Z = sazData(), f = v => v.toFixed(2).replace('.'
   if (Z.ops.length) { const tn = Z.strane.map(st => Z.ops.reduce((a, o) => a + (o.po[st] || 0), 0)), cat = k => k === 'prozor' || k === 'krovni' ? 'Prozori' : k === 'balkonska' ? 'Balkonska vrata' : 'Vrata', nc = 5 + Z.strane.length + (Z.neg ? 1 : 0), rows = [], grp = []; let lc = '';
     for (const o of Z.ops) { const c0 = cat(o.kind); if (c0 !== lc) { grp.push(rows.length); rows.push([c0, ...Array(nc).fill('')]); lc = c0; } rows.push([o.naziv, EC.OPEN_NAME[o.kind], [...o.mj].join(', '), f(o.Aw), ...Z.strane.map(st => o.po[st] ? String(o.po[st]) : dash), ...(Z.neg ? [o.neg ? String(o.neg) : dash] : []), String(o.n), f(o.Aw * o.n)]); }
     rows.push(['Ukupno', '', '', '', ...tn.map(v => v ? String(v) : dash), ...(Z.neg ? [String(Z.ops.reduce((a, o) => a + o.neg, 0))] : []), String(Z.ops.reduce((a, o) => a + o.n, 0)), f(Z.ops.reduce((a, o) => a + o.Aw * o.n, 0))]);
-    bl.push({ h: 'Otvori (iste površine su u jednom retku)', blue: true }, { table: { style: 'plavo', cols: [{ t: 'Naziv', w: 9 }, { t: 'Vrsta', w: 25 }, { t: 'š × v (cm)', w: 18, al: 'r' }, { t: 'm²/kom', w: 11, al: 'r' }, ...Z.strane.map(st => ({ t: st, w: 6, al: 'r' })), ...(Z.neg ? [{ t: 'Neg.', w: 8, al: 'r' }] : []), { t: 'kom', w: 7, al: 'r' }, { t: 'Ukupno m²', w: 13, al: 'r' }], rows, grp, bold: [rows.length - 1] } });
+    bl.push({ h: 'Otvori (površine unutar ±0,05 m² su u jednom retku)', blue: true }, { table: { style: 'plavo', cols: [{ t: 'Naziv', w: 9 }, { t: 'Vrsta', w: 25 }, { t: 'š × v (cm)', w: 18, al: 'r' }, { t: 'm²/kom', w: 11, al: 'r' }, ...Z.strane.map(st => ({ t: st, w: 6, al: 'r' })), ...(Z.neg ? [{ t: 'Neg.', w: 8, al: 'r' }] : []), { t: 'kom', w: 7, al: 'r' }, { t: 'Ukupno m²', w: 13, al: 'r' }], rows, grp, bold: [rows.length - 1] } });
     bl.push({ p: (Z.neg ? 'Neg. = otvor u zidu prema negrijanom (stubište, garaža, negrijani prostor). ' : '') + 'Mjere otvora su građevinske mjere, u cm.' }); }
   return bl; }
 function sazSheet() { const Z = sazData(), B = v => ({ v, b: true }), rows = [[B('Sažetak površina – zgrada ukupno (vanjske mjere, zidovi neto bez otvora)')], [], [B('Ak m²'), B('Af m²'), B('Ve m³')], [r2(Z.Ak), r2(Z.Af), r2(Z.Ve)], [], [B('Zid'), ...Z.strane.map(B), B('Ukupno m²')]];
@@ -483,8 +494,9 @@ function kiData() {
     const g = og.get(k) || { strana: st, kind: o.kind, w, h, n: 0, okvir: o.okvir, staklo: o.staklo, roleta: o.roleta, fl: new Set() }; g.n += o.n || 1; g.fl.add(F.name); og.set(k, g); }
   const ops = [...og.values()].sort((a, b) => sIdx(a.strana) - sIdx(b.strana) || b.w * b.h - a.w * a.h); ops.forEach(o => { o.Aw = r2(o.w * o.h / 1e4); });
   /* v2.55: ista vrsta i ista površina = isti naziv (o1, o2…) na svim stranama; redom prozori, krovni, balkonska, prema negrijanom, ulazna na kraju */
-  const kOrd = k => { const i = OP_RED.indexOf(k); return i < 0 ? 9 : i; }, gk = o => o.kind + '|' + Math.round(o.Aw * 100), gN = new Map();
-  [...ops].sort((a, b) => kOrd(a.kind) - kOrd(b.kind) || b.Aw - a.Aw).forEach(o => { if (!gN.has(gk(o))) gN.set(gk(o), 'o' + (gN.size + 1)); }); ops.forEach(o => { o.naziv = gN.get(gk(o)); });
+  /* v3.08: ista vrsta i površina unutar ±0,05 m² = isti naziv (od najvećeg prema manjima) */
+  const kOrd = k => { const i = OP_RED.indexOf(k); return i < 0 ? 9 : i; }, OG = [];
+  [...ops].sort((a, b) => kOrd(a.kind) - kOrd(b.kind) || b.Aw - a.Aw).forEach(o => { let g = OG.find(g => g.kind === o.kind && g.a0 - o.Aw <= 0.05 + 1e-9); if (!g) { g = { kind: o.kind, a0: o.Aw, nm: 'o' + (OG.length + 1) }; OG.push(g); } o.naziv = g.nm; });
   // vanjski zidovi po stranama (bruto = duljina × visina, otvori se oduzimaju)
   const walls = {}, other = [], flat = [];
   for (const F of inc) {
@@ -781,8 +793,7 @@ function exportXlsx() {
 }
 function exportPdf() {
   const D = dataTables(), T = D.T, f2 = v => typeof v === 'number' ? (Number.isInteger(v) ? String(v) : v.toFixed(2).replace('.', ',')) : v == null ? '' : String(v);
-  const blocks = [...sazPdfBlocks(), { h: 'Podaci o građevini' }, { table: { cols: [{ t: '', w: 30 }, { t: '', w: 70 }], rows: infoRows() } },
-    ...kiPdfBlocks(),
+  const blocks = [...sazPdfBlocks(), ...kiPdfBlocks(),
     { h: 'Zgrada ukupno' }, { table: { cols: [{ t: 'Veličina', w: 60 }, { t: 'Vrijednost', w: 40, al: 'r' }], rows: [['Bruto obujam grijanog dijela Ve', m3(T.Ve) + ' m³'], ['Ploština korisne površine Ak', m2(T.Ak) + ' m²'], ['Oplošje grijanog dijela A', m2(T.A) + ' m²'], ['Faktor oblika f0 = A/Ve', T.f0.toFixed(3).replace('.', ',') + ' 1/m']] } },
     { h: 'Građevni dijelovi (vanjske mjere, zidovi neto bez otvora)' }, { table: { cols: [{ t: 'Element', w: 50 }, { t: 'Strana', w: 12 }, ...D.inc.map(F => ({ t: F.name, w: 16, al: 'r' })), { t: 'Ukupno m²', w: 18, al: 'r' }], rows: D.per.map(r => r.map(f2)) } },
     { h: 'Otvori zbirno' }, { table: { cols: [{ t: 'Vrsta', w: 40 }, { t: 'Strana', w: 15 }, { t: 'kom', w: 12, al: 'r' }, { t: 'm²', w: 18, al: 'r' }], rows: T.ops.map(o => [EC.OPEN_NAME[o.kind], o.strana, String(o.n), m2(o.A)]) } },
