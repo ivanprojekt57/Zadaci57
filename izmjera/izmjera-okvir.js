@@ -168,7 +168,9 @@ html body.okv.okv-en #terenSjever{display:none!important}`;
     if (!b) { L.classList.remove('okv-open'); return; } if (!L.classList.contains('okv-open') && b.classList.contains('on')) { e.stopPropagation(); e.preventDefault(); L.classList.add('okv-open'); return; } setTimeout(() => L.classList.remove('okv-open'), 0); }, true);
   // ⋯ izbornik: Jaki kontrast ide u Zaslon
   document.addEventListener('click', e => { if (!e.target.closest || !e.target.closest('#ui2MenuBtn')) return; setTimeout(() => { const su = $('ui2Sun'), fs = $('fullscreen'); if (su && fs && fs.parentNode && su.parentNode !== fs.parentNode) fs.parentNode.insertBefore(su, fs.nextSibling); }, 80); }, true);
-  const start = () => { inject(); sync(); setInterval(sync, 700); };
+  /* v3.13: stranica je skrivena (tamna pozadina) dok se ne učita novi izgled – bez bljeska starog plavog izgleda pri otvaranju */
+  const reveal = () => requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.add('okv-rdy')));
+  const start = () => { inject(); sync(); setInterval(sync, 700); reveal(); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   window.IzmjeraOkvir = { sync };
 })();
