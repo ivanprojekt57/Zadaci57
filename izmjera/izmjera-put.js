@@ -292,12 +292,12 @@ html body #putSteps .put-st.done{color:#86efac!important}#putSteps .put-st.done 
 #putOdl .po-fl{display:flex;gap:6px;flex-wrap:wrap;padding:10px 14px 0}#putOdl .po-fl button{min-height:34px;padding:0 12px;border:1.5px solid #c9ced3;border-radius:6px;background:#fff;color:#23292f;font:600 14px "Barlow Semi Condensed",Arial}#putOdl .po-fl button.on{background:#23292f;border-color:#23292f;color:#fff}
 #putOdl .po-sec{display:flex;align-items:center;gap:8px;font:600 12.5px Barlow,Arial;color:#7d868f;padding:12px 14px 4px}#putOdl .po-go{margin-left:auto;font-size:13.5px}
 #putOdl .po-r{display:flex;align-items:center;gap:10px;padding:9px 14px;border-top:1px solid #eceef0}
-#putOdl .po-d{flex:none;width:22px;height:22px;border-radius:50%;border:1.5px solid #ef7d1a;background:#fff1e6;color:#ef7d1a;display:flex;align-items:center;justify-content:center;font:700 13px "Barlow Semi Condensed",Arial}
+#putOdl .po-d{flex:none;width:22px;height:22px;border-radius:50%;border:1.5px solid #c9a56a;background:#f8f0e1;color:#8a6a2e;display:flex;align-items:center;justify-content:center;font:700 13px "Barlow Semi Condensed",Arial}
 #putOdl .po-t{flex:1;min-width:0}#putOdl .po-t b{display:block;font:600 14.5px Barlow,Arial}
-#putOdl .po-b{flex:none;min-height:36px;padding:0 12px;border:1.5px solid #23292f;border-radius:6px;background:#fff;color:#23292f;font:600 14px "Barlow Semi Condensed",Arial}#putOdl .po-b.pri{background:#ef7d1a;border-color:#ef7d1a}
-#putOdl .po-ask{margin:10px 14px 2px;padding:10px 12px;border:1.5px solid #ef7d1a;border-radius:8px;background:#fff7f0}#putOdl .po-ask b{display:block;font:700 15.5px "Barlow Semi Condensed",Arial}#putOdl .po-ask>div{display:flex;gap:8px;margin-top:8px}
-#putOdl .po-note{padding:8px 14px 0;font:500 13px Barlow,Arial;color:#5b646d}#putOdl .po-lk{border:0;background:none;color:#c2560c;font:600 13px Barlow,Arial;text-decoration:underline;padding:0}
-#putOdl .po-c{margin:0;padding:4px 14px 2px 34px;border-top:1px solid #eceef0}#putOdl .po-c li{padding:3px 0;font:500 13.5px Barlow,Arial;color:#3b434b}#putOdl .po-c li::marker{color:#ef7d1a}
+#putOdl .po-b{flex:none;min-height:36px;padding:0 12px;border:1.5px solid #23292f;border-radius:6px;background:#fff;color:#23292f;font:600 14px "Barlow Semi Condensed",Arial}#putOdl .po-b.pri{background:#e2c08a;border-color:#e2c08a}
+#putOdl .po-ask{margin:10px 14px 2px;padding:10px 12px;border:1.5px solid #e2c08a;border-radius:8px;background:#fbf6ec}#putOdl .po-ask b{display:block;font:700 15.5px "Barlow Semi Condensed",Arial}#putOdl .po-ask>div{display:flex;gap:8px;margin-top:8px}
+#putOdl .po-note{padding:8px 14px 0;font:500 13px Barlow,Arial;color:#5b646d}#putOdl .po-lk{border:0;background:none;color:#8a6a2e;font:600 13px Barlow,Arial;text-decoration:underline;padding:0}
+#putOdl .po-c{margin:0;padding:4px 14px 2px 34px;border-top:1px solid #eceef0}#putOdl .po-c li{padding:3px 0;font:500 13.5px Barlow,Arial;color:#3b434b}#putOdl .po-c li::marker{color:#e2c08a}
 #putOdl .po-ok{margin:12px 14px;padding:10px 12px;border-radius:8px;background:#e3f6f8;color:#14808c;font:600 14px Barlow,Arial}
 #putOdl>:last-child{margin-bottom:10px}
 body.sun #putSteps .put-st{color:#17457f!important;background:#fff!important;border-color:#b8cde5!important}
