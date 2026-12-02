@@ -42,7 +42,8 @@ body.cmp main .z{min-height:0!important;margin:0 0 2px!important;padding:2px 8px
 .wr{margin:6px 4px}.wr h2{font:800 20px Arial;margin:6px 4px 2px;color:var(--tx)}.wr .sb{color:var(--mut);font-size:13px;margin:0 4px 12px}.wn{display:flex;gap:8px;margin:0 0 14px}.wn div{flex:1;background:var(--card);border-radius:14px;padding:10px 8px;text-align:center;box-shadow:var(--sh)}.wn b{display:block;font:800 26px Arial;color:var(--ac)}.wn span{font-size:12px;color:var(--mut)}.wn .w b{color:#b45309}.wn .p b{color:var(--red)}
 .wc{background:var(--card);border-radius:14px;padding:6px 12px 8px;margin:0 0 12px;box-shadow:var(--sh)}.wc h3{font:800 13px Arial;color:var(--mut);margin:8px 0 4px}.wl{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--line);font-size:14px}.wc h3+.wl{border-top:0}.wl .d{width:40px;flex:none;color:var(--mut);font-size:12px;font-weight:700}.wl .t{flex:1;min-width:0;cursor:pointer}.wl .t small{display:block;color:var(--ac);font-weight:700;font-size:12px}.wl button,.wl a{border:0;border-radius:9px;background:#e3f1f5;color:var(--ac);font:700 12px Arial;padding:6px 9px;text-decoration:none}.wl.mo{color:var(--mut);font-size:13px;cursor:pointer}.ok{color:#15803d;font-weight:800}
 #msg{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#0f2a4a;color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;display:none;z-index:20}
-.empty{color:var(--mut);text-align:center;margin:30px 0}.lnk{display:block;text-align:center;color:var(--mut);font-size:13px;margin:24px 0}
+.empty{color:var(--mut);text-align:center;margin:30px 0}
+.lat{display:block;margin:14px auto;min-height:44px;padding:0 18px;border:1.5px solid #c9ced3;border-radius:8px;background:#fff;color:#23292f;font:600 16px 'Barlow Semi Condensed',Barlow,Arial,sans-serif;cursor:pointer}.lnk{display:block;text-align:center;color:var(--mut);font-size:13px;margin:24px 0}
 /* v3.1: vremenska crta */
 main .z{background:transparent;box-shadow:none;border-radius:0;margin:0;padding:8px 6px 12px 0;position:relative}
 main .z .tx{background:var(--card);border-radius:12px;padding:9px 11px;box-shadow:0 1px 2px rgba(15,42,74,.07);margin-left:6px}
@@ -630,8 +631,15 @@ function renderTj() { const P = {}; (S.proj || []).forEach(p => P[p.b] = p); PJ 
     if (U.length <= 3) h += U.map(x => '<div class="di" onclick="openEd(\'' + x.id + '\')"><i>·</i>' + (ZV[x.v] || ZV.ostalo)[0] + ' ' + esc(x.t) + (x.k && x.k.length ? ' · ' + x.k.filter(k => k.done).length + '/' + x.k.length : '') + '</div>').join('');
     else h += '<div class="di" onclick="' + (i === 0 ? 'setView(\'dan\')' : '') + '"><i>·</i>+ ' + U.length + ' zadataka bez sata</div>';
     h += '</div>'; }
-  const later = op.filter(x => x.d && x.d > addD(6)).length; if (later) h += '<p class="empty" style="margin:14px 0">Kasnije još ' + later + ' zadataka</p>';
+  /* v18: „Kasnije još N” se otvara – zadaci poslije ovog tjedna, po danima */
+  const LT = op.filter(x => x.d && x.d > addD(6)).sort((a, b) => a.d.localeCompare(b.d) || (a.h || '99').localeCompare(b.h || '99'));
+  if (LT.length) { h += '<button type="button" class="lat" onclick="tjLat=!tjLat;render()">' + (tjLat ? 'Sakrij kasnije ▴' : 'Kasnije još ' + LT.length + ' ' + zW(LT.length) + ' ▾') + '</button>';
+    if (tjLat) { const G = {}; LT.forEach(x => (G[x.d] = G[x.d] || []).push(x));
+      Object.keys(G).sort().forEach(d => { const dd = new Date(d + 'T12:00:00'), nm = ['Ned', 'Pon', 'Uto', 'Sri', 'Čet', 'Pet', 'Sub'][dd.getDay()] + ' ' + dd.getDate() + '.' + (dd.getMonth() + 1) + '.' + (dd.getFullYear() !== new Date().getFullYear() ? dd.getFullYear() + '.' : '');
+        h += '<div class="day"><h4>' + nm + ' <span>' + G[d].length + '</span></h4>' + G[d].map(x => '<div class="di" onclick="openEd(\'' + x.id + '\')"><i>' + (x.h && !x.w ? x.h : '·') + '</i>' + (x.w ? '⏳ Provjeri: ' : (ZV[x.v] || ZV.ostalo)[0] + ' ') + esc(x.t) + (x.k && x.k.length ? ' · ' + x.k.filter(k => k.done).length + '/' + x.k.length : '') + '</div>').join('') + '</div>'; }); } }
   document.getElementById('list').innerHTML = h; }
+let tjLat = false;
+const zW = n => n % 10 === 1 && n % 100 !== 11 ? 'zadatak' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'zadatka' : 'zadataka';
 /* --- Projekti --- */
 function renderPr() { const P = {}; (S.proj || []).forEach(p => P[p.b] = p); PJ = P; const op = (S.tasks || []).filter(x => !x.done), cnt = {}; op.forEach(x => { const k = x.b || '_'; cnt[k] = (cnt[k] || 0) + 1; });
   if (!document.body.classList.contains('desk')) { if (!(selP && P[selP])) { selP = null; setView('dan'); return; } document.getElementById('list').innerHTML = '<div class="pk-back"><a href="#" onclick="event.preventDefault();selP=null;setView(\'dan\')">‹ Natrag na zadatke</a></div>' + pCard(P[selP], op); return; }
