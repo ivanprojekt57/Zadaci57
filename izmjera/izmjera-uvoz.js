@@ -208,8 +208,20 @@ function blocks(ops) {
     const id = 'b' + Date.now().toString(36) + (n++).toString(36), B = { id, t: o.t, c: { x: Math.round(o.p.x * 10) / 10, y: Math.round(o.p.y * 10) / 10 }, dv: W0.dv, nv: W0.nv, E: W0.E, e0: W0.e0, e1: W0.e1, sw: W0.side, ls: -W0.side, hg: 0, w: Math.round(o.w), s, uv: 1 };
     if (o.t === 'vrata' && o.dr) { const c = B.c, h = o.dr.hp, q = o.dr.sp; B.hg = (h.x - c.x) * B.dv.x + (h.y - c.y) * B.dv.y > 0 ? 1 : 0; const sd = (q.x - c.x) * B.nv.x + (q.y - c.y) * B.nv.y; if (Math.abs(sd) > 0.5) { B.sw = Math.sign(sd); B.ls = -B.sw; } }
     if (o.t === 'vrata' && !o.dr) B.bk = true; /* razmak bez luka = otvor bez krila */
+    if (o.bk) B.bk = true; B.uvNac = 1;
     try { T.blkBuild(B, false); } catch (e) { n--; } }
+  try { if (S && S.kote !== false) blockOd(); } catch (e) { }
   try { app.save(); app.redraw(); } catch (e) { } return n;
+}
+/* udaljenost otvora od ugla iz nacrta (od lica poprečnog zida do ruba otvora, bliži ugao) */
+function blockOd() {
+  const T = TR(), TC = window.IzmjeraTlocrtCore; if (!T || !T.blkCorner || !TC) return; const m = T.geoM(); if (!m) return; const th = m.theta || 0, f = app.currentFloor(), WT = (T.tl ? T.tl(f).wallT : {}) || {};
+  const Ms = app.items().filter(o => o.blk && o.blk.main && o.blk.uvNac && !(typeof o.blk.od === 'number'));
+  for (const M of Ms) { const B = Object.assign({}, M.blk); delete B.main; delete B.v; delete B.dW; const W = (B.w || 0) * K; if (!(W > 0)) continue; let best = null;
+    for (const sd of [-1, 1]) { let P; try { P = T.blkCorner(B, sd, 0); } catch (e) { P = null; } if (!P) continue; const ed = { x: B.c.x + B.dv.x * sd * W / 2, y: B.c.y + B.dv.y * sd * W / 2 }, d = ((P.x - ed.x) * B.dv.x + (P.y - ed.y) * B.dv.y) * sd; if (!(d > -1)) continue;
+      /* debljina poprečnog zida u tom uglu */ const q = TC.rotP(P, -th), o = Math.abs(TC.rotP(B.dv, -th).x) > 0.7 ? 'H' : 'V', uc = o === 'H' ? q.x : q.y; let t = 0; for (const x of m.walls) { if (x.view || x.o === o || Math.abs(x.c - uc) > 1.5 * m.E) continue; const k = TC.wallKey(x); if (WT[k]) { t = WT[k]; break; } }
+      const od = Math.round(d / K - t / 2); if (od >= 0 && od < 2000 && (!best || od < best.od)) best = { od, sd, P }; }
+    if (!best) continue; B.od = best.od; B.end = best.sd; B.odNac = best.od; B.odP = { x: Math.round(best.P.x * 10) / 10, y: Math.round(best.P.y * 10) / 10 }; try { T.blkBuild(B, false); } catch (e) { } }
 }
 
 /* ================= kote iz nacrta na terenu ================= */
@@ -217,13 +229,20 @@ const isNac = o => o && o.type === 'text' && o.layer === 'kote' && o.nac != null
 const num = t => { const v = parseFloat(String(t).replace(',', '.').replace(/[^\d.\-]/g, '')); return Number.isFinite(v) ? v : null; };
 function stOf(o) { const v = num(o.text); if (!o.chk && String(o.text) === String(o.nac)) return 'n'; if (v == null) return 'n'; return Math.abs(v - o.nac) <= TOL ? 'ok' : 'raz'; }
 function colorOf(o) { const s = stOf(o); return s === 'n' ? '#8a929a' : s === 'ok' ? '#0000ff' : '#c2570c'; }
-function unchecked() { const out = []; try { const f = app.currentFloor(); for (const o of f.items || []) if (isNac(o) && stOf(o) === 'n') { const fk = (o.fs || 18) / 18, w = String(o.text).length * 10 * fk; out.push({ t: (o.room || 'Kota') + (o.smj ? ' – ' + o.smj : ''), sub: 'iz nacrta ' + o.nac + ' – nije provjereno', p: o.dir === 'V' ? { x: o.x + w / 2, y: o.y - 7 * fk } : { x: o.x + w / 2, y: o.y - 7 * fk }, o }); } } catch (e) { } return out; }
+function blkUnchecked(o) { return o && o.blk && o.blk.main && o.blk.uvNac && !o.blk.uvChk; }
+function unchecked() { const out = []; try { const f = app.currentFloor(); let hNeed = true; try { hNeed = TR().hRule().need; } catch (e) { }
+    for (const o of f.items || []) if (blkUnchecked(o)) { const B = o.blk; if (hNeed && !(B.h > 0)) continue; /* ionako ga se otvara zbog visine */ out.push({ t: (B.t === 'vrata' ? 'Vrata ' : 'Prozor ') + (B.w || ''), sub: 'iz nacrta – provjeri širinu' + (typeof B.od === 'number' ? ' i od ugla ' + B.od : ''), p: { x: B.c.x, y: B.c.y }, o }); }
+    for (const o of f.items || []) if (isNac(o) && stOf(o) === 'n') { const fk = (o.fs || 18) / 18, w = String(o.text).length * 10 * fk; out.push({ t: (o.room || 'Kota') + (o.smj ? ' – ' + o.smj : ''), sub: 'iz nacrta ' + o.nac + ' – nije provjereno', p: o.dir === 'V' ? { x: o.x + w / 2, y: o.y - 7 * fk } : { x: o.x + w / 2, y: o.y - 7 * fk }, o }); } } catch (e) { } return out; }
 function hookDraw() {
   if (!app.hooks || !app.hooks.draw) return;
   app.hooks.draw.push((ctx, s) => { const f = app.currentFloor(); if (!f) return; const U = f.uvoz;
     // podloga ispod svega
     if (U && U.pod && U.show !== false) { ctx.save(); ctx.globalCompositeOperation = 'destination-over'; ctx.strokeStyle = '#cfd4d9'; ctx.lineWidth = Math.max(0.6, 1.2 / s); ctx.beginPath(); for (const p of U.pod) { ctx.moveTo(p[0], p[1]); ctx.lineTo(p[2], p[3]); } ctx.stroke(); ctx.restore(); }
     if (U && U.img && U.img.m && U.show !== false) { const im = imgCache(U.img); if (im && im.complete && im.naturalWidth) { ctx.save(); ctx.globalCompositeOperation = 'destination-over'; ctx.globalAlpha = U.img.op || 0.35; ctx.transform(...U.img.m); ctx.drawImage(im, 0, 0); ctx.restore(); } }
+    { const un = new Set(); for (const o of f.items || []) if (blkUnchecked(o)) un.add(o.blk.id);
+      if (un.size) for (const o of f.items || []) { if (o.type !== 'text' || !o.blk || !un.has(o.blk.id)) continue; const fk = (o.fs || 18) / 18; ctx.save(); ctx.fillStyle = '#8a929a'; ctx.font = 'bold ' + Math.round(16 * fk) + 'px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        if (o.arch) { const A = o.arch, dx = A.x1 - A.x0, dy = A.y1 - A.y0, L = Math.hypot(dx, dy) || 1; ctx.fillText('≈', A.x1 + dx / L * 9 * fk, A.y1 + dy / L * 9 * fk); }
+        else { const w = String(o.text).length * 10 * fk, cx = o.x + w / 2, cy = o.y - 7 * fk; ctx.translate(cx, cy); if (o.dir === 'V') ctx.rotate(-Math.PI / 2); ctx.fillText('≈', -w / 2 - 7 * fk, 0); } ctx.restore(); } }
     for (const o of f.items || []) { if (!isNac(o)) continue; const st = stOf(o), want = colorOf(o); if (o.color !== want) o.color = want; const fk = (o.fs || 18) / 18, w = String(o.text).length * 10 * fk, cx = o.x + w / 2, cy = o.y - 7 * fk;
       ctx.save(); ctx.translate(cx, cy); if (o.dir === 'V') ctx.rotate(-Math.PI / 2); ctx.textBaseline = 'middle';
       if (st === 'n') { ctx.fillStyle = '#8a929a'; ctx.font = (o.fs || 18) + 'px Arial'; ctx.textAlign = 'right'; ctx.fillText('≈', -w / 2 - 1, 0); }

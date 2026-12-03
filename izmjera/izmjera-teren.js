@@ -606,7 +606,7 @@ function blkMenu(id, fresh) {
   d.querySelectorAll('[data-k]').forEach(b => { b.addEventListener('pointerdown', e => e.preventDefault()); b.onclick = () => { const k = b.dataset.k, t = /^[\d,]$/.test(k) || k === '⌫' ? cur : inp; if (k === '⌫') t.value = t.value.slice(0, -1); else t.value += k; t.focus(); cur = t; mark(); }; });
   const parse = () => { const t = inp.value.trim().replace(',', '.'); if (!t) return {}; const m = /^(\d+(?:\.\d+)?)(?:\s*\+\s*(\d+(?:\.\d+)?))?\s*(?:[\/x×*]\s*(\d+(?:\.\d+)?))?(?:\s*p\s*=?\s*(-?\d+(?:\.\d+)?))?$/i.exec(t); if (!m) return null; return { w: m[2] ? Math.round((+m[1] + +m[2]) * 10) / 10 : +m[1], w1: m[2] ? +m[1] : null, h: m[3] ? +m[3] : null, p: m[4] != null ? +m[4] : null }; };
   const apply = (close) => { const r = parse(); if (r === null) { alert('Upiši npr. 120/140 ili 120/140 p=90'); return false; } const od = parseFloat(d.querySelector('#tbOd').value.replace(',', '.'));
-    Object.assign(B, { w: r.w || null, h: r.h || null, p: r.p, od: od >= 0 ? od : null, w1: r.w1 || null }); if (r.w1 && B.t === 'vrata') { B.dvo = true; B.bk = false; B.kl = false; B.gar = false; } if (typeof B.od === 'number' && !B.end) B.end = -1;
+    Object.assign(B, { w: r.w || null, h: r.h || null, p: r.p, od: od >= 0 ? od : null, w1: r.w1 || null }); if (B.uvNac) B.uvChk = 1; /* v3.18: otvor iz nacrta – pregledan na terenu */ if (r.w1 && B.t === 'vrata') { B.dvo = true; B.bk = false; B.kl = false; B.gar = false; } if (typeof B.od === 'number' && !B.end) B.end = -1;
     if (r.w) store.set('izmjera-blk-' + B.t, JSON.stringify({ w: r.w, h: r.h || BLK_DEF[B.t].h, p: r.p, dvo: B.dvo, bk: !!B.bk, kl: !!B.kl, gar: !!B.gar }));
     blkPlaceOd(B);
     blkBuild(B, true); blkWideWarn(B); if (close) d.remove(); return true; };
