@@ -72,7 +72,7 @@ function persist() {
 function ensureDom() {
   if ($('tlWiz')) return;
   const d = document.createElement('div'); d.id = 'tlWiz'; d.hidden = true;
-  d.innerHTML = '<div class="tl-head"><b>Tlocrt → DXF</b><span class="tl-ver">v3.14</span><span id="tlFloor"></span><div class="tl-steps" id="tlSteps"></div><button id="tlClose" class="tl-btn">✕ Zatvori</button></div><div id="tlFlow" hidden style="background:#12305e;padding:6px 12px"></div>' +
+  d.innerHTML = '<div class="tl-head"><b>Tlocrt → DXF</b><span class="tl-ver">v3.15</span><span id="tlFloor"></span><div class="tl-steps" id="tlSteps"></div><button id="tlClose" class="tl-btn">✕ Zatvori</button></div><div id="tlFlow" hidden style="background:#12305e;padding:6px 12px"></div>' +
     '<div class="tl-body"><div class="tl-view"><canvas id="tlCanvas"></canvas><div class="tl-zoom"><button id="tlFit" class="tl-btn" title="Prikaži sve">⤢</button></div><div id="tlWallPop" class="tl-pop" hidden></div></div><div class="tl-panel" id="tlPanel"></div></div>';
   document.body.appendChild(d);
   $('tlClose').onclick = close; $('tlFit').onclick = () => { W.view = null; draw(); };
@@ -517,7 +517,7 @@ function stepResult() {
     '<div class="tl-actions"><button id="tlBack" class="tl-btn">← Kote i zidovi</button></div>' +
     (window.IzmjeraEnergija && (IzmjeraEnergija.isEnerg() || IzmjeraEnergija.isLegal()) ? '<div class="tl-actions"><button class="tl-btn primary" id="tlEnerg">' + IzmjeraEnergija.wizTitle() + '</button></div>' : '') +
     ((W.m.stairs || []).length ? '<p class="tl-note">🪜 Stubište nacrtano rukom: u 📏 Mjeri ga zamijeni blokom (jedan dodir) – tada su mjere i položaj točni.</p>' : '');
-  { let q0 = null; try { q0 = C.nextQuestion(W.m, W.st); } catch (e) { } if (q0) h = '<div style="background:#fff7ed;border:1px solid #fdba74;border-radius:10px;padding:10px;margin-bottom:10px"><b>⚠ Nisu izmjerene sve mjere</b><br><span style="font-size:14px">Npr.: ' + esc(q0.text || '') + ' – što nedostaje, uzeto je iz skice.</span><div class="tl-actions"><button id="tlMjeri" class="tl-btn primary">📏 Otvori Mjeri</button></div></div>' + h; }
+  { let q0 = null; try { q0 = C.nextQuestion(W.m, W.st); } catch (e) { } if (q0) h = '<div class="tl-warn" style="background:#fff7ed;border:1px solid #fdba74;border-radius:10px;padding:10px;margin-bottom:10px"><b>⚠ Nisu izmjerene sve mjere</b><br><span style="font-size:14px">Npr.: ' + esc(q0.text || '') + ' – što nedostaje, uzeto je iz skice.</span><div class="tl-actions"><button id="tlMjeri" class="tl-btn primary">📏 Otvori Mjeri</button></div></div>' + h; }
   h = '<div id="tlBig"><p class="tl-note">Provjeravam zidove…</p></div><div id="tlJog"></div>' + h;
   panel(h); setTimeout(bigSplitUI, 30); setTimeout(jogUI, 40);
   document.querySelectorAll('[data-stair]').forEach(b => b.onclick = () => editStair(b.dataset.stair));

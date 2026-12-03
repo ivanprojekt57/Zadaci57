@@ -49,6 +49,7 @@
   let hsig = '';
   /* v3.11: ikone koraka (strelice) */
   const SIC = { ecpod: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9zM8.5 11h7M8.5 15h5"/>', skica: '<path d="M4 20l4-1 11-11-3-3L5 16l-1 4zM14 6l3 3"/>', mjere: '<path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/>', odlazak: '<path d="M4 7l2 2 3-3M4 15l2 2 3-3M12 8h8M12 16h8"/>', tlocrt: '<rect x="3" y="4" width="18" height="16"/><path d="M11 4v7H3M11 15v5M15 11h6"/>', racun: '<path d="M13 3L5 14h6l-1 7 8-11h-6l1-7z"/>', predaja: '<path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/>', teren: '<path d="M12 21s-7-6.5-7-11a7 7 0 0114 0c0 4.5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>', ured: '<rect x="4" y="3" width="16" height="18" rx="1"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2M11 21v-3h2v3"/>' };
+  Object.assign(SIC, { dl: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>', listovi: '<rect x="7" y="3" width="13" height="16" rx="1"/><path d="M4 7v13a1 1 0 001 1h11"/>', tablica: '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 9h18M3 14h18M9 4v16"/>', dok: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>' }); /* v3.15: ikone u Predaji */
   const sIc = k => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + SIC[k] + '</svg>';
   function renderHeader() {
     const d = $('putSteps'); if (!d) return; const D = done(), n = left(), pv = odlN(), S = steps();
@@ -197,35 +198,35 @@
     let d = $('putPredaja'); if (!d) { d = document.createElement('div'); d.id = 'putPredaja'; document.body.appendChild(d); }
     const th = ($('appTop') && $('appTop').getBoundingClientRect().bottom) || 48; d.style.top = th + 'px';
     open = 'predaja'; hsig = ''; renderHeader(); document.querySelectorAll('.ui2-pop').forEach(x => x.hidden = true);
-    d.innerHTML = '<div class="pp-col" style="flex:1.25"><h2>📄 Predaja</h2><p class="pp-sub">Provjeravam što je gotovo…</p></div>'; setTimeout(() => fillPredaja(d), 30);
+    d.innerHTML = '<div class="pp-col" style="flex:1.25"><h2>Predaja</h2><p class="pp-sub">Provjeravam što je gotovo…</p></div>'; setTimeout(() => fillPredaja(d), 30);
   }
   const VR = () => { const T = (window.IzmjeraPodaci && IzmjeraPodaci.TYPES) || [], v = (window.projectInfo && projectInfo.vrsta) || []; return v.map(k => (T.find(t => t[0] === k) || [, k])[1]).join(', '); };
   async function fillPredaja(d) {
     let info = { ok: false }; try { info = await EN().predajaInfo(); } catch (e) { }
     let P = { lst: [], warn: [] }; try { P = NC().plan(); } catch (e) { P = { lst: [], warn: ['Nacrti se ne mogu složiti: ' + (e.message || e)] }; }
     if (!$('putPredaja')) return; const fs = floors(); const it = (ok, t, sm, btn, act) => '<div class="pp-it"><span class="pp-ok' + (ok ? '' : ' wa') + '">' + (ok ? '✓' : '!') + '</span><b>' + esc(t) + (sm ? '<br><small>' + esc(sm) + '</small>' : '') + '</b>' + (btn ? '<button class="pp-sb" data-act="' + act + '">' + esc(btn) + '</button>' : '') + '</div>';
-    let h = '<div class="pp-col" style="flex:1.25"><h2>📄 Predaja' + (VR() ? ' – ' + esc(VR().toLowerCase()) : '') + '</h2><p class="pp-sub">Sve što ide van na jednom mjestu. Zeleno je gotovo, narančasto treba dovršiti.</p>';
+    let h = '<div class="pp-col" style="flex:1.25"><h2>Predaja' + (VR() ? ' – ' + esc(VR().toLowerCase()) : '') + '</h2><p class="pp-sub">Sve što ide van na jednom mjestu. Kvačica znači gotovo, uskličnik treba dovršiti.</p>';
     const miss = [];
-    h += '<h3>NACRTI (M 1:100)</h3>'; let st = []; try { st = fs.map(f => [f, NC().status(f)]); } catch (e) { }
+    h += '<h3>Nacrti (M 1:100)</h3>'; let st = []; try { st = fs.map(f => [f, NC().status(f)]); } catch (e) { }
     for (const [f, s] of st) if (s !== 'ok') { h += it(false, 'Tlocrt – ' + (f.name || 'etaža'), s === 'chg' ? 'mijenjan nakon što je označen gotovim' : 'nije označen kao gotov (korak Tlocrt)', 'Otvori', 'tl'); miss.push('tlocrt ' + (f.name || '')); }
     for (const x of P.lst) h += it(true, x.no + ' ' + x.name, x.fmt + ' · ' + x.sc, '', '');
     for (const w of P.warn || []) { h += it(false, w, '', isLeg() ? 'Otvori' : '', 'racun'); miss.push(w); }
     if (!P.lst.length && !(P.warn || []).length) h += it(false, 'Nema listova', 'nacrtaj i izmjeri tlocrt', '', '');
     if (info.leg) { const L = info.leg;
-      h += '<h3>IZRAČUN</h3>' + (L.calc ? it(true, 'GBP i obujam', 'izračunato', 'Otvori', 'gbp') : (miss.push('GBP i obujam'), it(false, 'GBP i obujam', L.err || 'nije izračunato', 'Otvori', 'gbp')));
-      h += '<h3>PRILOZI</h3>' + (L.kp ? it(true, 'Kopija katastarskog plana', 'odabrana', 'Promijeni', 'gbp') : (miss.push('kopija plana'), it(false, 'Kopija katastarskog plana', 'nije odabrana (PDF ili slika)', 'Odaberi', 'gbp'))) +
+      h += '<h3>Izračun</h3>' + (L.calc ? it(true, 'GBP i obujam', 'izračunato', 'Otvori', 'gbp') : (miss.push('GBP i obujam'), it(false, 'GBP i obujam', L.err || 'nije izračunato', 'Otvori', 'gbp')));
+      h += '<h3>Prilozi</h3>' + (L.kp ? it(true, 'Kopija katastarskog plana', 'odabrana', 'Promijeni', 'gbp') : (miss.push('kopija plana'), it(false, 'Kopija katastarskog plana', 'nije odabrana (PDF ili slika)', 'Odaberi', 'gbp'))) +
         (L.dgu ? it(true, 'Uvjerenje DGU', L.dgu + ' str.', 'Promijeni', 'gbp') : (miss.push('uvjerenje DGU'), it(false, 'Uvjerenje DGU', 'nije odabrano (PDF ili slika)', 'Odaberi', 'gbp'))) +
         it(L.foto > 0, 'Fotografije', L.foto ? L.foto + ' dodanih, redom u okvire' : 'nema dodanih (idu i fotografije sa skice)', 'Uredi', 'gbp');
-      h += '<h3>DOKUMENTI</h3>' + (L.tplS ? it(true, 'Snimka izvedenog stanja', 'tvoj Excel predložak', '', '') : (miss.push('predložak snimke'), it(false, 'Snimka izvedenog stanja', 'učitaj svoj Excel predložak', 'Učitaj', 'gbp'))) +
+      h += '<h3>Dokumenti</h3>' + (L.tplS ? it(true, 'Snimka izvedenog stanja', 'tvoj Excel predložak', '', '') : (miss.push('predložak snimke'), it(false, 'Snimka izvedenog stanja', 'učitaj svoj Excel predložak', 'Učitaj', 'gbp'))) +
         (L.tplI ? it(true, 'Izjava statičara', 'tvoj Word predložak', '', '') : (miss.push('predložak izjave'), it(false, 'Izjava statičara', 'učitaj svoj Word predložak', 'Učitaj', 'gbp'))); }
-    if (info.en) { const E = info.en; let nl = ''; try { nl = EN().northLbl(); } catch (e) { } if (!nl) miss.push('sjever'); h += '<h3>ENERGETSKI CERTIFIKAT</h3>' + it(!!nl, 'Sjever', nl ? 'gornji zid gleda prema ' + nl : 'nije postavljen – pročelja i prozori nemaju strane svijeta', nl ? 'Promijeni' : '🧭 Postavi', 'sjever') + it(E.tables, 'Površine za KI Expert', E.tables ? 'Excel i PDF' : 'proračun nije složen', 'Otvori', 'racun') + (E.tpl ? it(true, 'Izvješće', 'tvoj Excel predložak', 'Otvori', 'izv') : it(false, 'Izvješće', 'učitaj Excel predložak izvješća (nije obavezno za ZIP)', 'Otvori', 'izv')); if (!E.tables) miss.push('proračun'); }
-    if (!info.leg && !info.en) { const rs = povRows(); h += '<h3>POVRŠINE PROSTORIJA</h3>' + (rs.length ? rs.filter(r => r.tot).map(r => it(true, r.f, r.n + ' prostorija · ' + fmt2(r.tot) + ' m²', '', '')).join('') : it(false, 'Površine', 'tlocrt još nije izrađen', '', '')); }
-    h += '</div><div class="pp-col" style="flex:1"><h2 style="display:flex;align-items:center;gap:8px">Izvoz<span style="flex:1"></span><button class="pp-x" title="Zatvori">✕ Zatvori</button></h2><button class="pp-big" id="ppZip">⬇ Sve za predaju (ZIP)<small>' + esc(zipName()) + ' – ' + esc(zipList()) + '</small></button><div id="ppMsg"></div>' +
-      '<button class="pp-big sec" data-act="nacrti">📐 Nacrti – PDF / DXF<small>pregled listova, odabir i izvoz pojedinačno</small></button>' +
-      (info.leg ? '<button class="pp-big sec" data-act="snimka">📊 Snimka izvedenog stanja (Excel)</button><button class="pp-big sec" data-act="izjava">📝 Izjava statičara (Word)</button>' : '') +
-      (info.en ? '<button class="pp-big sec" data-act="izvR">📊 Izvješće (Excel)</button>' : '') +
-      (!info.leg && !info.en ? '<button class="pp-big sec" data-act="pov">📊 Površine prostorija (Excel)</button>' : '') +
-      '<button class="pp-big sec" data-act="skAll">🖊 Skica – PDF (sve etaže)<small>skica sa slojevima, kako je nacrtana</small></button><button class="pp-big sec" data-act="skOne">🖊 Skica – PDF (ova etaža)</button>' +
+    if (info.en) { const E = info.en; let nl = ''; try { nl = EN().northLbl(); } catch (e) { } if (!nl) miss.push('sjever'); h += '<h3>Energetski certifikat</h3>' + it(!!nl, 'Sjever', nl ? 'gornji zid gleda prema ' + nl : 'nije postavljen – pročelja i prozori nemaju strane svijeta', nl ? 'Promijeni' : '🧭 Postavi', 'sjever') + it(E.tables, 'Površine za KI Expert', E.tables ? 'Excel i PDF' : 'proračun nije složen', 'Otvori', 'racun') + (E.tpl ? it(true, 'Izvješće', 'tvoj Excel predložak', 'Otvori', 'izv') : it(false, 'Izvješće', 'učitaj Excel predložak izvješća (nije obavezno za ZIP)', 'Otvori', 'izv')); if (!E.tables) miss.push('proračun'); }
+    if (!info.leg && !info.en) { const rs = povRows(); h += '<h3>Površine prostorija</h3>' + (rs.length ? rs.filter(r => r.tot).map(r => it(true, r.f, r.n + ' prostorija · ' + fmt2(r.tot) + ' m²', '', '')).join('') : it(false, 'Površine', 'tlocrt još nije izrađen', '', '')); }
+    h += '</div><div class="pp-col" style="flex:1"><h2 style="display:flex;align-items:center;gap:8px">Izvoz<span style="flex:1"></span><button class="pp-x" title="Zatvori">✕ Zatvori</button></h2><button class="pp-big" id="ppZip">' + sIc('dl') + '<span>Sve za predaju (ZIP)</span><small>' + esc(zipName()) + ' – ' + esc(zipList()) + '</small></button><div id="ppMsg"></div>' +
+      '<button class="pp-big sec" data-act="nacrti">' + sIc('listovi') + '<span>Nacrti – PDF / DXF</span><small>pregled listova, odabir i izvoz pojedinačno</small></button>' +
+      (info.leg ? '<button class="pp-big sec" data-act="snimka">' + sIc('tablica') + '<span>Snimka izvedenog stanja (Excel)</span></button><button class="pp-big sec" data-act="izjava">' + sIc('dok') + '<span>Izjava statičara (Word)</span></button>' : '') +
+      (info.en ? '<button class="pp-big sec" data-act="izvR">' + sIc('tablica') + '<span>Izvješće (Excel)</span></button>' : '') +
+      (!info.leg && !info.en ? '<button class="pp-big sec" data-act="pov">' + sIc('tablica') + '<span>Površine prostorija (Excel)</span></button>' : '') +
+      '<button class="pp-big sec" data-act="skAll">' + sIc('skica') + '<span>Skica – PDF (sve etaže)</span><small>skica sa slojevima, kako je nacrtana</small></button><button class="pp-big sec" data-act="skOne">' + sIc('skica') + '<span>Skica – PDF (ova etaža)</span></button>' +
       (miss.length ? '<div class="pp-warn"><b>Prije predaje:</b> nedostaje ' + esc(miss.slice(0, 6).join(', ')) + (miss.length > 6 ? '…' : '') + '. ZIP se može složiti i ovako – složi se ono što je spremno.</div>' : '<div class="pp-okbox">✓ Sve je spremno za predaju.</div>') + '</div>';
     d.innerHTML = h;
     d.querySelector('.pp-x').onclick = () => closePredaja();

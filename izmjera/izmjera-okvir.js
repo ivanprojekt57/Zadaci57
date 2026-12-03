@@ -129,7 +129,93 @@ html body.okv #homeContinue{background:${INK}!important;background-image:none!im
 html body.okv .it-now{background:#f8f0e1!important;border-color:#f8f0e1!important}html body.okv .it-now small{color:#8a6a2e!important}html body.okv .it-now .b button{border-color:${INK}!important;color:${INK}!important}html body.okv .it-now .b button.p{background:${OR}!important;border-color:${OR}!important;color:${INK}!important}
 html body.okv #homeSide .hv2-file,html body.okv #homeSide .hv2-file span{color:#e6e9ec!important}html body.okv #homeSide .hv2-file small{color:${MU}!important}
 /* duplikati */
-html body.okv.okv-en #terenSjever{display:none!important}`;
+html body.okv.okv-en #terenSjever{display:none!important}
+/* v3.15 – U uredu (Tlocrt, Energetika / Pročelja, Nacrti, Predaja) u tinti i pijesku */
+html body.okv :is(#tlWiz,#enWiz,#nfWiz){background:#f4f4f2!important;color:#23292f!important;font-family:Barlow,Arial,sans-serif!important}
+html body.okv :is(#tlWiz,#enWiz,#nfWiz) :is(button,input,select,textarea){font-family:inherit}
+html body.okv :is(#tlWiz,#enWiz,#nfWiz) .tl-head{background:#23292f!important;min-height:56px!important;padding:8px 12px!important;gap:12px!important}
+html body.okv :is(#tlWiz,#enWiz,#nfWiz) .tl-head>b{display:inline-flex!important;align-items:center;gap:9px;font:700 21px "Barlow Semi Condensed",Arial!important;color:#fff!important;letter-spacing:0!important}
+html body.okv :is(#tlWiz,#enWiz,#nfWiz) .tl-head>b svg{width:22px;height:22px;flex:none;color:#8ee3ec}
+html body.okv :is(#tlWiz,#enWiz,#nfWiz) .tl-head .tl-ver{background:#383f46!important;color:#a3abb3!important;font:600 12px "Barlow Semi Condensed",Arial!important;border-radius:4px!important;padding:2px 6px!important}
+html body.okv :is(#tlFloor,#enProj,#nfProj){color:#a3abb3!important;font:500 14.5px Barlow,Arial!important}
+html body.okv :is(#tlWiz,#enWiz,#nfWiz) .tl-head .tl-btn{background:transparent!important;border:1.5px solid #4a535c!important;color:#eceef0!important;border-radius:5px!important;min-height:38px!important;padding:0 14px!important;font:600 15.5px "Barlow Semi Condensed",Arial!important;box-shadow:none!important}
+html body.okv :is(#tlWiz,#enWiz) .tl-steps{gap:0!important;align-items:center!important;row-gap:4px!important}
+html body.okv :is(#tlWiz,#enWiz) .tl-steps span{display:inline-flex!important;align-items:center;height:38px;box-sizing:border-box;margin:0 0 0 -10px!important;padding:0 17px 0 26px!important;border-radius:0!important;background:#383f46!important;color:#c9ced3!important;font:600 15.5px "Barlow Semi Condensed",Arial!important;white-space:nowrap;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 50%,calc(100% - 14px) 100%,0 100%,14px 50%)}
+html body.okv :is(#tlWiz,#enWiz) .tl-steps span:first-child{margin-left:0!important;padding-left:15px!important;border-radius:5px 0 0 5px!important;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 50%,calc(100% - 14px) 100%,0 100%)}
+html body.okv :is(#tlWiz,#enWiz) .tl-steps span.on{background:#e2c08a!important;color:#23292f!important;font-weight:700!important}
+html body.okv :is(#tlWiz,#enWiz) .tl-steps span.done{color:#8ee3ec!important}
+html body.okv :is(#tlWiz,#enWiz) .tl-steps span.done::before{content:"✓";margin-right:6px}
+@media (hover:hover){html body.okv #enWiz .tl-steps span:not(.on):hover{background:#434b53!important}}
+html body.okv :is(#tlWiz,#enWiz) .tl-steps:has(span:nth-child(8)){order:5;flex-basis:100%;margin-left:0!important}
+html body.okv :is(#tlWiz,#enWiz) .tl-head:has(.tl-steps span:nth-child(8))>.tl-btn:last-child{margin-left:auto}
+@media (max-width:1000px){html body.okv :is(#tlWiz,#enWiz) .tl-steps{order:5;flex-basis:100%;margin-left:0!important}html body.okv :is(#tlWiz,#enWiz) .tl-head>.tl-btn:last-child{margin-left:auto}
+html body.okv :is(#tlWiz,#enWiz) .tl-steps:has(span:nth-child(8)){gap:5px!important}html body.okv :is(#tlWiz,#enWiz) .tl-steps:has(span:nth-child(8)) span{clip-path:none!important;margin:0!important;padding:0 11px!important;border-radius:5px!important;height:36px}}
+html body.okv :is(#tlWiz,#enWiz,#nfWiz) :is(#tlFlow,#enFlow,#nfFlow){background:#23292f!important;padding:0 12px 10px!important}
+html body.okv :is(#tlWiz,#enWiz,#nfWiz) :is(#tlFlow,#enFlow,#nfFlow) .tl-btn{background:transparent!important;border:1.5px solid #4a535c!important;color:#eceef0!important;border-radius:5px!important;min-height:40px!important;padding:0 14px!important;font:600 16px "Barlow Semi Condensed",Arial!important;box-shadow:none!important}
+html body.okv :is(#tlWiz,#enWiz,#nfWiz) :is(#tlFlow,#enFlow,#nfFlow) .tl-btn.nf-st.on{background:#e2c08a!important;border-color:#e2c08a!important;color:#23292f!important;font-weight:700!important}
+html body.okv :is(#tlWiz,#enWiz,#nfWiz) :is(#tlFlow,#enFlow,#nfFlow) .tl-btn.nf-fl{background:#383f46!important;border-color:#383f46!important}
+html body.okv :is(#tlWiz,#enWiz,#nfWiz) :is(#tlFlow,#enFlow,#nfFlow) .tl-btn.nf-fl.on{background:#f1f2f0!important;border-color:#f1f2f0!important;color:#23292f!important;font-weight:700!important}
+html body.okv :is(#tlWiz,#enWiz,#nfWiz) :is(#tlFlow,#enFlow,#nfFlow) .nf-ok{color:#86d9a0!important}html body.okv :is(#tlWiz,#enWiz,#nfWiz) :is(#tlFlow,#enFlow,#nfFlow) .nf-chg{color:#f0b45a!important}
+html body.okv :is(#tlWiz,#enWiz,#nfWiz) :is(#tlFlow,#enFlow,#nfFlow) .nf-wip{color:#8ee3ec!important}html body.okv :is(#tlWiz,#enWiz,#nfWiz) :is(#tlFlow,#enFlow,#nfFlow) .nf-new{color:#a3abb3!important}
+html body.okv :is(#tlWiz,#enWiz,#nfWiz) :is(#tlFlow,#enFlow,#nfFlow) .nf-fl.on .nf-ok{color:#15803d!important}html body.okv :is(#tlWiz,#enWiz,#nfWiz) :is(#tlFlow,#enFlow,#nfFlow) .nf-fl.on .nf-chg{color:#b45309!important}
+html body.okv :is(#tlWiz,#enWiz,#nfWiz) :is(#tlFlow,#enFlow,#nfFlow) .nf-fl.on .nf-wip{color:#0f7c8c!important}html body.okv :is(#tlWiz,#enWiz,#nfWiz) :is(#tlFlow,#enFlow,#nfFlow) .nf-fl.on .nf-new{color:#69727b!important}
+html body.okv :is(#tlWiz,#enWiz) .tl-view{background:#fff!important;border-right:1px solid #dfe2e5!important}
+html body.okv :is(#tlWiz,#enWiz) .tl-panel{background:#f4f4f2!important;padding:14px 16px 18px!important}
+html body.okv :is(#tlWiz,#enWiz,#nfWiz) h3{font:700 21px "Barlow Semi Condensed",Arial!important;color:#23292f!important;letter-spacing:0!important}
+html body.okv :is(#tlWiz,#enWiz,#nfWiz) .tl-panel h3{margin:4px 0 6px!important}
+html body.okv :is(#tlWiz,#enWiz,#nfWiz) hr{border:0!important;border-top:1px solid #dfe2e5!important}
+html body.okv :is(#tlWiz,#enWiz,#nfWiz) .tl-note{color:#5b646d!important;font:500 13.5px/1.4 Barlow,Arial!important}
+html body.okv :is(#tlWiz,#enWiz,#nfWiz) .tl-field{font:600 14.5px Barlow,Arial!important;color:#23292f!important}
+html body.okv :is(#tlWiz,#enWiz,#nfWiz) :is(.tl-field input,.tl-field select,.en-sel,.en-layer input,.en-op-f input,.tl-val){border:1.5px solid #c9ced3!important;border-radius:6px!important;background:#fff!important;color:#23292f!important;font-family:Barlow,Arial!important;font-weight:600!important;box-shadow:none!important}
+html body.okv :is(#tlWiz,#enWiz,#nfWiz) :is(input,select):focus{outline:none!important;border-color:#c9a56a!important;box-shadow:0 0 0 3px rgba(226,192,138,.45)!important}
+html body.okv :is(#tlWiz,#enWiz,#nfWiz) .tl-btn{background:#fff!important;border:1.5px solid #23292f!important;color:#23292f!important;border-radius:6px!important;font:600 16px "Barlow Semi Condensed",Arial!important}
+html body.okv :is(#tlWiz,#enWiz,#nfWiz) .tl-btn:active{background:#fbf6ec!important}
+html body.okv :is(#tlWiz,#enWiz,#nfWiz) .tl-btn.primary{background:#e2c08a!important;border-color:#e2c08a!important;color:#23292f!important;font-weight:700!important}
+html body.okv :is(#tlWiz,#enWiz,#nfWiz) .tl-btn.primary:active{background:#d6b073!important}
+html body.okv #tlPanel:has(#tlFlowDone) .tl-btn.primary:not(#tlFlowDone){background:#fff!important;border-color:#23292f!important;font-weight:600!important}
+html body.okv :is(#tlWiz,#enWiz) .tl-zoom .tl-btn{border-color:#c9ced3!important}
+html body.okv :is(#tlWiz,#enWiz,#nfWiz) .tl-chip{background:#fff!important;border:1.5px solid #c9ced3!important;color:#23292f!important;border-radius:6px!important;font:600 16px "Barlow Semi Condensed",Arial!important}
+html body.okv :is(#tlWiz,#enWiz,#nfWiz) .tl-chip.on{background:#e2c08a!important;border-color:#e2c08a!important;font-weight:700!important}
+html body.okv :is(#tlWiz,#enWiz,#nfWiz) .tl-check{color:#23292f!important;font:600 15px Barlow,Arial!important}
+html body.okv :is(#tlWiz,#enWiz,#nfWiz) input[type=checkbox]{accent-color:#23292f!important}
+html body.okv :is(#tlWiz,#enWiz,#nfWiz) .tl-actions.sticky{background:#f4f4f2!important;border-top:1px solid #dfe2e5!important}
+html body.okv :is(#tlWiz,#enWiz) .tl-row{border-color:#dfe2e5!important;border-radius:8px!important}
+html body.okv :is(#tlWiz,#enWiz) .tl-or{background:#f4f4f2!important;border:1.5px solid #c9ced3!important;color:#23292f!important;border-radius:6px!important}
+html body.okv :is(#tlWiz,#enWiz) .tl-role{color:#69727b!important}
+html body.okv :is(#tlWiz,#enWiz) :is(.tl-big,.tl-warn){background:#fbf6ec!important;border:1.5px solid #e2c08a!important;border-radius:8px!important;color:#23292f!important}
+html body.okv :is(#tlWiz,#enWiz) :is(.tl-big,.tl-warn) .tl-btn.primary{background:#fff!important;border-color:#23292f!important}
+html body.okv :is(#tlWiz,#enWiz) .tl-pdfset .tl-logo img{border-color:#dfe2e5!important}
+html body.okv #enWiz :is(.en-info,.en-det,.en-op,.en-seg){background:#fff!important;border:1px solid #dfe2e5!important;border-radius:8px!important}
+html body.okv #enWiz .en-box{background:#fff!important;border:1.5px solid #dfe2e5!important;border-radius:8px!important}
+html body.okv #enWiz .en-box-h{color:#23292f!important;font:700 17.5px "Barlow Semi Condensed",Arial!important}
+html body.okv #enWiz .en-tab th{background:#f4f4f2!important;color:#5b646d!important;font-weight:600!important}
+html body.okv #enWiz .en-tab :is(th,td){border-bottom-color:#e7e9eb!important}
+html body.okv #enWiz .en-sm{color:#5b646d!important}
+html body.okv #enWiz .en-legend{background:rgba(255,255,255,.94)!important;font:500 12.5px Barlow,Arial!important;color:#23292f}
+html body.okv #nfBody{padding:18px 22px!important}
+html body.okv #nfBody table{background:#fff;box-shadow:0 0 0 1px #dfe2e5;border-radius:8px}
+html body.okv #nfBody tr[style*="475569"]{color:#69727b!important}
+html body.okv #nfBody tr[style*="dbe4f0"]{border-top-color:#e7e9eb!important}
+html body.okv #putPredaja{background:#f1f2f0!important;color:#23292f!important;font:500 15px Barlow,Arial,sans-serif!important}
+html body.okv #putPredaja .pp-col{border:1px solid #dfe2e5!important;border-radius:8px!important;box-shadow:none!important;padding:16px 18px!important}
+html body.okv #putPredaja h2{font:700 23px "Barlow Semi Condensed",Arial!important;color:#23292f!important}
+html body.okv #putPredaja h3{font:600 13.5px Barlow,Arial!important;color:#7d868f!important;letter-spacing:0!important;margin:16px 0 2px!important}
+html body.okv #putPredaja .pp-sub{color:#5b646d!important;font-size:14px!important}
+html body.okv #putPredaja .pp-it{background:none!important;border:0!important;border-top:1px solid #eceef0!important;border-radius:0!important;margin:0!important;padding:9px 2px!important}
+html body.okv #putPredaja .pp-it b{font:600 15px Barlow,Arial!important}
+html body.okv #putPredaja .pp-it small{color:#69727b!important;font:500 13px Barlow,Arial!important}
+html body.okv #putPredaja .pp-ok{width:24px!important;height:24px!important;box-sizing:border-box;background:#e4f2e8!important;color:#1f7a45!important;border:1.5px solid #7cc49a!important;font:700 14px "Barlow Semi Condensed",Arial!important}
+html body.okv #putPredaja .pp-ok.wa{background:#f8f0e1!important;color:#8a6a2e!important;border-color:#c9a56a!important}
+html body.okv #putPredaja .pp-sb{background:#fff!important;border:1.5px solid #23292f!important;color:#23292f!important;border-radius:6px!important;min-height:36px!important;padding:0 12px!important;font:600 14.5px "Barlow Semi Condensed",Arial!important}
+html body.okv #putPredaja .pp-big{display:flex!important;flex-wrap:wrap;align-items:center;column-gap:10px;background:#e2c08a!important;color:#23292f!important;border:1.5px solid #e2c08a!important;border-radius:8px!important;font:700 19px "Barlow Semi Condensed",Arial!important}
+html body.okv #putPredaja .pp-big small{flex-basis:100%;padding-left:31px;color:#5c4718!important;font:500 13px Barlow,Arial!important}
+html body.okv #putPredaja .pp-big svg{width:21px;height:21px;flex:none}
+html body.okv #putPredaja .pp-big.sec{background:#fff!important;border-color:#c9ced3!important;font:600 17px "Barlow Semi Condensed",Arial!important}
+html body.okv #putPredaja .pp-big.sec svg{color:#0f7c8c}
+html body.okv #putPredaja .pp-big.sec small{color:#69727b!important}
+html body.okv #putPredaja .pp-warn{background:#fbf6ec!important;border:1.5px solid #e2c08a!important;color:#23292f!important;border-radius:8px!important}
+html body.okv #putPredaja .pp-okbox{border-radius:8px!important}
+html body.okv #putPredaja .pp-x{background:#fff!important;border:1.5px solid #c9ced3!important;color:#23292f!important;border-radius:6px!important;font:600 15px "Barlow Semi Condensed",Arial!important}`;
   const T0 = b => (b.dataset.t || b.title || '').split(' (')[0];
   let laid = false;
   function inject() { if ($('okvCss')) return; const s = document.createElement('style'); s.id = 'okvCss'; s.textContent = CSS; document.head.appendChild(s); document.body.classList.add('okv'); }
@@ -168,9 +254,16 @@ html body.okv.okv-en #terenSjever{display:none!important}`;
     if (!b) { L.classList.remove('okv-open'); return; } if (!L.classList.contains('okv-open') && b.classList.contains('on')) { e.stopPropagation(); e.preventDefault(); L.classList.add('okv-open'); return; } setTimeout(() => L.classList.remove('okv-open'), 0); }, true);
   // ⋯ izbornik: Jaki kontrast ide u Zaslon
   document.addEventListener('click', e => { if (!e.target.closest || !e.target.closest('#ui2MenuBtn')) return; setTimeout(() => { const su = $('ui2Sun'), fs = $('fullscreen'); if (su && fs && fs.parentNode && su.parentNode !== fs.parentNode) fs.parentNode.insertBefore(su, fs.nextSibling); }, 80); }, true);
+  /* v3.15: u naslovu uredskih ekrana (Tlocrt, Energetika / Pročelja, Nacrti) ikona kao u koracima umjesto emotikona */
+  const HIC = { tlocrt: '<rect x="3" y="4" width="18" height="16"/><path d="M11 4v7H3M11 15v5M15 11h6"/>', racun: '<path d="M13 3L5 14h6l-1 7 8-11h-6l1-7z"/>', kuca: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10M10 20v-6h4v6"/>', nacrti: '<rect x="7" y="3" width="13" height="16" rx="1"/><path d="M4 7v13a1 1 0 001 1h11"/>' }, HEM = { '⚡': 'racun', '🏠': 'kuca', '📐': 'nacrti' }, HDEF = { tlWiz: 'tlocrt', enWiz: 'racun', nfWiz: 'nacrti' };
+  function hdIc(id) { const b = document.querySelector('#' + id + ' .tl-head>b'); if (!b) return; const t = b.textContent; if (b.dataset.okvT === t && b.querySelector('svg')) return;
+    const m = /^(\S+)\s+/.exec(t); let k = HDEF[id], x = t; if (m && HEM[m[1]]) { k = HEM[m[1]]; x = t.slice(m[0].length); }
+    b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + HIC[k] + '</svg>'; b.appendChild(document.createTextNode(x)); b.dataset.okvT = x; }
+  const hdSeen = {};
+  function hdWatch() { for (const id in HDEF) { const w = $(id); if (!w || hdSeen[id] === w) continue; const b = w.querySelector('.tl-head>b'); if (!b) continue; hdSeen[id] = w; hdIc(id); new MutationObserver(() => hdIc(id)).observe(b, { childList: true, characterData: true, subtree: true }); } }
   /* v3.13: stranica je skrivena (tamna pozadina) dok se ne učita novi izgled – bez bljeska starog plavog izgleda pri otvaranju */
   const reveal = () => requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.add('okv-rdy')));
-  const start = () => { inject(); sync(); setInterval(sync, 700); reveal(); };
+  const start = () => { inject(); sync(); setInterval(sync, 700); reveal(); try { new MutationObserver(hdWatch).observe(document.body, { childList: true }); } catch (e) { } hdWatch(); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   window.IzmjeraOkvir = { sync };
 })();
