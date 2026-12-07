@@ -1241,8 +1241,11 @@ function buildConstraints(m, st) {
   }
   for (const o of ops) { const ov = st.openings && st.openings[o.key]; if (ov) { if (ov.type) o.type = ov.type; if (ov.w > 0 && !o.label && !ov.est) o.w = ov.w; if (ov.est) o.est = true; } }
   // odgovori korisnika (razmaci)
+  const findAxisLoose = (ax, s) => { let b = -1, bd = Infinity; m.axes[ax].forEach((a2, i2) => { const d = Math.abs(a2.s - s); if (d < bd) { bd = d; b = i2; } }); return bd <= m.E * 4 ? b : -1; };
   for (const [k, a] of Object.entries(st.answers || {})) {
-    const ax = a.ax, i = findAxis(m, ax, a.si), j = findAxis(m, ax, a.sj); if (i < 0 || j < 0 || i === j) continue;
+    const ax = a.ax; let i = findAxis(m, ax, a.si), j = findAxis(m, ax, a.sj);
+    /* v3.19: nakon novog crtanja/mjerenja linije se malo pomaknu (ponovno prepoznavanje) pa se već potvrđen razmak gubi iz stroge tolerancije – uzmi najbliži zid umjesto da se pitanje opet postavi */
+    if (i < 0) i = findAxisLoose(ax, a.si); if (j < 0) j = findAxisLoose(ax, a.sj); if (i < 0 || j < 0 || i === j) continue;
     const sgn = m.axes[ax][j].s >= m.axes[ax][i].s ? 1 : -1;
     if (a.same || !(a.value > 0)) { cons.push({ ax, i, j, target: 0, value: 0, add: 0, kind: 'same', key: k }); continue; }
     const add = axisT(m, ax, i, st) / 2 + axisT(m, ax, j, st) / 2;
