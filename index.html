@@ -205,6 +205,38 @@ body.desk.pkv main{max-width:none;padding:0 28px 24px}
 .pk-m{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:12.5px;color:var(--mut)}.pk-m .w{color:#92400e}.pk-m .r{color:var(--red);font-weight:700}
 .pk-i{display:flex;gap:14px;margin-top:6px;font-size:15px}.pk-i a{text-decoration:none}.pk-e{color:var(--mut);text-align:center;padding:8px;font-size:13px}
 .pk-back{margin:6px 0 10px}.pk-back a{color:var(--pen);font-weight:700;text-decoration:none}
+.pkl-flt{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin:0 0 12px}
+.pkl-chip{font:600 12.5px Barlow,Arial;border:1.5px solid var(--line);background:#fff;color:var(--tx);border-radius:999px;padding:5px 11px;cursor:pointer}
+.pkl-chip b{font:800 11px Barlow,Arial;background:#eef0f1;color:var(--mut);border-radius:999px;padding:0 6px;margin-left:5px}
+.pkl-chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.pkl-chip.on b{background:rgba(255,255,255,.2);color:#fff}
+.pkl-g{display:flex;align-items:center;gap:8px;margin:16px 2px 6px;font:800 12px Barlow,Arial;letter-spacing:.03em;color:var(--mut);text-transform:uppercase}
+.pkl-g span{background:#eef0f1;color:var(--mut);border-radius:999px;padding:1px 8px;font:800 11px Barlow,Arial}
+.pkl{background:#fff;border:1.5px solid var(--line);border-radius:8px;overflow:hidden}
+.pkl-row{display:flex;align-items:center;gap:14px;padding:11px 14px;border-top:1px solid #eef0f1;position:relative;cursor:pointer}
+.pkl-row:first-child{border-top:0}
+.pkl-row:hover{background:#fafbfb}
+.pkl-row::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px}
+.pkl-row.r::before{background:var(--red)}
+.pkl-row.w::before{background:var(--or)}
+.pkl-row.n::before{background:#d8dde1}
+.pkl-row.on{background:#eef6f7}
+.pkl-main{flex:1;min-width:0}
+.pkl-l1{display:flex;align-items:baseline;gap:8px}
+.pkl-l1 b{font:700 15px Barlow,Arial;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pkl-code{font:700 11.5px Barlow,Arial;color:#9aa1a7}
+.pkl-l2{display:flex;align-items:center;gap:9px;margin-top:3px}
+.pkl-l2 .st{font:600 12.5px Barlow,Arial;color:var(--mut);flex:none;white-space:nowrap}
+.pkl-l2 .bar{flex:1;max-width:200px;height:5px;border-radius:3px;background:#eceeef;overflow:hidden}
+.pkl-l2 .bar i{display:block;height:100%}
+.pkl-l2 .dc{font:700 11.5px Barlow,Arial;color:var(--mut);flex:none;white-space:nowrap}
+.pkl-row.r .pkl-l2 .dc{color:var(--red)}
+.pkl-meta{display:flex;flex-wrap:wrap;gap:2px 10px;font:600 12px Barlow,Arial;color:var(--mut);margin-top:4px}
+.pkl-meta .r{color:var(--red);font-weight:700}
+.pkl-side{flex:none;display:flex;align-items:center;gap:10px}
+.pkl-ic{display:flex;gap:10px;font-size:14px}
+.pkl-ic a{text-decoration:none}
+.pkl-btn{font:700 12.5px Barlow,Arial;border-radius:7px;padding:8px 13px;border:1.5px solid var(--line);background:#fff;color:var(--tx);white-space:nowrap}
 .bc-col.nar .bc-ax{flex-direction:column;gap:6px;padding:10px 2px 12px}.bc-col.nar .bc-ax .b{width:34px;height:34px;font-size:15px}.bc-col.nar .bc-ax .n{writing-mode:vertical-rl;transform:rotate(180deg);font-size:14px}.bc-col.nar .bc-ax .n small{display:none}.bc-col.nar .bc-ax .c{margin:0}
 .bd-dim{position:relative;height:28px;width:calc(100% * 7 / 8);flex:none;margin-top:2px}
 .bd-dim:before{content:'';position:absolute;left:0;right:0;top:14px;border-top:1.5px solid var(--ln)}
@@ -291,7 +323,7 @@ html body .add button{background:#e2c08a!important;border-color:#e2c08a!importan
 body.desk .hd{padding:12px 28px!important;margin-bottom:14px}
 body.desk .hd .add{border-bottom-color:#5b646d!important}
 body.desk .hd .add input{color:#fff!important}body.desk .hd .add input::placeholder{color:#8f98a1}
-.lpb{margin:10px 0 6px;border:1.5px solid #e2c08a;border-radius:6px;background:#fbf6ec;max-width:640px}.lpb .h{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-bottom:1px solid #eadcc0;font:700 15px Barlow,Arial}.lpb .h span{font:700 13px Barlow,Arial;color:#8a6a2e}
+.lpb{margin:10px 0 6px;border:1.5px solid #d9e1e0;border-radius:6px;background:#fff;max-width:640px}.lpb .h{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:#e4e9e9;border-bottom:1px solid #d9e1e0;font:700 15px Barlow,Arial;color:#2d4442}.lpb .h span{font:700 13px Barlow,Arial;color:#4d6260}
 .lpi{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid #f0e6d2;font:500 15px Barlow,Arial}.lpi .t{flex:1;min-width:0}.lpi .t small{display:block;color:var(--mut);font-size:12.5px}.lpi .t small.w{color:#8a6a2e;font-weight:600}
 .lpc{width:22px;height:22px;border-radius:5px;border:2px solid #9aa3ab;flex:none;display:inline-flex;align-items:center;justify-content:center;font:700 13px Barlow,Arial;background:#fff}.lpc.y{background:#0f7c8c;border-color:#0f7c8c;color:#fff}.lpc.w{border-color:#8a6a2e;color:#8a6a2e}
 .lpbt{display:flex;gap:6px;flex:none}.lpbt button,.lpi .seg button{border:1.5px solid var(--ink);background:#fff;color:var(--ink);border-radius:6px;padding:5px 10px;font:700 13px Barlow,Arial;min-height:32px}.lpbt button.p{background:#e2c08a;border-color:#e2c08a}.lpbt button.u{border-color:#c9ced3;color:var(--mut)}
@@ -308,13 +340,17 @@ body.desk .hd .add input{color:#fff!important}body.desk .hd .add input::placehol
 .par i:first-child{clip-path:polygon(0 0,calc(100% - 8px) 0,100% 50%,calc(100% - 8px) 100%,0 100%);margin-left:0;padding-left:7px;border-radius:3px 0 0 3px}.par i.d{background:#cde9ec;color:#0b5f67}.par i.on{background:#e2c08a;color:#23292f;padding-right:11px}
 .par.lg i{height:30px;font-size:14px;padding:0 12px 0 20px;clip-path:polygon(0 0,calc(100% - 11px) 0,100% 50%,calc(100% - 11px) 100%,0 100%,11px 50%);margin-left:-7px;background:#383f46;color:#eceef0}
 .par.lg i:first-child{clip-path:polygon(0 0,calc(100% - 11px) 0,100% 50%,calc(100% - 11px) 100%,0 100%);margin-left:0;padding-left:10px}.par.lg i.d{background:#21484d;color:#8ee3ec}.par.lg i.on{background:#e2c08a;color:#23292f}
-.pc2-g{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px;padding:12px;align-items:start;background:var(--bg)}
+.pc2-now-wrap{padding:12px 12px 0;background:var(--bg)}
+.pc2-g{display:grid;grid-template-columns:minmax(0,.75fr) minmax(0,1.7fr);gap:12px;padding:12px;align-items:start;background:var(--bg)}
 @media (max-width:760px){.pc2-g{grid-template-columns:minmax(0,1fr)}}
 .pc2-c{display:flex;flex-direction:column;gap:10px;min-width:0}.pc2-c .lpb{margin:0;max-width:none}
 .pc2-now{background:#fbf6ec;border:1.5px solid #e2c08a;border-radius:6px;padding:10px 12px}.pc2-now small{font:700 12px Barlow,Arial;color:#8a6a2e;letter-spacing:.03em}.pc2-now b{display:block;font:700 19px Barlow,Arial;margin:2px 0}.pc2-now .m{color:var(--mut);font-size:14px}
 .pc2-now .bts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.pc2-now .bts button{border:1.5px solid var(--ink);background:#fff;color:var(--ink);border-radius:6px;padding:7px 12px;font:700 14px Barlow,Arial}.pc2-now .bts button.p{background:#e2c08a;border-color:#e2c08a}.pc2-now .bts button.q{border-color:#c9ced3;color:var(--mut)}
 .pc2 .bt2{display:flex;gap:6px;flex-wrap:wrap;margin:0}.pc2 .bt2 .iz{font:600 13px Barlow,Arial;color:#0b5f67;background:#cde9ec;border-radius:6px;padding:8px 10px}
 .pc2-box{background:#fff;border:1.5px solid #dfe2e5;border-radius:6px;overflow:hidden}.pc2-box .h{display:flex;align-items:center;gap:8px;padding:8px 12px;font:700 14.5px Barlow,Arial;border-bottom:1px solid #eef0f1}.pc2-box .h a{margin-left:auto;font:600 13px Barlow,Arial;color:var(--mut);text-decoration:none}
+.pc2-zad.pc2-box{border-color:#dfe5dc}.pc2-zad .h{background:#e7ebe3;border-color:#dfe5dc;color:#3d4a37}
+.pc2-zapis.pc2-box{border-color:#dfe3e5}.pc2-zapis .h{background:#eaedef;border-color:#dfe3e5;color:#3c454c}
+.pc2-podaci.pc2-box{background:#f6f6f5;border-color:#e6e6e3}
 .pc2-box .pt{padding:7px 12px;border-top:0;border-bottom:1px solid #f1f2f3}.pc2-box .pt:last-child{border-bottom:0}
 .pc2-log{padding:8px 12px;font:500 13px Barlow,Arial;color:var(--mut);line-height:1.7;display:flex;flex-wrap:wrap;gap:0 12px}.pc2-log b{color:var(--ink);font-weight:600}
 .pc2-kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;padding:8px 12px;font:500 13.5px Barlow,Arial}.pc2-kv span{color:var(--mut)}.pc2-kv b{font-weight:600}
@@ -524,7 +560,7 @@ const TPL = {
 const tKey = it => { const v = it.vrsta || [], v0 = v[0]; if (it.ul === 'Preko partnera') return 'part'; if (v0 === 'nadzor') return 'nadzor'; if (v0 === 'statika' || (it.ul === 'Za drugoga' && v.includes('statika'))) return 'stat'; if (v0 === 'energetski') return 'cert'; if (v0 === 'idejni' || v0 === 'projekt') return 'proj'; if (v0 === 'savjetovanje') return 'sav'; if (v0 === 'procjena') return 'proc'; if (v0 === 'legalizacija' && it.ul !== 'Za drugoga') return 'leg'; return 'ost'; };
 const tMeta = (k, id) => { let L = (TPL[k] || TPL.ost)[2].find(x => x[0] === id); if (!L && /^n/.test(id)) L = TPL.nadzor[2].find(x => x[0] === id.slice(1)); return L ? L[3] : {}; }; /* n… = koraci nadzora dodani projektu */
 function tNew(it, k) { k = k || tKey(it); const vr = (it.vrsta || [])[0], T = { k, cur: '', od: String(it.fod || today()).slice(0, 10), s: (TPL[k] || TPL.ost)[2].map(([id, t, f, m]) => { const s = { id, t, f }; if (m.w) s.w = 1; if (m.op) s.sk = 1; return s; }) };
-  T.s.forEach(s => { if (k === 'ost' && s.id === 'izr' && vr && PSN[vr]) s.t = 'Izrada: ' + PSN[vr][2].toLowerCase(); if (s.id === 'izm' && it.izvor === 'podloge' && tMeta(k, 'izm').alt) { const a = tMeta(k, 'izm').alt; s.a = 1; s.t = a.t; s.w = 1; } }); if (k === 'part') T.pd = [{ t: 'Rješenje DGU' }, { t: 'Podloga od geodeta' }, { t: 'Geodetski snimak (ako treba)' }]; if (k === 'leg') { T.lp = [{ id: 'pdok', t: 'Postojeća dokumentacija' }, { id: 'dgu', t: 'Uvjerenje DGU' }, { id: 'kat', t: 'Katastar' }]; T.pdm = 1; } tAlign(T, it); return T; }
+  T.s.forEach(s => { if (k === 'ost' && s.id === 'izr' && vr && PSN[vr]) s.t = 'Izrada: ' + PSN[vr][2].toLowerCase(); if (s.id === 'izm' && it.izvor === 'podloge' && tMeta(k, 'izm').alt) { const a = tMeta(k, 'izm').alt; s.a = 1; s.t = a.t; s.w = 1; } }); if (k === 'part') T.pd = [{ t: 'Rješenje DGU' }, { t: 'Podloga od geodeta' }, { t: 'Geodetski snimak (ako treba)' }]; if (k === 'leg') { T.lp = [{ id: 'pdok', t: 'Postojeća dokumentacija' }, { id: 'dgu', t: 'Uvjerenje DGU' }, { id: 'kat', t: 'Katastar' }, { id: 'gml', t: 'GML datoteka' }]; T.pdm = 1; } tAlign(T, it); return T; }
 /* v-leg: stara legalizacija (opći tijek) → tijek legalizacije, korak prema fazi */
 function tMig(T, it) { if (T.k !== 'ost' || tKey(it) !== 'leg') return T; const N = tNew(it, 'leg'), M = { izr: 'sis', rad: 'sis', pre: 'pre', rac: 'rc2' }, c = M[T.cur] || T.cur, cs = c && N.s.find(x => x.id === c); if (cs) { N.cur = c; delete cs.sk; } N.od = T.od || N.od; const i = N.s.findIndex(x => x.id === N.cur); N.s.forEach((x, q) => { if (i >= 0 && q < i && !x.sk) x.d = x.d || N.od; }); return N; }
 const lpNm = (x, sh) => x.id === 'dgu' ? (sh ? 'DGU' : 'Uvjerenje DGU') : x.id === 'kat' ? (x.k === 'ne' ? (sh ? 'geodet' : 'Geodetska snimka') : x.k === 'da' ? (sh ? 'katastar' : 'Izvadak iz katastra') : (sh ? 'katastar' : 'Katastar')) : x.id === 'pdok' ? (sh ? 'postojeća dok.' : 'Postojeća dokumentacija') : String(x.t || 'papir');
@@ -626,6 +662,7 @@ const lpNext = x => x.s === 'z' ? 'ok' : x.id === 'kat' && x.k === 'da' ? 'ok' :
 const lpCnt = T => (T.lp || []).filter(x => x.s === 'ok' && !lpNo(x)).length + '/' + (T.lp || []).filter(x => !lpNo(x)).length;
 function lpScope(it) { if (!it || !fZiv(it.status) || fN(it.status) === 'Na čekanju') return null; const T = tOf(it); if (T.k !== 'leg' || !T.lp) return null; const i = T.s.findIndex(x => x.id === T.cur); return i >= T.s.findIndex(x => x.id === 'izm') && i <= T.s.findIndex(x => x.id === 'pre') ? T : null; }
 function lpEnsure() { if (!S || !S.proj || !S.tasks) return; (S.proj || []).forEach(p => { const it = pIt(p); if (!fZiv(it.status)) return; const T = tOf(it); if (T.k !== 'leg' || !T.lp) return; const sc = !!lpScope(it); let tch = 0; if (sc && !T.pdm && !T.lp.some(x => x.id === 'pdok')) { T.pdm = 1; tch = 1; if (T.s.findIndex(x => x.id === T.cur) <= T.s.findIndex(x => x.id === 'sis')) T.lp.unshift({ id: 'pdok', t: 'Postojeća dokumentacija' }); } /* v25: postojeća dokumentacija i u starim legalizacijama */
+    if (sc && !T.lp.some(x => x.id === 'gml')) { tch = 1; const ki = T.lp.findIndex(x => x.id === 'kat'); T.lp.splice(ki >= 0 ? ki + 1 : T.lp.length, 0, { id: 'gml', t: 'GML datoteka' }); } /* v3.19: gml datoteka i u starim legalizacijama */
   T.lp.forEach(x => { const id = 'zl-' + it.id + '-' + x.id, z = S.tasks.find(q => q.id === id && !q.del), kind = x.s === 'z' ? 'w' : 'a', cl = () => { if (z && !z.done) { z.done = true; z.doneAt = Date.now(); z.noAct = true; api('done', { id, on: true }); } };
     if (!sc || x.s === 'ok' || lpNo(x)) { cl(); return; }
     if (z && z.done) { if (z.noAct) return; x.s = lpNext(x); if (x.id === 'pdok' && !x.k) x.k = 'da'; if (x.s === 'z') x.zd = today(); else x.ok = today(); tch = 1; return; } /* kvačica s druge strane (tablet, Google Tasks) */
@@ -638,7 +675,7 @@ function lpSet(iid, k, f, v) { const p = (S.proj || []).find(q => (q.id || q.b) 
   if (f === 's') { if (x.id === 'pdok' && v && x.k !== 'da') x.k = 'da'; x.s = v; if (v === 'z') x.zd = today(); if (v === 'ok') x.ok = today(); if (!v) { delete x.zd; delete x.ok; } if (v !== 'ok') { const z = S.tasks.find(q => q.id === 'zl-' + it.id + '-' + x.id); if (z && z.done) { z.done = false; z.doneAt = 0; delete z.noAct; api('done', { id: z.id, on: false }); } } } else if (f === 'k') { x.k = x.k === v ? '' : v; if (x.id === 'kat' && x.s === 'z' && x.k === 'da') x.s = ''; if (x.id === 'pdok') { if (x.k === 'ne') { x.s = ''; delete x.zd; delete x.ok; } else { const z = S.tasks.find(q => q.id === 'zl-' + it.id + '-' + x.id); if (z && z.done && z.noAct) { z.done = false; z.doneAt = 0; delete z.noAct; api('done', { id: z.id, on: false }); } } } } else if (f === 'del') { if (!confirm('Maknuti „' + lpNm(x) + '” s liste?')) return; T.lp.splice(k, 1); const z = S.tasks.find(q => q.id === 'zl-' + it.id + '-' + x.id); if (z && !z.done) { z.done = true; z.noAct = true; api('done', { id: z.id, on: true }); } }
   const o = lpCek(Object.assign({}, it, { tj: T })); p.tj = T; p.cek = o.cek; p.prov = o.prov; api('faza', { b: p.b, tj: T, korak: tTxt(T), cek: o.cek || '', prov: o.prov || '' }); lpEnsure(); render();
   if (f === 's') msg(v === 'z' ? '⏳ ' + lpNm(x) + ' – provjera za ' + lpDn(x) + ' dana' : v === 'ok' ? '✓ ' + lpNm(x) : '↺ ' + lpNm(x) + ' – treba'); }
-function lpAdd(iid) { const p = (S.proj || []).find(q => (q.id || q.b) === iid); if (!p) return; const n = prompt('Koji papir još treba za zahtjev?', ''); if (!n || !n.trim()) return; const it = pIt(p), T = tOf(it); T.lp = (T.lp || []).concat([{ id: 'x' + Date.now().toString(36), t: n.trim() }]);
+function lpAdd(iid) { const p = (S.proj || []).find(q => (q.id || q.b) === iid); if (!p) return; const n = prompt('Koja stavka još treba za zahtjev?', ''); if (!n || !n.trim()) return; const it = pIt(p), T = tOf(it); T.lp = (T.lp || []).concat([{ id: 'x' + Date.now().toString(36), t: n.trim() }]);
   const o = lpCek(Object.assign({}, it, { tj: T })); p.tj = T; api('faza', { b: p.b, tj: T, korak: tTxt(T), cek: o.cek || '', prov: o.prov || '' }); lpEnsure(); render(); }
 function lpTick(id) { const m = /^zl-(.+)-([a-z0-9]+)$/.exec(id), p = m && (S.proj || []).find(q => (q.id || q.b) === m[1]); if (!p) return false; const it = pIt(p), T = tOf(it), k = (T.lp || []).findIndex(x => x.id === m[2]); if (k < 0) return false; const x = T.lp[k];
   if (x.id === 'kat' && !x.k && x.s !== 'z') { ovAsk('Katastar – ' + fNm(it), 'Je li zgrada upisana u katastar?', [['U katastru – izvadak izvađen', () => { lpSet(it.id, k, 'k', 'da'); lpSet(it.id, k, 's', 'ok'); }, 1], ['Nije upisana – javio sam geodetu', () => { lpSet(it.id, k, 'k', 'ne'); lpSet(it.id, k, 's', 'z'); }]]); return true; }
@@ -661,7 +698,7 @@ function lpBox(it) { const T = tOf(it); if (T.k !== 'leg' || !T.lp || !fZiv(it.s
     const kat = x.id === 'kat' ? '<div class="seg">' + b('k', 'da', 'U katastru', x.k === 'da' ? 'on' : '') + b('k', 'ne', 'Nije upisana – geodet', x.k === 'ne' ? 'on' : '') + '</div>' : x.id === 'pdok' ? '<div class="seg">' + b('k', 'da', 'Treba – nadogradnja / rekonstrukcija', x.k === 'da' ? 'on' : '') + b('k', 'ne', 'Ne treba', x.k === 'ne' ? 'on' : '') + '</div>' : '';
     const bt = lpNo(x) ? '' : s === 'ok' ? b('s', '', '↺', 'u') : (s === '' && !(x.id === 'kat' && x.k === 'da') ? b('s', 'z', 'Zatraženo') : '') + b('s', 'ok', s === 'z' ? 'Stiglo' : 'Imam', 'p');
     return '<div class="lpi' + (lpNo(x) ? ' no' : '') + '"><span class="lpc' + (s === 'ok' ? ' y' : s === 'z' ? ' w' : '') + '">' + (s === 'ok' ? '✓' : s === 'z' ? '⏳' : '') + '</span><div class="t">' + esc(lpNm(x)) + kat + '<small class="' + (s === 'z' ? 'w' : '') + '">' + esc(lpSb(x, sub)) + '</small></div><div class="lpbt">' + bt + (/^x/.test(x.id) ? b('del', '', '✕', 'u') : '') + '</div></div>'; }).join('');
-  return '<div class="lpb"><div class="h">Za zahtjev <span>' + nOk + ' od ' + nn + ' spremno</span></div>' + rs + rl + '<button class="lpa" onclick="lpAdd(\'' + id + '\')">＋ Dodaj papir</button>' + lg + '</div>'; }
+  return '<div class="lpb"><div class="h">Za zahtjev <span>' + nOk + ' od ' + nn + ' spremno</span></div>' + rl + rs + '<button class="lpa" onclick="lpAdd(\'' + id + '\')">＋ Dodaj stavku</button>' + lg + '</div>'; }
 /* korak povučen na dan / odgođen → pravi zadatak zf-<projekt>-<korak> */
 function fTask(iid, nd, o) { const it = fById(iid); if (!it) return null; const s = fStep(it), I = tInfo(it), id = 'zf-' + iid + '-' + (I.s && fN(it.status) !== 'Na čekanju' ? I.s.id : fE(it.status)[1]); let x = S.tasks.find(q => q.id === id);
   if (!x) { x = { id, h: '', n: '', rp: '', u: '' }; S.tasks.push(x); } Object.assign(x, { t: (s.w ? '⏳ ' : '') + s.t + ' – ' + fNm(it), v: s.v, b: it.b, d: nd, done: false, doneAt: 0, mod: Date.now() }); if (o != null) x.o = o; else delete x.o; return x; }
@@ -790,21 +827,31 @@ function renderPr() { const P = {}; (S.proj || []).forEach(p => P[p.b] = p); PJ 
   if (!ps.length && q) h += '<p class="empty">Nema projekta „' + esc(pq) + '"</p>';
   document.getElementById('list').innerHTML = h; }
 /* v12: Projekti na PC-u – stupci po fazama (kao grupe na tabletu) */
+/* v3.19: popis umjesto stupaca – grupe jedna ispod druge, filtar po ulozi, traka napretka s danima */
 const PKC = [['Ponuda', ['ponuda', 'poslana']], ['Za početi', ['prihvaceno', 'izmjereno']], ['U radu', ['rad', 'radna']], ['Naplata', ['predano']], ['Na čekanju', ['ceka', 'rjes']]];
-function renderPk(P, op, cnt) { const live = (S.proj || []).filter(p => fZiv(p.st)), rest = (S.proj || []).filter(p => !fZiv(p.st) && cnt[p.b]);
+let pUl = 'sve';
+function pklSetUl(v) { pUl = v; renderPr(); }
+function renderPk(P, op, cnt) { const live0 = (S.proj || []).filter(p => fZiv(p.st)), rest = (S.proj || []).filter(p => !fZiv(p.st) && cnt[p.b]);
+  const ulN = v => live0.filter(p => v === 'sve' ? true : v === 'nositelj' ? (p.ul || 'Nositelj') === 'Nositelj' : p.ul === v).length;
+  const UG = [['sve', 'Sve', null], ['nositelj', '★ Nositelj', ulN('nositelj')], ['Preko partnera', '🤝 Preko partnera', ulN('Preko partnera')], ['Za drugoga', '↳ Za drugoga', ulN('Za drugoga')]];
+  const live = live0.filter(p => pUl === 'sve' ? true : pUl === 'nositelj' ? (p.ul || 'Nositelj') === 'Nositelj' : p.ul === pUl);
   let h = '<div class="add"><input id="pq" placeholder="Traži projekt (ime, broj, adresa)…" value="" oninput="pq=this.value;renderPr();const e=document.getElementById(\'pq\');e.focus();e.setSelectionRange(e.value.length,e.value.length)"></div>';
   if (selP && P[selP]) h += pCard(P[selP], op);
-  h += '<div class="pk">' + PKC.map(([t, ks]) => { const L = live.filter(p => { const e = fE(p.st); return e && ks.includes(e[1]); }).map(p => ({ p, it: pIt(p) })); L.sort((a, b) => (fDays(b.it) || 0) - (fDays(a.it) || 0));
-    return '<div class="pk-c"><div class="pk-h">' + t + ' <span>' + L.length + '</span></div>' + (L.map(o => pkCard(o.p, o.it, cnt)).join('') || '<div class="pk-e">nema</div>') + '</div>'; }).join('') + '</div>';
+  h += '<div class="pkl-flt">' + UG.map(([v, t, n]) => '<button class="pkl-chip' + (pUl === v ? ' on' : '') + '" onclick="pklSetUl(\'' + v + '\')">' + t + (n != null ? '<b>' + n + '</b>' : '') + '</button>').join('') + '</div>';
+  h += PKC.map(([t, ks]) => { const L = live.filter(p => { const e = fE(p.st); return e && ks.includes(e[1]); }).map(p => ({ p, it: pIt(p) })); L.sort((a, b) => (fDays(b.it) || 0) - (fDays(a.it) || 0));
+    if (!L.length) return '';
+    return '<div class="pkl-g">' + t + '<span>' + L.length + '</span></div><div class="pkl">' + L.map(o => pklRow(o.p, o.it, cnt)).join('') + '</div>'; }).join('');
   if (rest.length) h += '<div class="gh">Projekti sa zadacima izvan tijeka <span>' + rest.length + '</span></div>' + rest.slice(0, 40).map(p => '<div class="pl" onclick="selP=\'' + esc(p.b) + '\';renderPr();window.scrollTo(0,0)"><b>' + (fE(p.st) ? fzC(fE(p.st)) + ' ' : '') + esc((/^r/.test(p.b) ? '' : p.b + ' ') + p.n) + '</b><span>' + cnt[p.b] + '</span></div>').join('');
   if (cnt._) h += '<div class="pl" onclick="selP=null;pq=\'\';setView(\'dan\')"><b>Zadaci bez projekta</b><span>' + cnt._ + '</span></div>';
   document.getElementById('list').innerHTML = h; }
-function pkCard(p, it, cnt) { const e = fE(p.st), I = tInfo(it), dn = fDays(it), due = fDue(it), nud = !!due && due <= today(), ck = e[1] === 'ceka', w = ck || I.w, tel = fTel(it);
+function pklRow(p, it, cnt) { const e = fE(p.st), I = tInfo(it), dn = fDays(it), due = fDue(it), nud = !!due && due <= today(), ck = e[1] === 'ceka', w = ck || I.w, tel = fTel(it);
   const stp = ck ? '‖ ' + (it.cek || 'na čekanju') : I.s ? (I.w ? '⏳ ' : '') + I.s.t : e[3];
-  const pr = I.s && !ck ? '<span class="pk-p"><i style="width:' + Math.round(100 * I.ix / Math.max(1, I.nn)) + '%;background:' + e[4] + '"></i></span>' : '';
-  const m = [dn != null ? '<span class="' + (nud ? 'r' : w ? 'w' : '') + '">' + (w ? 'čeka ' : 'stoji ') + dn + ' d</span>' : '', it.rok ? '<span class="' + (String(it.rok).slice(0, 10) <= addD(3) ? 'r' : '') + '">⏰ rok ' + dTxt(String(it.rok).slice(0, 10)) + '</span>' : '', it.nar ? '<span>🏢 ' + esc(it.nar) + '</span>' : '', lpScope(it) ? '<span>📄 papiri ' + lpCnt(I.T) + '</span>' : '', cnt[p.b] ? '<span>✓ ' + cnt[p.b] + ' zad.</span>' : ''].filter(Boolean).join('');
+  const urg = nud ? 'r' : w ? 'w' : 'n';
+  const bar = I.s && !ck ? '<div class="bar"><i style="width:' + Math.round(100 * I.ix / Math.max(1, I.nn)) + '%;background:' + e[4] + '"></i></div>' : '';
+  const dc = dn != null ? '<span class="dc">' + (w ? 'čeka ' : 'stoji ') + dn + ' d</span>' : '';
+  const m = [it.rok ? '<span class="' + (String(it.rok).slice(0, 10) <= addD(3) ? 'r' : '') + '">⏰ rok ' + dTxt(String(it.rok).slice(0, 10)) + '</span>' : '', it.nar ? '<span>🏢 ' + esc(it.nar) + '</span>' : '', p.ul === 'Preko partnera' ? '<span>🤝 preko partnera</span>' : p.ul === 'Za drugoga' ? '<span>↳ za drugoga</span>' : '', lpScope(it) ? '<span>📄 papiri ' + lpCnt(I.T) + '</span>' : '', cnt[p.b] ? '<span>✓ ' + cnt[p.b] + ' zad.</span>' : ''].filter(Boolean).join('');
   const so = 'onclick="event.stopPropagation()"', ic = [tel ? '<a href="tel:' + esc(tel) + '" title="Nazovi" ' + so + '>📞</a>' : '', p.mail ? '<a href="mailto:' + esc(p.mail) + '" title="Mail" ' + so + '>✉</a>' : '', p.mapa ? '<a href="' + esc(p.mapa) + '" target="_blank" title="Mapa na Disku" ' + so + '>📁</a>' : '', p.adr ? '<a href="' + mapU(p.adr) + '" target="_blank" title="Karta" ' + so + '>📍</a>' : ''].join('');
-  return '<div class="pk-k' + (selP === p.b ? ' on' : '') + '" onclick="selP=\'' + esc(p.b) + '\';renderPr();window.scrollTo(0,0)"><b>' + esc((/^r/.test(p.b) ? '' : p.b + ' ') + p.n) + '</b><div class="pk-s">' + esc(stp) + '</div>' + pr + (m ? '<div class="pk-m">' + m + '</div>' : '') + (ic ? '<div class="pk-i">' + ic + '</div>' : '') + '</div>'; }
+  return '<div class="pkl-row ' + urg + (selP === p.b ? ' on' : '') + '" onclick="selP=\'' + esc(p.b) + '\';renderPr();window.scrollTo(0,0)"><div class="pkl-main"><div class="pkl-l1"><span class="pkl-code">' + (/^r/.test(p.b) ? '' : esc(p.b)) + '</span><b>' + esc(p.n) + '</b></div><div class="pkl-l2"><span class="st">' + esc(stp) + '</span>' + bar + dc + '</div>' + (m ? '<div class="pkl-meta">' + m + '</div>' : '') + '</div><div class="pkl-side">' + (ic ? '<div class="pkl-ic">' + ic + '</div>' : '') + '<button class="pkl-btn">Otvori ›</button></div></div>'; }
 /* v24: kartica projekta – strelice koraka, sad na redu, brze radnje, papiri, zadaci projekta, zapis i podaci (isto kao na tabletu) */
 const TSHP = { 'Poslati ponudu': 'Ponuda', 'Prihvat ponude': 'Prihvat', 'Dogovoriti cijenu': 'Cijena', 'Dogovor cijene / ponuda': 'Ponuda', 'Predati zahtjev u e-Dozvolu': 'Predaja', 'Čeka rješenje – e-Dozvola': 'Rješenje', 'Poslati račun': 'Račun', 'Dopuna po zaključku': 'Dopuna', 'Snimka izvedenog stanja': 'Snimka', 'Izjava statičara': 'Izjava', 'Poslati certifikat i račun': 'Predaja', 'Izrada certifikata': 'Izrada', 'Radna verzija – potvrda': 'Radna verzija', 'Podloge od arhitekta': 'Podloge', 'Gradnja – upisi u e-dnevnik': 'Gradnja' };
 const tShP = t => { const s0 = String(t || '').split(/ – |: /)[0].trim(); return TSHP[t] || TSHP[s0] || (s0.split(' ').length > 2 ? s0.split(' ').slice(0, 2).join(' ') : s0); };
@@ -815,13 +862,14 @@ function pCard(p, op) { const L = op.filter(x => x.b === p.b).sort((a, b) => (a.
     (live ? '<div class="bts">' + fOpts(it).map((to, i) => '<button class="' + (to === 'odbijeno' ? '' : i === 0 ? 'p' : '') + '" onclick="fGo(\'' + id + '\',\'' + esc(to) + '\')">' + esc(fLbl(it, to)) + (to === 'odbijeno' ? '' : ' ›') + '</button>').join('') + (e[1] !== 'ceka' ? '<button class="q" onclick="fGo(\'' + id + '\',\'__ceka\')">‖ Na čekanju…</button>' : '') + '</div>' : '') + '</div>' : '';
   const qa = (tel ? '<a href="tel:' + esc(tel) + '">📞 Nazovi</a>' : '') + (p.adr ? '<a href="' + mapU(p.adr) + '" target="_blank">📍 Karta</a>' : '') + (p.mapa ? '<a href="' + esc(p.mapa) + '" target="_blank">📁 Mapa na Disku</a>' : '') + (p.mail || p.nmail ? '<a href="mailto:' + esc(p.mail || p.nmail) + '">✉ Mail</a>' : '') + (p.izm ? '<span class="iz">📐 izmjera na tabletu</span>' : '');
   const LG = T.s.filter(z => z.d && !z.sk).map(z => [z.d, '✓ ' + z.t]).concat((T.lg || []).map(q => [q[0], q[1]])).sort((a, b) => a[0].localeCompare(b[0])), lg = LG.filter((q, j) => !LG.slice(0, j).some(r => r[0] === q[0] && r[1] === q[1])).slice(-10);
-  const zap = lg.length ? '<div class="pc2-box"><div class="h">Zapis</div><div class="pc2-log">' + lg.map(q => '<span><b>' + esc(dTxt(q[0]).split(' ')[1] || q[0]) + '</b> ' + esc(q[1]) + '</span>').join('') + '</div></div>' : '';
-  const zad = '<div class="pc2-box"><div class="h">✓ Zadaci projekta<a href="#" onclick="event.preventDefault();openEd(null,\'' + esc(p.b) + '\')">＋ Zadatak</a></div>' + (L.length ? L.map(x => '<div class="pt' + (x.w ? ' w' : '') + '"><button class="c" onclick="tick(\'' + x.id + '\')"></button><span class="t" onclick="openEd(\'' + x.id + '\')">' + (x.w ? '⏳ ' : '') + esc(x.t) + (x.k && x.k.length ? ' · ' + x.k.filter(k => k.done).length + '/' + x.k.length : '') + '</span><span class="d">' + (x.w ? 'čekaš ' + wDays(x) : x.d ? (x.d === today() ? 'danas' : dTxt(x.d)) : '') + '</span></div>' + (kList(x) ? '<div class="pt-k">' + kChk(x) + '</div>' : '')).join('') : '<div class="pt"><span class="t" style="color:var(--mut)">Nema otvorenih zadataka</span></div>') + '</div>';
+  const zap = lg.length ? '<div class="pc2-box pc2-zapis"><div class="h">Zapis</div><div class="pc2-log">' + lg.map(q => '<span><b>' + esc(dTxt(q[0]).split(' ')[1] || q[0]) + '</b> ' + esc(q[1]) + '</span>').join('') + '</div></div>' : '';
+  const zad = '<div class="pc2-box pc2-zad"><div class="h">✓ Zadaci projekta<a href="#" onclick="event.preventDefault();openEd(null,\'' + esc(p.b) + '\')">＋ Zadatak</a></div>' + (L.length ? L.map(x => '<div class="pt' + (x.w ? ' w' : '') + '"><button class="c" onclick="tick(\'' + x.id + '\')"></button><span class="t" onclick="openEd(\'' + x.id + '\')">' + (x.w ? '⏳ ' : '') + esc(x.t) + (x.k && x.k.length ? ' · ' + x.k.filter(k => k.done).length + '/' + x.k.length : '') + '</span><span class="d">' + (x.w ? 'čekaš ' + wDays(x) : x.d ? (x.d === today() ? 'danas' : dTxt(x.d)) : '') + '</span></div>' + (kList(x) ? '<div class="pt-k">' + kChk(x) + '</div>' : '')).join('') : '<div class="pt"><span class="t" style="color:var(--mut)">Nema otvorenih zadataka</span></div>') + '</div>';
   const pod = [p.adr ? ['Adresa', p.adr] : null, p.kc || p.ko ? ['k.č. / k.o.', [p.kc, p.ko].filter(Boolean).join(' · ')] : null, ['Naručitelj', p.nar ? p.nar + (p.ntel ? ' · ' + p.ntel : '') : 'investitor' + (p.tel ? ' · ' + p.tel : '')], p.ul ? ['Uloga', p.ul] : null, p.rok ? ['Rok predaje', dTxt(String(p.rok).slice(0, 10))] : null].filter(Boolean);
-  const podB = '<div class="pc2-box"><div class="h">Podaci</div><div class="pc2-kv">' + pod.map(r => '<span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b>').join('') + '</div></div>';
+  const podB = '<div class="pc2-box pc2-podaci"><div class="h">Podaci</div><div class="pc2-kv">' + pod.map(r => '<span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b>').join('') + '</div></div>';
   return '<div class="pc pc2"><div class="pc2-hd"><h3>' + esc((/^r/.test(p.b) ? '' : p.b + ' ') + p.n) + '</h3>' + (p.vr || []).map(k => PSN[k] ? '<span class="vp ' + k + '">' + PSN[k][2] + '</span>' : '').join('') + (p.ul === 'Za drugoga' ? '<span class="ul">↳ za drugoga</span>' : p.ul === 'Preko partnera' ? '<span class="ul">🤝 preko partnera</span>' : p.ul === 'Nositelj' ? '<span class="ul">★ nositelj</span>' : '') + '<a href="#" class="x" onclick="event.preventDefault();selP=null;renderPr()">✕</a></div>' +
     (live && I && I.s ? '<div class="pc2-ar">' + arrP(it, true) + '</div>' : '') +
-    '<div class="pc2-g"><div class="pc2-c">' + now + (qa ? '<div class="bt2">' + qa + '</div>' : '') + zap + '</div><div class="pc2-c">' + lpBox(it) + zad + podB + '</div></div></div>'; }
+    '<div class="pc2-now-wrap">' + now + (qa ? '<div class="bt2">' + qa + '</div>' : '') + '</div>' +
+    '<div class="pc2-g"><div class="pc2-c">' + zap + '</div><div class="pc2-c">' + lpBox(it) + zad + podB + '</div></div></div>'; }
 /* --- Čekam --- */
 function renderCk() { const P = {}; (S.proj || []).forEach(p => P[p.b] = p); PJ = P; const t0 = today(), L = (S.tasks || []).filter(x => !x.done && x.w), FW = fLive0(S.tasks || [], '').filter(F => F.wait);
   const tdn = x => Math.max(0, Math.round((new Date(t0 + 'T12:00:00') - new Date((x.w || t0) + 'T12:00:00')) / 864e5));
