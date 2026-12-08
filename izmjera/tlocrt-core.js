@@ -104,7 +104,7 @@ function stairGeo(P0) {
   const b = Math.max(40, nn(P.b) || 90); let g = Math.max(15, nn(P.g) || 27), n = Math.max(2, Math.round(nn(P.n) || 17)), t = n - 1; const sg = nn(P.okret) < 0 ? -1 : 1, oko = Math.max(0, nn(P.oko) || 0);
   const V = (u, v) => ({ u, v: v * sg }), segs = [], S = (a, c) => segs.push([V(a[0], a[1]), V(c[0], c[1])]);
   const steps = (k0, k1, f) => { for (let k = k0; k <= k1; k++) f(k); };
-  const runs = []; let arrow = [], txtAt = null, n1 = nn(P.n1), vr = P.vrsta;
+  const runs = []; let arrow = [], txtAt = null, n1 = nn(P.n1), vr = P.vrsta, lay = null;
   const n2 = nn(P.n2); /* gazišta u 2. kraku: ako su zadana oba kraka, broj visina = 1. + zavojne + 2. + 1 */
   const fix = w => { if (Number.isFinite(n2) && n2 >= 1) { const a = Number.isFinite(n1) && n1 >= 0 ? Math.round(n1) : Math.round(n2); t = a + w + Math.round(n2); n = t + 1; } };
   const winders = (pv, e0, e1, box, cnt) => { // zavojne stube (trokuti): zrake iz unutarnjeg kuta, jednaki kutovi od ulaznog prema izlaznom rubu
@@ -123,7 +123,7 @@ function stairGeo(P0) {
   } else if (vr === 'ravno' || !vr) {
     if (nn(P.L1) > 0 && t > 0) g = nn(P.L1) / t; /* duljina kraka ÷ broj gazišta */
     const L1 = t * g; steps(0, t, k => S([k * g, -b / 2], [k * g, b / 2])); S([0, -b / 2], [L1, -b / 2]); S([0, b / 2], [L1, b / 2]);
-    arrow = [V(0, 0), V(L1, 0)]; runs.push({ o: V(0, 0), d: V(1, 0), n: t + 1, k0: 0 }); txtAt = V(L1 / 2, 0);
+    arrow = [V(0, 0), V(L1, 0)]; runs.push({ o: V(0, 0), d: V(1, 0), n: t + 1, k0: 0 }); txtAt = V(L1 / 2, 0); lay = { vr: 'ravno', L1, t1: t, t2: 0 };
   } else if (vr === 'L' || vr === 'L3') {
     const w3 = vr === 'L3', nz = w3 ? Math.max(2, Math.min(8, Math.round(nn(P.nz)) || 3)) : 1; fix(nz); const rest = t - nz; let t1 = Number.isFinite(n1) && n1 >= 0 && n1 < rest ? Math.round(n1) : Math.floor(rest / 2); const t2 = Math.max(1, rest - t1); if (nn(P.L1) > 0 && t1 > 0) g = nn(P.L1) / t1; else if (nn(P.L2) > 0) g = nn(P.L2) / t2; const L1 = t1 * g;
     steps(0, t1, k => S([k * g, -b / 2], [k * g, b / 2])); S([0, -b / 2], [L1, -b / 2]); S([0, b / 2], [L1, b / 2]);
@@ -131,7 +131,7 @@ function stairGeo(P0) {
     steps(0, t2, k => S([L1, b / 2 + k * g], [L1 + b, b / 2 + k * g])); S([L1, b / 2], [L1, b / 2 + t2 * g]); S([L1 + b, b / 2], [L1 + b, b / 2 + t2 * g]);
     if (w3) winders([L1, b / 2], [0, -1], [1, 0], [[0, L1 + b], [1, -b / 2]], nz);
     arrow = [V(0, 0), V(L1 + b / 2, 0), V(L1 + b / 2, b / 2 + t2 * g)];
-    runs.push({ o: V(0, 0), d: V(1, 0), n: t1 + 1, k0: 0 }, { o: V(L1 + b / 2, b / 2), d: V(0, 1), n: t2 + 1, k0: t1 + nz }); txtAt = V(L1 / 2, 0);
+    runs.push({ o: V(0, 0), d: V(1, 0), n: t1 + 1, k0: 0 }, { o: V(L1 + b / 2, b / 2), d: V(0, 1), n: t2 + 1, k0: t1 + nz }); txtAt = V(L1 / 2, 0); lay = { vr: 'L', L1, t1, t2, nz };
   } else { // U i U3: povratno stubište, drugi krak usporedno natrag
     const w3 = vr === 'U3', mid = w3 && oko >= 15 ? 1 : 0; fix(w3 ? 6 + mid : 1); const rest = t - (w3 ? 6 + mid : 1); let t1 = Number.isFinite(n1) && n1 >= 0 && n1 < rest ? Math.round(n1) : Math.floor(rest / 2); { const t2x = Math.max(1, rest - t1); if (nn(P.L1) > 0 && t1 > 0) g = nn(P.L1) / t1; else if (nn(P.L2) > 0) g = nn(P.L2) / t2x; } const t2 = Math.max(1, rest - t1), L1 = t1 * g, c2 = b + oko, vTop = 1.5 * b + oko;
     steps(0, t1, k => S([k * g, -b / 2], [k * g, b / 2])); S([0, -b / 2], [L1, -b / 2]); S([0, b / 2], [L1, b / 2]);
@@ -140,12 +140,69 @@ function stairGeo(P0) {
     if (w3) { S([L1, b / 2], [L1 + b, b / 2]); if (oko > 0) S([L1, b / 2 + oko], [L1 + b, b / 2 + oko]);
       winders([L1, b / 2], [0, -1], [1, 0], [[0, L1 + b], [1, -b / 2]]); winders([L1, b / 2 + oko], [1, 0], [0, 1], [[0, L1 + b], [1, vTop]]); }
     arrow = [V(0, 0), V(L1 + b / 2, 0), V(L1 + b / 2, c2), V(L1 - t2 * g, c2)];
-    runs.push({ o: V(0, 0), d: V(1, 0), n: t1 + 1, k0: 0 }, { o: V(L1, c2), d: V(-1, 0), n: t2 + 1, k0: t1 + (w3 ? 6 + mid : 1) }); txtAt = V(L1 / 2, 0);
+    runs.push({ o: V(0, 0), d: V(1, 0), n: t1 + 1, k0: 0 }, { o: V(L1, c2), d: V(-1, 0), n: t2 + 1, k0: t1 + (w3 ? 6 + mid : 1) }); txtAt = V(L1 / 2, 0); lay = { vr: 'U', L1, t1, t2, oko, vTop, k2: t1 + (w3 ? 6 + mid : 1) };
   }
   const H = nn(P.H), h = H > 0 ? H / n : NaN;
   const text = n + ' vis.' + (h > 0 ? ' × ' + fmt(h, 1) : '') + ' / ' + (vr === 'spiralno' ? '' : 'gaz. ' + fmt(g, 1));
-  return { segs, arrow, runs, text, txtAt, n, g, b, h, H: H > 0 ? H : null };
+  return { segs, arrow, runs, text, txtAt, n, g, b, h, H: H > 0 ? H : null, lay, sg };
 }
+/* v3.20: dodaci stubištu iz bloka – gornji podest (vanjsko), ograde, stupovi/zid ispod podesta, spremište ispod stubišta.
+   Sve u lokalnim cm kao stairGeo (u = smjer penjanja, v = strana okreta). base = etaža na kojoj stubište počinje (spremište, stupovi; podest iznad crtkano), inače etaža iznad (podest, ograda). */
+function stairExtra(P0, base) {
+  const P = Object.assign({}, ST_DEF), q0 = P0 || {}; for (const k in q0) if (q0[k] != null && q0[k] !== '') P[k] = q0[k];
+  const nn = v => { const x = parseFloat(String(v == null ? '' : v).replace(',', '.')); return Number.isFinite(x) ? x : NaN; }, pos = (v, d) => nn(v) > 0 ? nn(v) : d;
+  const G = stairGeo(P0), Ly = G.lay, out = { lines: [], dash: [], stup: [], zid: [], ogr: [], vrata: [], arcs: [], dots: [], txt: [], pod: null, spr: null, note: [] };
+  if (!Ly) return out; const sg = G.sg || 1, b = G.b, g = G.g, V = (u, v) => ({ u, v: v * sg }), L1 = Ly.L1, vanj = P.pol === 'v';
+  const seg = (arr, a, c) => arr.push([V(a[0], a[1]), V(c[0], c[1])]);
+  const box = (arr, u0, v0, u1, v1) => { seg(arr, [u0, v0], [u1, v0]); seg(arr, [u1, v0], [u1, v1]); seg(arr, [u1, v1], [u0, v1]); seg(arr, [u0, v1], [u0, v0]); };
+  const oT = t => t === 'met' ? 5 : t === 'zid' || t === 'bet' ? pos(P.ogd, 15) : 0;
+  const zs = nn(P.zs) > 0 ? 1 : -1, vW = zs * b / 2, vF = -vW; /* zid kuće uz krak (strana zs), slobodni rub kraka vF */
+  const strip = (t, rects) => { if (!t || t === 'bez') return; for (const e of regEdges(rects)) seg(out.ogr, e[0], e[1]);
+    if (t === 'bet') for (const r of rects) { const [u0, v0, u1, v1] = r, lu = Math.abs(u1 - u0), lv = Math.abs(v1 - v0), along = lu >= lv, L = Math.max(lu, lv), n = Math.max(1, Math.floor(L / 20)); for (let i = 0; i < n; i++) { const k = (i + 0.5) / n; out.dots.push(V(along ? u0 + (u1 - u0) * k : (u0 + u1) / 2, along ? (v0 + v1) / 2 : v0 + (v1 - v0) * k)); } } };
+  /* ograda kraka – uz slobodni rub (samo ravno) */
+  const ogk = P.ogk || 'bez'; if (ogk !== 'bez' && Ly.vr === 'ravno') { const t = oT(ogk); strip(ogk, [[0, vF, L1, vF + zs * t].map((x, i) => i % 2 ? x : x)]); }
+  /* gornji podest – vanjsko ravno stubište */
+  if (vanj && Ly.vr === 'ravno') { const ogp = P.ogp || 'zid', tO = oT(ogp), p1 = pos(P.pd1, b), p2 = pos(P.pd2, b), uE = L1 + p1 + tO, vO = vW - zs * (p2 + tO), ext = p2 + tO > b + 0.5;
+    const podSeg = []; seg(podSeg, [L1, vO], [uE, vO]); seg(podSeg, [uE, vO], [uE, vW]); if (ext) seg(podSeg, [L1, vF], [L1, vO]);
+    if (base) { for (const s of podSeg) out.dash.push(s); out.txt.push({ p: V((L1 + uE) / 2, (vW + vO) / 2), t: 'podest iznad', h: 7 }); }
+    else { for (const s of podSeg) out.lines.push(s); seg(out.lines, [L1, vW], [uE, vW]);
+      const R = [[L1, Math.min(vO, vO + zs * tO), uE, Math.max(vO, vO + zs * tO)], [uE - tO, Math.min(vW, vO + zs * tO), uE, Math.max(vW, vO + zs * tO)]]; if (ext) R.push([L1, Math.min(vF, vO + zs * tO), L1 + tO, Math.max(vF, vO + zs * tO)]); if (tO > 0) strip(ogp, R);
+      const A = p1 * p2 / 1e4; out.pod = { A, poly: [V(L1, vW), V(uE, vW), V(uE, vO), V(L1, vO)] }; out.txt.push({ p: V(L1 + (p1 + tO) / 2, (vW + vO) / 2), t: 'Podest ' + fmt(A, 2) + ' m²', h: 8 }); }
+    if (base) { const isp = P.isp || 'stup';
+      if (isp === 'stup') { const n = Math.max(1, Math.min(6, Math.round(pos(P.nst, 2)))), sa = pos(P.sa, 20), sb = pos(P.sb, sa), vc = vO + zs * sb / 2, us = n === 1 ? [uE - sa / 2] : [...Array(n).keys()].map(i => L1 + sa / 2 + (uE - L1 - sa) * i / (n - 1));
+        for (const u of us) { const st = []; box(st, u - sa / 2, vc - sb / 2, u + sa / 2, vc + sb / 2); seg(st, [u - sa / 2, vc - sb / 2], [u + sa / 2, vc + sb / 2]); seg(st, [u + sa / 2, vc - sb / 2], [u - sa / 2, vc + sb / 2]); out.stup.push(...st); } }
+      else if (isp === 'zid') { const t = pos(P.szd, 15), R = [[L1, Math.min(vO, vO + zs * t), uE, Math.max(vO, vO + zs * t)], [uE - t, Math.min(vW, vO + zs * t), uE, Math.max(vW, vO + zs * t)]]; for (const e of regEdges(R)) seg(out.zid, e[0], e[1]); } } }
+  /* spremište ispod stubišta */
+  if (base && P.isk === 'spr') {
+    const t2g = (Ly.t2 || 0) * g, d1 = Math.min(L1, pos(P.sdo, L1 * 0.6)), R = [], hs = []; let top = [L1, 0];
+    if (P.sp1 !== '0' && d1 > 1) R.push([L1 - d1, -b / 2, L1, b / 2]);
+    if (Ly.vr === 'L') { if (P.spm !== '0') R.push([L1, -b / 2, L1 + b, b / 2]); if (P.sp2 !== '0' && t2g > 1) { R.push([L1, b / 2, L1 + b, b / 2 + t2g]); top = [L1 + b / 2, b / 2 + t2g]; } else if (P.spm !== '0') top = [L1 + b, 0]; }
+    if (Ly.vr === 'U') { const vT = Ly.vTop, oko = Ly.oko || 0; if (P.spm !== '0') R.push([L1, -b / 2, L1 + b, vT]); if (P.sp2 !== '0' && t2g > 1) { R.push([L1 - t2g, b / 2 + oko, L1, vT]); top = [L1 - t2g, (b / 2 + oko + vT) / 2]; if (oko > 0 && P.sp1 !== '0' && d1 > 1) { const u0 = Math.max(L1 - d1, L1 - t2g); R.push([u0, b / 2, L1, b / 2 + oko]); } } else if (P.spm !== '0') top = [L1 + b, b / 2]; }
+    if (R.length) {
+      /* obris kao zatvorena petlja (CCW), pa zid prema unutra; uz zid kuće (vanjsko) nema novog zida */
+      const E = regEdges(R).map(e => [e[0].slice(), e[1].slice()]), loop = [E.shift()]; while (E.length) { const end = loop.at(-1)[1]; const i = E.findIndex(e => Math.hypot(e[0][0] - end[0], e[0][1] - end[1]) < 0.2 || Math.hypot(e[1][0] - end[0], e[1][1] - end[1]) < 0.2); if (i < 0) break; const e = E.splice(i, 1)[0]; loop.push(Math.hypot(e[0][0] - end[0], e[0][1] - end[1]) < 0.2 ? e : [e[1], e[0]]); }
+      let ar = 0; for (const [a, c] of loop) ar += a[0] * c[1] - c[0] * a[1]; if (ar < 0) { loop.reverse(); for (const e of loop) e.reverse(); }
+      const t = pos(P.szd, 10), onW = e => vanj && Ly.vr === 'ravno' && Math.abs(e[0][1] - vW) < 0.5 && Math.abs(e[1][1] - vW) < 0.5, tw = loop.map(e => onW(e) ? 0 : t), nrm = e => { const du = e[1][0] - e[0][0], dv = e[1][1] - e[0][1], l = Math.hypot(du, dv) || 1; return [-dv / l, du / l]; };
+      const inner = loop.map((e, i) => { const pr = loop[(i - 1 + loop.length) % loop.length], n1 = nrm(pr), n2 = nrm(e), t1 = tw[(i - 1 + loop.length) % loop.length], t2 = tw[i]; return [e[0][0] + n1[0] * t1 + n2[0] * t2, e[0][1] + n1[1] * t1 + n2[1] * t2]; });
+      /* vrata: s visoke strane (rub najbliži najvišem dijelu) ili uzduž kraka (dugi rub; ⇆ druga strana) */
+      const walled = loop.map((e, i) => ({ e, i, len: Math.hypot(e[1][0] - e[0][0], e[1][1] - e[0][1]) })).filter(x => tw[x.i] > 0 && x.len > 50); let door = null;
+      if (P.svr !== 'bez' && walled.length) { let cand; if (P.svr === 'uzd') { cand = walled.filter(x => Math.abs(x.e[0][1] - x.e[1][1]) < 0.5).sort((a, c) => c.len - a.len); cand = cand.length ? [cand[0], ...cand.slice(1).filter(x => x.len > cand[0].len * 0.6)].sort((a, c) => a.e[0][1] - c.e[0][1]) : walled; door = cand[(Math.round(nn(P.svf)) || 0) % cand.length]; }
+        else { door = walled.slice().sort((a, c) => Math.hypot((a.e[0][0] + a.e[1][0]) / 2 - top[0], (a.e[0][1] + a.e[1][1]) / 2 - top[1]) - Math.hypot((c.e[0][0] + c.e[1][0]) / 2 - top[0], (c.e[0][1] + c.e[1][1]) / 2 - top[1]))[(Math.round(nn(P.svf)) || 0) % walled.length]; } }
+      let dk = null; if (door) { const w = Math.max(50, Math.min(pos(P.svs, 80), door.len - 2 * t - 4)), m0 = door.len / 2; dk = { i: door.i, k0: m0 - w / 2, k1: m0 + w / 2, w }; }
+      const along = (a, c, k) => [a[0] + (c[0] - a[0]) * k, a[1] + (c[1] - a[1]) * k];
+      loop.forEach((e, i) => { if (!tw[i]) return; const a = e[0], c = e[1], ia = inner[i], ic = inner[(i + 1) % loop.length], L = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1;
+        if (dk && dk.i === i) { const k0 = dk.k0 / L, k1 = dk.k1 / L, A0 = along(a, c, k0), A1 = along(a, c, k1), n = nrm(e), I0 = [A0[0] + n[0] * t, A0[1] + n[1] * t], I1 = [A1[0] + n[0] * t, A1[1] + n[1] * t];
+          /* unutarnja crta: odsječak iste duljine kao vanjski otvor */ const li = Math.hypot(ic[0] - ia[0], ic[1] - ia[1]) || 1, pr = q => ((q[0] - ia[0]) * (ic[0] - ia[0]) + (q[1] - ia[1]) * (ic[1] - ia[1])) / li;
+          seg(out.zid, a, A0); seg(out.zid, A1, c); seg(out.zid, ia, along(ia, ic, Math.max(0, pr(I0)) / li)); seg(out.zid, along(ia, ic, Math.min(li, pr(I1)) / li), ic); seg(out.zid, A0, I0); seg(out.zid, A1, I1);
+          const hng = I0, lf = [I0[0] + n[0] * dk.w, I0[1] + n[1] * dk.w]; seg(out.vrata, hng, lf); out.arcs.push({ c: V(hng[0], hng[1]), r: dk.w, from: V(lf[0], lf[1]), to: V(I1[0], I1[1]) }); }
+        else { seg(out.zid, a, c); seg(out.zid, ia, ic); } });
+      let Ai = 0; for (let i = 0; i < inner.length; i++) { const a = inner[i], c = inner[(i + 1) % inner.length]; Ai += a[0] * c[1] - c[0] * a[1]; } Ai = Math.abs(Ai) / 2 / 1e4;
+      /* svijetla visina ispod stubišta (ploča ~20 cm ispod gazišta) */ const h = G.h, sl = 20; let hMin = NaN, hMax = NaN;
+      if (h > 0) { const hk1 = u => (u / g + 1) * h - sl, hs1 = P.sp1 !== '0' && d1 > 1 ? [hk1(L1 - d1), hk1(L1)] : []; const hmp = (Ly.t1 + 1) * h; const hk2 = Ly.t2 ? [hmp + h - sl, hmp + Ly.t2 * h - sl] : []; const all = [...hs1, ...(Ly.vr !== 'ravno' && P.spm !== '0' ? [hmp - sl] : []), ...(Ly.vr !== 'ravno' && P.sp2 !== '0' ? hk2 : [])]; if (all.length) { hMin = Math.max(0, Math.min(...all)); hMax = Math.min(G.H || Infinity, Math.max(...all)); } }
+      let cu = 0, cv = 0; for (const q of inner) { cu += q[0]; cv += q[1]; } cu /= inner.length; cv /= inner.length;
+      out.spr = { A: Ai, hMin, hMax, poly: inner.map(q => V(q[0], q[1])) }; out.txt.push({ p: V(cu, cv), t: 'Spremište ' + fmt(Ai, 2) + ' m²' + (hMax > 0 ? ' h ' + fmt(hMin / 100, 2) + '–' + fmt(hMax / 100, 2) : ''), h: 8 }); } }
+  if (Ly.vr !== 'ravno' && vanj) out.note.push('Gornji podest i ograde crtaju se zasad samo uz ravno stubište.');
+  return out; }
 /* v2.35: prikaz stubišta po etaži – presjek (do crte presjeka puno, dalje crtkano) ili cijelo; na etaži gdje se sastaju dva stubišta skriva se što bi se preklapalo */
 function stairMode(P, iz) { const v = P && P.prikaz; return v === 'presjek' || v === 'cijelo' ? v : (iz ? 'cijelo' : 'presjek'); }
 function stairShape(P0) { const G = stairGeo(P0), A = G.arrow, cum = [0]; for (let i = 1; i < A.length; i++) cum.push(cum[i - 1] + Math.hypot(A[i].u - A[i - 1].u, A[i].v - A[i - 1].v)); const Lar = cum.at(-1) || 0;
@@ -697,7 +754,7 @@ function analyze(floor, opts) {
     if (bw && !o.blk.bk && !o.blk.kl && !o.blk.gar) { const B = o.blk, nr = B.nv ? R(B.nv) : null, side = nr ? Math.sign(ow === 'H' ? nr.y : nr.x) * (B.sw || 1) : 0, sdU = Math.sign(ow === 'H' ? d.x : d.y) || 1, op = { wall: bw.id, s0: Math.max(bw.e0, u - hw), s1: Math.min(bw.e1, u + hw), src: 'blok', type: 'vrata', side: side || undefined, blkDoor: true };
       if (B.dvo) { const f1 = B.w1 > 0 && B.w > 0 && B.w1 < B.w ? B.w1 / B.w : 0.5, hF = (Math.abs(B.dv.x) >= Math.abs(B.dv.y) ? -B.dv.x : B.dv.y) > 0 ? 1 : -1; op.double = true; op.split = hF * sdU > 0 ? 1 - f1 : f1; } else op.hinge = (B.hg ? 1 : -1) * sdU > 0;
       openings.push(op); continue; }
-    if (bw) { const kl = !!o.blk.kl, nr = o.blk.nv ? R(o.blk.nv) : null, sd = nr ? Math.sign(ow === 'H' ? nr.y : nr.x) * (o.blk.sw || 1) : 0; if (o.blk.gar) { openings.push({ wall: bw.id, s0: Math.max(bw.e0, u - hw), s1: Math.min(bw.e1, u + hw), src: 'blok', type: 'vrata', gar: true, side: sd || undefined }); continue; } /* v2.85: garažna vrata */ openings.push(kl ? { wall: bw.id, s0: Math.max(bw.e0, u - hw), s1: Math.min(bw.e1, u + hw), src: 'blok', type: 'vrata', kl: true, side: sd || undefined, hinge: !!o.blk.hg } : { wall: bw.id, s0: Math.max(bw.e0, u - hw), s1: Math.min(bw.e1, u + hw), src: 'blok', type: 'prolaz', bk: true }); } }
+    if (bw) { const kl = !!o.blk.kl, nr = o.blk.nv ? R(o.blk.nv) : null, sd = nr ? Math.sign(ow === 'H' ? nr.y : nr.x) * (o.blk.sw || 1) : 0; if (o.blk.gar) { openings.push({ wall: bw.id, s0: Math.max(bw.e0, u - hw), s1: Math.min(bw.e1, u + hw), src: 'blok', type: 'vrata', gar: true, side: sd || undefined }); continue; } /* v2.85: garažna vrata */ openings.push(kl ? { wall: bw.id, s0: Math.max(bw.e0, u - hw), s1: Math.min(bw.e1, u + hw), src: 'blok', type: 'vrata', kl: true, side: sd || undefined, hinge: !!o.blk.hg, kn: o.blk.kn > 1 ? Math.min(4, Math.round(o.blk.kn)) : 1, kf: o.blk.kf || '', kd: o.blk.kd || '', kw: Array.isArray(o.blk.kw) ? o.blk.kw : null, sdU: Math.sign(ow === 'H' ? d.x : d.y) || 1 } : { wall: bw.id, s0: Math.max(bw.e0, u - hw), s1: Math.min(bw.e1, u + hw), src: 'blok', type: 'prolaz', bk: true }); } }
   for (const r of winRects) { // pravokutnik preko zida → prozor na tom zidu
     let bw = null, bd = Infinity; for (const w of W) { if (w.o !== r.o || w.view || w.obj) continue; if (r.s1 < w.e0 - E || r.s0 > w.e1 + E) continue; const d = Math.abs(w.c - r.c); if (d < bd && d < r.t + 2 * E) { bd = d; bw = w; } }
     if (!bw) continue; const s0 = Math.max(bw.e0, r.s0), s1 = Math.min(bw.e1, r.s1); if (s1 - s0 < E) continue;
@@ -1804,6 +1861,10 @@ function build(m, st) {
       const sd = t <= 25 ? t : 10, sIn = fs - side * sd;
       rect('OTVORI_VRATA', a, fs, a + sw, sIn); rect('OTVORI_VRATA', b - sw, fs, b, sIn);
       if (o.gar) { /* v2.85: garažna vrata – dignuto krilo uz strop: crtkani okvir s unutarnje strane, dubine = visina vrata */ const D = o.h > 0 ? o.h : 220; rect('GARAZNA_VRATA', a, fs, b, fs + side * D); } else
+      if (o.kl && o.kn > 1) { /* v3.20: klizna stijena 2–4 krila – krila u dvije vodilice (naizmjence), klizna sa strelicom, fiksna bez */ const n = o.kn, kw = Array.isArray(o.kw) && o.kw.length === n && o.kw.every(x => x > 0) ? o.kw : null, tot = kw ? kw.reduce((q, x) => q + x, 0) : n, ov = Math.min(4, width / (4 * n)); let acc = a;
+        for (let i = 0; i < n; i++) { const j = (o.sdU || 1) > 0 ? i : n - 1 - i, lw = width * (kw ? kw[j] : 1) / tot, u0 = acc, u1 = acc + lw; acc = u1; const tr = i % 2, k0 = fs + side * (1 + tr * 4), k1 = fs + side * (5 + tr * 4); rect('OTVORI_VRATA', Math.max(a - ov, u0 - (i ? ov : 0)), k0, Math.min(b + ov, u1 + (i < n - 1 ? ov : 0)), k1);
+          if ((o.kf || '')[j] === 'f') { const tq = P((u0 + u1) / 2, fs + side * 14); T('OTVORI_VRATA', tq.x, tq.y, 'fix', 6, horiz ? 0 : 90); continue; }
+          const dr = ((o.kd || '')[j] === '-' ? -1 : 1) * (o.sdU || 1), am = fs + side * 14, c0 = (u0 + u1) / 2 - dr * lw * 0.3, c1 = (u0 + u1) / 2 + dr * lw * 0.3; L('OTVORI_VRATA', P(c0, am), P(c1, am)); L('OTVORI_VRATA', P(c1, am), P(c1 - dr * 6, am - 3)); L('OTVORI_VRATA', P(c1, am), P(c1 - dr * 6, am + 3)); } } else
       if (o.kl) { /* klizna: krilo 4 cm ispred lica zida, preklapa špalete; strelica smjera */ const k0 = fs + side * 1, k1 = fs + side * 5, ov = Math.min(6, width / 8); rect('OTVORI_VRATA', a - ov, k0, b + ov, k1); const am = fs + side * 12, dr = o.hinge ? 1 : -1, c0 = (a + b) / 2 - dr * width * 0.3, c1 = (a + b) / 2 + dr * width * 0.3; L('OTVORI_VRATA', P(c0, am), P(c1, am)); L('OTVORI_VRATA', P(c1, am), P(c1 - dr * 6, am - 3)); L('OTVORI_VRATA', P(c1, am), P(c1 - dr * 6, am + 3)); } else {
       const sp = o.split > 0 && o.split < 1 ? o.split : 0.5, leaves = o.double ? [[a + sw, 1, (width - 2 * sw) * sp], [b - sw, -1, (width - 2 * sw) * (1 - sp)]] : [[o.hinge ? b - sw : a + sw, o.hinge ? -1 : 1, width - 2 * sw]], lt = 4;
       for (const [hu, dirU, len] of leaves) { const Lk = Math.max(10, len);
@@ -2085,6 +2146,15 @@ function build(m, st) {
     if (G.txtAt) { const tp = Pw({ u: G.txtAt.u, v: G.txtAt.v + 12 }); T('STUBISTE', tp.x, tp.y, G.text, 8, ux ? 0 : 90); }
     for (const r of G.runs) { const o = Pw(r.o), d = { x: r.d.u * U.x + r.d.v * Vv.x, y: r.d.u * U.y + r.d.v * Vv.y }, runY = Math.abs(d.y) > 0.5, lat = runY ? o.x : o.y;
       (out.stairsG = out.stairsG || []).push({ runY, start: runY ? o.y : o.x, arrival: (runY ? o.y : o.x) + (runY ? Math.sign(d.y) : Math.sign(d.x)) * (r.n - 1) * G.g, cLo: lat - G.b / 2, cHi: lat + G.b / 2, n: r.n, dir: runY ? Math.sign(d.y) : Math.sign(d.x), H: G.H, tr: G.g, podest: 0, k0: r.k0, nTot: G.n }); }
+    /* v3.20: podest, ograde, stupovi, spremište ispod stubišta */
+    const X = stairExtra(SB.P, !SB.iz), Lx = (lay, arr) => { for (const [a, b] of arr) L(lay, Pw(a), Pw(b)); };
+    Lx('STUBISTE', X.lines); Lx('STUBISTE_CRTKANO', X.dash); Lx('OGRADA', X.ogr); Lx('STUPOVI', X.stup); Lx('ZIDOVI_PREGRADNI', X.zid); Lx('OTVORI_VRATA', X.vrata);
+    for (const q of X.dots) out.circles.push({ layer: 'OGRADA', c: Pw(q), r: 2.5 });
+    for (const a of X.arcs) out.arcs.push({ layer: 'OTVORI_VRATA', c: Pw(a.c), r: a.r, from: Pw(a.from), to: Pw(a.to) });
+    for (const t of X.txt) { const tp = Pw(t.p); T(/^Spremi/.test(t.t) ? 'OPISI' : 'STUBISTE', tp.x, tp.y, t.t, t.h || 8, 0); }
+    if (X.pod) (out.terase = out.terase || []).push({ id: SB.id + '_pod', naziv: 'Podest', A: X.pod.A * 1e4, polys: [X.pod.poly.map(Pw)] });
+    if (X.spr) (out.spremista = out.spremista || []).push({ id: SB.id, A: X.spr.A, hMin: X.spr.hMin, hMax: X.spr.hMax, poly: X.spr.poly.map(Pw) });
+    for (const n of X.note) if (!out.report.notes.includes(n)) out.report.notes.push(n);
   }
   function drawStair(S) {
     const runY = S.o === 'H', Rr = runY ? Y : X, Cc = runY ? X : Y, mapR = runY ? wy : wx, mapC = runY ? wx : wy, P = (r, c) => runY ? { x: c, y: r } : { x: r, y: c };
@@ -2196,7 +2266,7 @@ function roomAt(g, R, p) {
 /* ---------------- 4. DXF (R12 / AC1009, centimetri) ---------------- */
 const LAYERS = [
   ['ZIDOVI_NOSIVI', 7], ['ZIDOVI_PREGRADNI', 8], ['OTVORI_VRATA', 3], ['OTVORI_PROZORI', 4], ['KOTE', 5], ['OPISI', 1],
-  ['STUBISTE', 6], ['STUBISTE_CRTKANO', 6], ['KROVNI_PROZOR', 4], ['OTVOR_PLOCA', 1], ['TERASA', 82], ['GREDE', 5], ['PRAG', 30], ['POGLED', 42], ['DIMNJAK', 40], ['STUPOVI', 7], ['OSTALO', 9], ['PROVJERA', 30], ['NADVOJ', 3], ['GARAZNA_VRATA', 3], ['SKICA', -252]
+  ['STUBISTE', 6], ['STUBISTE_CRTKANO', 6], ['KROVNI_PROZOR', 4], ['OTVOR_PLOCA', 1], ['TERASA', 82], ['GREDE', 5], ['PRAG', 30], ['POGLED', 42], ['DIMNJAK', 40], ['STUPOVI', 7], ['OGRADA', 52], ['OSTALO', 9], ['PROVJERA', 30], ['NADVOJ', 3], ['GARAZNA_VRATA', 3], ['SKICA', -252]
 ];
 function dxfText(s) { let o = ''; for (const ch of String(s)) { const c = ch.codePointAt(0); if (c > 126 || c < 32) o += '\\U+' + c.toString(16).toUpperCase().padStart(4, '0'); else o += ch; } return o; }
 function toDxf(out, opts) {
@@ -2319,7 +2389,7 @@ function stepCands(m, c) { const out = [], E = m.E, A = m.axes[c.ax], o = c.ax =
     for (let k = 1; k < rs.length; k++) { if (rs[k].a0 - rs[k - 1].a1 < 2 * E) continue; add(L, rs[k - 1].a1, true); add(L, rs[k].a0, true); }
     for (const p of m.walls) { if (p.o === o || p.view || p.obj) continue; if (Math.min(Math.abs(p.e0 - L.c), Math.abs(p.e1 - L.c)) > 1.5 * E) continue; if (p.c <= lo + 1.5 * E || p.c >= hi - 1.5 * E) continue; if (L.splitAt != null && Math.abs(L.splitAt - p.c) < 2 * E) continue; add(L, p.c, false); } }
   return out.slice(0, 16); }
-const API = { facades, fitInfo, softCands, stepCands, regEdges, colWall, stairGeo, stairMode, stairShape, stairView, ST_DEF, isView, wallKey, autoSplits, analyze, build, nextQuestion, buildConstraints, parseLabel, autoKind, cleanOcr, toDxf, sketchDxf, DEFAULTS, fmt, fmtPct, rotP, bbox, warp, LAYERS };
+const API = { facades, fitInfo, softCands, stepCands, regEdges, colWall, stairGeo, stairExtra, stairMode, stairShape, stairView, ST_DEF, isView, wallKey, autoSplits, analyze, build, nextQuestion, buildConstraints, parseLabel, autoKind, cleanOcr, toDxf, sketchDxf, DEFAULTS, fmt, fmtPct, rotP, bbox, warp, LAYERS };
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.IzmjeraTlocrtCore = API;
 try { if (root && !root.__izCoreSrc) root.__izCoreSrc = izCore.toString(); } catch (e) { } /* za pozadinsku analizu (Web Worker) */
 })(typeof window !== 'undefined' ? window : globalThis);
