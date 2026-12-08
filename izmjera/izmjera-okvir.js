@@ -215,10 +215,39 @@ html body.okv #putPredaja .pp-big.sec svg{color:#0f7c8c}
 html body.okv #putPredaja .pp-big.sec small{color:#69727b!important}
 html body.okv #putPredaja .pp-warn{background:#fbf6ec!important;border:1.5px solid #e2c08a!important;color:#23292f!important;border-radius:8px!important}
 html body.okv #putPredaja .pp-okbox{border-radius:8px!important}
-html body.okv #putPredaja .pp-x{background:#fff!important;border:1.5px solid #c9ced3!important;color:#23292f!important;border-radius:6px!important;font:600 15px "Barlow Semi Condensed",Arial!important}`;
+html body.okv #putPredaja .pp-x{background:#fff!important;border:1.5px solid #c9ced3!important;color:#23292f!important;border-radius:6px!important;font:600 15px "Barlow Semi Condensed",Arial!important}
+/* v3.21 – raspored C: alati gore vodoravno (Linija, Prostorija, Prozor, Vrata desno), koraci lijevo okomito kao strelice prema dolje */
+html body.okv.okv-ed.okv-h #work:not(.hidden){margin-left:86px!important;width:calc(100% - 86px)!important;margin-top:var(--okv-tb,66px)!important;height:calc(100dvh - var(--ui2-top,46px) - var(--okv-tb,66px))!important}
+html body.okv.okv-ed.okv-h.fullscreen #work:not(.hidden){margin-left:0!important;width:100%!important;height:calc(100dvh - var(--okv-tb,66px))!important}
+html body.okv.okv-ed.okv-h #appTop #putSteps{position:fixed!important;left:0!important;top:var(--ui2-top,48px)!important;bottom:0!important;width:86px!important;max-width:86px!important;flex:none!important;height:auto!important;margin:0!important;padding:8px 6px 12px!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;gap:6px!important;background:${INK}!important;z-index:41!important;overflow-y:auto!important;overflow-x:hidden!important;scrollbar-width:none;border-right:1px solid #343c44!important}
+html body.okv.okv-ed.okv-h #appTop #putSteps .put-grp{padding:2px 2px 0!important;margin:0!important;gap:4px!important;font:600 11.5px Barlow,Arial!important;white-space:nowrap}
+html body.okv.okv-ed.okv-h #appTop #putSteps .put-grp svg{width:15px!important;height:15px!important}
+html body.okv.okv-ed.okv-h #appTop #putSteps .put-grp.g2{margin:8px 0 0!important;padding:10px 2px 0!important;border-left:0!important;border-top:1.5px dashed ${LN}!important;height:auto!important}
+html body.okv.okv-ed.okv-h #appTop #putSteps .put-st,html body.okv.okv-ed.okv-h #appTop #putSteps .put-grp+.put-st{flex:none!important;height:auto!important;min-height:86px!important;margin:0!important;padding:8px 4px 18px!important;flex-direction:column!important;gap:2px!important;border-radius:6px 6px 0 0!important;clip-path:polygon(0 0,100% 0,100% calc(100% - 13px),50% 100%,0 calc(100% - 13px))!important;white-space:normal!important}
+html body.okv.okv-ed.okv-h #appTop #putSteps .put-n{position:absolute!important;top:5px;left:7px;font-size:12px!important}
+html body.okv.okv-ed.okv-h #appTop #putSteps .put-lb{flex-direction:column!important;gap:3px!important;white-space:normal!important;overflow:visible!important;text-align:center;font-size:14.5px!important;line-height:1.05!important;font-weight:700!important}
+html body.okv.okv-ed.okv-h #appTop #putSteps .put-lb .put-t{white-space:normal!important;display:inline!important}
+html body.okv.okv-ed.okv-h #appTop #putSteps .put-ic,html body.okv.okv-ed.okv-h #appTop #putSteps .put-ic svg{width:22px!important;height:22px!important}
+html body.okv.okv-ed.okv-h #appTop #putSteps .put-st i{font-size:12.5px!important;white-space:nowrap}
+html body.okv.okv-ed.okv-h #ui2Quick#ui2Quick#ui2Quick#ui2Quick{left:86px!important;right:0!important;top:var(--ui2-top,46px)!important;bottom:auto!important;width:auto!important;max-width:none!important;min-width:0!important;height:var(--okv-tb,66px)!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;padding:0 10px!important;overflow:visible!important;border-bottom:1px solid #343c44!important;background:#262d34!important}
+html body.okv.okv-ed.okv-h.fullscreen #ui2Quick#ui2Quick#ui2Quick#ui2Quick{left:0!important;top:0!important}
+html body.okv.okv-ed.okv-h #ui2Quick#ui2Quick#ui2Quick#ui2Quick>.ui2-grp:not(.put-hid){flex-direction:row!important;width:auto!important;padding:0!important;border:1.5px solid ${LN}!important;border-left:0!important;border-right:0!important;border-radius:0!important;background:${INK}!important;overflow:hidden}
+html body.okv.okv-ed.okv-h #ui2Quick#ui2Quick#ui2Quick#ui2Quick>.ui2-grp.okv-sf{border-left:1.5px solid ${LN}!important;border-radius:10px 0 0 10px!important}
+html body.okv.okv-ed.okv-h #ui2Quick#ui2Quick#ui2Quick#ui2Quick>.ui2-grp.okv-sl{border-right:1.5px solid ${LN}!important;border-radius:0 10px 10px 0!important}
+html body.okv.okv-ed.okv-h #ui2Quick#ui2Quick#ui2Quick#ui2Quick>.ui2-grp.okv-sf.okv-sl{border-radius:10px!important}
+html body.okv.okv-ed.okv-h #ui2Quick#ui2Quick#ui2Quick#ui2Quick>.ui2-grp.okv-r{order:9!important;margin-left:auto!important;border:1.5px solid #6b7580!important;border-radius:10px!important;background:#2c343c!important}
+html body.okv.okv-ed.okv-h #ui2Quick#ui2Quick#ui2Quick#ui2Quick .ui2-gr{flex-direction:row!important;gap:0!important}
+html body.okv.okv-ed.okv-h #ui2Quick#ui2Quick#ui2Quick#ui2Quick button{width:66px!important;min-width:66px!important;max-width:66px!important;height:54px!important;min-height:54px!important;border:0!important;border-left:1px solid #3a434b!important;border-radius:0!important;font-size:12.5px!important}
+html body.okv.okv-ed.okv-h #ui2Quick#ui2Quick#ui2Quick#ui2Quick .ui2-grp.okv-sf .ui2-gr>button:first-child,html body.okv.okv-ed.okv-h #ui2Quick#ui2Quick#ui2Quick#ui2Quick .ui2-grp.okv-r .ui2-gr>button:first-child{border-left:0!important}
+html body.okv.okv-ed.okv-h #ui2Quick#ui2Quick#ui2Quick#ui2Quick button svg{width:21px!important;height:21px!important}
+html body.okv.okv-ed.okv-h #ui2Quick#ui2Quick#ui2Quick#ui2Quick button.okv-big{width:88px!important;min-width:88px!important;max-width:88px!important;height:54px!important;min-height:54px!important;font-size:13.5px!important}
+html body.okv.okv-ed.okv-h #ui2Quick#ui2Quick#ui2Quick#ui2Quick button.okv-big svg{width:24px!important;height:24px!important}
+html body.okv.okv-ed.okv-h #ui2Quick#ui2Quick#ui2Quick#ui2Quick button.on,html body.okv.okv-ed.okv-h #ui2Quick#ui2Quick#ui2Quick#ui2Quick button.active{background:${OR}!important;color:${INK}!important}
+@media (max-width:1180px){html body.okv.okv-ed.okv-h #ui2Quick#ui2Quick#ui2Quick#ui2Quick button{width:56px!important;min-width:56px!important;max-width:56px!important;font-size:11px!important}html body.okv.okv-ed.okv-h #ui2Quick#ui2Quick#ui2Quick#ui2Quick button.okv-big{width:72px!important;min-width:72px!important;max-width:72px!important;font-size:12px!important}}
+@media (max-width:980px){html body.okv.okv-ed.okv-h #ui2Quick#ui2Quick#ui2Quick#ui2Quick button{width:46px!important;min-width:46px!important;max-width:46px!important;font-size:9.5px!important}html body.okv.okv-ed.okv-h #ui2Quick#ui2Quick#ui2Quick#ui2Quick button.okv-big{width:58px!important;min-width:58px!important;max-width:58px!important;font-size:10.5px!important}html body.okv.okv-ed.okv-h #ui2Quick#ui2Quick#ui2Quick#ui2Quick{padding:0 4px!important}}`;
   const T0 = b => (b.dataset.t || b.title || '').split(' (')[0];
   let laid = false;
-  function inject() { if ($('okvCss')) return; const s = document.createElement('style'); s.id = 'okvCss'; s.textContent = CSS; document.head.appendChild(s); document.body.classList.add('okv'); }
+  function inject() { if ($('okvCss')) return; const s = document.createElement('style'); s.id = 'okvCss'; s.textContent = CSS; document.head.appendChild(s); document.body.classList.add('okv'); document.body.classList.add('okv-h'); }
   function reorg() {
     const q = $('ui2Quick'); if (!q || !q.querySelector('.ui2-grp')) return; if (q.parentNode !== document.body) document.body.appendChild(q); /* izvan #work – stupac lijevo, ne reže se */
     const B = t => [...q.querySelectorAll('button')].find(b => T0(b) === t);
@@ -231,12 +260,15 @@ html body.okv #putPredaja .pp-x{background:#fff!important;border:1.5px solid #c9
     const mj = G('Mjerenje'); if (mj && br.nextElementSibling !== mj) br.after(mj);
     const mb = B('Mjeri'); if (mb) { mb.classList.add('okv-big'); if (mb.parentNode && mb !== mb.parentNode.firstElementChild) mb.parentNode.insertBefore(mb, mb.parentNode.firstElementChild); }
     const sk = document.body.classList.contains('put-mjere') ? 'mjere' : 'skica'; br.classList.toggle('put-hid', sk !== 'skica');
+    { /* v3.21: vodoravno – Brzi (Skica) ili Mjerenje (Mjere) desno, ostale skupine kao jedna traka lijevo */ const H = document.body.classList.contains('okv-h'), vis = g => !g.classList.contains('put-hid') && [...g.querySelectorAll('button')].some(b => !b.classList.contains('put-hid') && getComputedStyle(b).display !== 'none');
+      const gs = [...q.children].filter(g => g.classList.contains('ui2-grp')), R = br.classList.contains('put-hid') ? mj : br; for (const g of gs) g.classList.toggle('okv-r', H && g === R && vis(g));
+      const L = gs.filter(g => vis(g) && !g.classList.contains('okv-r')); for (const g of gs) { g.classList.toggle('okv-sf', H && g === L[0]); g.classList.toggle('okv-sl', H && g === L[L.length - 1]); } }
     let first = true; for (const g of q.children) { if (!g.classList.contains('ui2-grp')) continue; const vis = !g.classList.contains('put-hid') && [...g.querySelectorAll('button')].some(b => !b.classList.contains('put-hid') && getComputedStyle(b).display !== 'none'); g.classList.toggle('okv-first', vis && first); if (vis) first = false; }
     const sz = B('SZ') || [...q.querySelectorAll('button')].find(b => /^SZ|Sjever/.test(T0(b))); document.body.classList.toggle('okv-en', !!(sz && sz.offsetParent));
   }
   /* v3.03: stupac alata uvijek stane u visinu zaslona (tablet s trakom sustava je niži) – gumbi se smanje */
   let fitK = '';
-  function fit() { const q = $('ui2Quick'); if (!q || !q.clientHeight) return; const bs = [...q.querySelectorAll('button')].filter(b => b.offsetParent && b.offsetHeight); if (!bs.length) return;
+  function fit() { if (document.body.classList.contains('okv-h')) { document.documentElement.style.removeProperty('--okv-bh'); document.documentElement.style.removeProperty('--okv-bb'); document.body.classList.remove('okv-sm'); return; } const q = $('ui2Quick'); if (!q || !q.clientHeight) return; const bs = [...q.querySelectorAll('button')].filter(b => b.offsetParent && b.offsetHeight); if (!bs.length) return;
     const R = document.documentElement.style, cs = getComputedStyle(document.documentElement), h0 = parseFloat(cs.getPropertyValue('--okv-bh')) || 38, b0 = parseFloat(cs.getPropertyValue('--okv-bb')) || 50;
     const nB = bs.filter(b => b.classList.contains('okv-big')).length, nb = bs.length - nB, qt = q.getBoundingClientRect().top - q.scrollTop, need = Math.max(0, ...[...q.children].filter(c => c.offsetHeight).map(c => c.getBoundingClientRect().bottom - qt)) + 6, avail = q.clientHeight - 4, key = nb + '/' + nB + '/' + avail;
     if (key === fitK && need <= q.clientHeight + 1) return; const fixed = need - nb * h0 - nB * b0; let h = 38, hb = 50;

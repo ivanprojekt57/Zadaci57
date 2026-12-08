@@ -226,7 +226,7 @@ function build() {
     if (was) { if (sel !== BASE[0]) pen(); return; }
     for (const x of OVER) if (x !== sel && isOn(x)) document.querySelector(x).click();
     if (wasK && !KOTE.includes(sel) && prevLayer) { setLayer(prevLayer); prevLayer = null; }
-    if (KOTE.includes(sel)) { if (!prevLayer) prevLayer = curLayer(); setLayer('kote'); } else if (NACRT.includes(sel)) setLayer('nacrt'); else if (sel === '[data-tool="text"]') setLayer('opisi'); /* sloj prije alata – promjena sloja vraća alat na olovku */
+    if (KOTE.includes(sel)) { if (!prevLayer) prevLayer = curLayer(); setLayer('kote'); } else if (NACRT.includes(sel)) { /* v3.21: Olovka / Linija / Gumica u sloju Pogled (ili Bilješke) ostaju u tom sloju */ if (!(['[data-tool="pen"]', '[data-tool="line"]', '[data-tool="erase"]'].includes(sel) && ['pogled', 'biljeske'].includes(curLayer()))) setLayer('nacrt'); } else if (sel === '[data-tool="text"]') setLayer('opisi'); /* sloj prije alata – promjena sloja vraća alat na olovku */
     if (OVER.includes(sel)) pen();
     if (!isOn(sel)) o.click(); };
   /* Olovka ne svijetli dok je uključen drugi alat (Vrata, Od–do…) – ona je samo osnova ispod */
