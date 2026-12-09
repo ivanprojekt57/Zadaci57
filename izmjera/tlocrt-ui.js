@@ -72,7 +72,7 @@ function persist() {
 function ensureDom() {
   if ($('tlWiz')) return;
   const d = document.createElement('div'); d.id = 'tlWiz'; d.hidden = true;
-  d.innerHTML = '<div class="tl-head"><b>Tlocrt → DXF</b><span class="tl-ver">v3.23</span><span id="tlFloor"></span><div class="tl-steps" id="tlSteps"></div><button id="tlClose" class="tl-btn">✕ Zatvori</button></div><div id="tlFlow" hidden style="background:#12305e;padding:6px 12px"></div>' +
+  d.innerHTML = '<div class="tl-head"><b>Tlocrt → DXF</b><span class="tl-ver">v3.24</span><span id="tlFloor"></span><div class="tl-steps" id="tlSteps"></div><button id="tlClose" class="tl-btn">✕ Zatvori</button></div><div id="tlFlow" hidden style="background:#12305e;padding:6px 12px"></div>' +
     '<div class="tl-body"><div class="tl-view"><canvas id="tlCanvas"></canvas><div class="tl-zoom"><button id="tlFit" class="tl-btn" title="Prikaži sve">⤢</button></div><div id="tlWallPop" class="tl-pop" hidden></div></div><div class="tl-panel" id="tlPanel"></div></div>';
   document.body.appendChild(d);
   $('tlClose').onclick = close; $('tlFit').onclick = () => { W.view = null; draw(); };
@@ -86,7 +86,7 @@ function open(opts) {
   W.floor = app.currentFloor(); W.projectName = app.projectName();
   let t = W.floor.tlocrt || {};
   if ((t.v || 1) < 6) t = {}; // starija verzija: odgovori i očitanja ne odgovaraju novom prepoznavanju
-  W.st = { settings: loadSettings(), labels: t.labels || {}, answers: t.answers || {}, decisions: t.decisions || {}, openings: t.openings || {}, rec: t.rec || {}, wallT: t.wallT || {}, wallView: t.wallView || {}, niches: t.niches || {}, nicheKind: t.nicheKind || {}, stairs: t.stairs || {}, columns: t.columns || {}, offPick: t.offPick || {}, north: t.north != null ? t.north : null, wallSplit: t.wallSplit || [], roomSwap: t.roomSwap || {}, bigNo: t.bigNo || null, jogShare: t.jogShare || {} }; W.bigUndo = null; W.bigCache = null; dropOldEstimates(W.st);
+  W.st = { settings: loadSettings(), labels: t.labels || {}, answers: t.answers || {}, decisions: t.decisions || {}, openings: t.openings || {}, rec: t.rec || {}, wallT: t.wallT || {}, wallView: t.wallView || {}, niches: t.niches || {}, nicheKind: t.nicheKind || {}, stairs: t.stairs || {}, columns: t.columns || {}, offPick: t.offPick || {}, north: t.north != null ? t.north : null, wallSplit: t.wallSplit || [], roomSwap: t.roomSwap || {}, bigNo: t.bigNo || null, jogShare: t.jogShare || {}, wtMode: t.wtMode || {} }; W.bigUndo = null; W.bigCache = null; dropOldEstimates(W.st);
   W.m = null; W.out = null; W.q = null; W.sel = -1; W.view = null;
   $('tlFloor').textContent = W.projectName + ' · ' + (W.floor.name || 'Etaža');
   $('tlWiz').hidden = false; W.open = true; Ink.prepare();
@@ -203,19 +203,26 @@ function jogGroups() {
   return out; }
 function jogKey(g) { return g.ax + ':' + Math.round(g.c) + ':' + Math.round(g.at); }
 function jogUI() {
-  const box = $('tlJog'); if (!box) return; const G = jogGroups(); if (!G.length) { box.innerHTML = ''; return; }
-  const sideW = g => g.o === 'V' ? 'okomitog' : 'vodoravnog';
-  box.innerHTML = G.map((g, k) => { const D = (g.ext.dt || 0) + (g.int ? g.int.dt || 0 : 0), a = g.ext.dt || 0, b = g.int ? g.int.dt || 0 : 0;
-    return '<div class="tl-big" style="background:#f0f9ff;border-color:#93c5fd"><b>🧱 Razlika ' + C.fmt(Math.round(D * 10) / 10, 1) + ' cm na spoju ' + sideW(g) + ' zida</b><p style="margin:4px 0">Sad: vanjski zid ' + C.fmt(Math.round(a * 10) / 10, 1) + ' cm, unutarnji zid ' + C.fmt(Math.round(b * 10) / 10, 1) + ' cm (skok unutarnjeg zida je samo na strani poprečnog zida – u susjednoj prostoriji nema zuba). Kamo ide razlika?</p>' +
-      '<div class="tl-actions" style="flex-wrap:wrap"><button class="tl-btn" data-jg="' + k + '" data-r="0">Sve na vanjski</button><button class="tl-btn" data-jg="' + k + '" data-r="0.5">Pola-pola</button><button class="tl-btn" data-jg="' + k + '" data-r="1">Sve na unutarnji</button><button class="tl-btn" data-jg="' + k + '" data-r="x">✎ Upiši cm na unutarnji…</button></div></div>'; }).join('');
+  const box = $('tlJog'); if (!box) return; const G = jogGroups(); W.jogP = null; if (!G.length) { box.innerHTML = ''; return; }
+  const sideW = g => g.o === 'V' ? 'okomitog' : 'vodoravnog', ikOf = g => g.int ? jogKey(g.int) : g.cand ? (g.ax + ':' + Math.round(g.cand.c) + ':' + Math.round(g.cand.at)) : null;
+  W.jogP = G.map((g, k) => ({ n: k + 1, ext: { o: g.o, c: g.ext.c, at: g.ext.at }, int: g.int ? { o: g.int.o, c: g.int.c, at: g.int.at } : g.cand ? { o: g.cand.o, c: g.cand.c, at: g.cand.at } : null })); /* v3.24: oznaka spoja na tlocrtu (R1, R2…) */
+  box.innerHTML = G.map((g, k) => { const D = (g.ext.dt || 0) + (g.int ? g.int.dt || 0 : 0), a = g.ext.dt || 0, b = g.int ? g.int.dt || 0 : 0, js = W.st.jogShare || {}, ik = ikOf(g), cur = js[jogKey(g.ext)] != null ? 1 - js[jogKey(g.ext)] : null, ST = '" style="background:#ea580c!important;border-color:#ea580c!important;color:#fff!important', on = r => cur != null && Math.abs(cur - r) < 0.01 ? ST : '', onX = cur != null && ![0, 0.5, 1].some(r => Math.abs(cur - r) < 0.01) ? ST : '';
+    return '<div class="tl-big" data-jgc="' + k + '" style="background:#f0f9ff;border-color:#93c5fd"><b><span style="display:inline-block;min-width:26px;padding:0 5px;margin-right:4px;border-radius:12px;background:#ea580c;color:#fff;text-align:center">R' + (k + 1) + '</span>🧱 Razlika ' + C.fmt(Math.round(D * 10) / 10, 1) + ' cm na spoju ' + sideW(g) + ' zida</b><p style="margin:4px 0">Sad: na vanjski zid ide ' + C.fmt(Math.round(a * 10) / 10, 1) + ' cm, na unutarnji ' + C.fmt(Math.round(b * 10) / 10, 1) + ' cm (skok unutarnjeg zida je samo na strani poprečnog zida – u susjednoj prostoriji nema zuba). Kamo ide razlika?</p>' +
+      '<p style="margin:2px 0 6px;font-size:13px;color:#9a3412">Mjesto je na tlocrtu označeno narančasto (R' + (k + 1) + '): puni krug = vanjski zid, prazni krug = unutarnji zid.' + (cur != null ? ' Odabrano: ' + (cur < 0.01 ? 'sve na vanjski' : cur > 0.99 ? 'sve na unutarnji' : Math.abs(cur - 0.5) < 0.01 ? 'pola-pola' : C.fmt(Math.round(cur * D * 10) / 10, 1) + ' cm na unutarnji') + '.' : '') + '</p>' +
+      '<div class="tl-actions" style="flex-wrap:wrap"><button class="tl-btn' + on(0) + '" data-jg="' + k + '" data-r="0">Sve na vanjski</button><button class="tl-btn' + on(0.5) + '" data-jg="' + k + '" data-r="0.5">Pola-pola</button><button class="tl-btn' + on(1) + '" data-jg="' + k + '" data-r="1">Sve na unutarnji</button><button class="tl-btn' + onX + '" data-jg="' + k + '" data-r="x">✎ Upiši cm na unutarnji…</button></div></div>'; }).join('');
+  draw();
+  box.querySelectorAll('[data-jgc]').forEach(el => { el.onmouseenter = () => { W.jogHi = +el.dataset.jgc; draw(); }; el.onmouseleave = () => { W.jogHi = null; draw(); }; });
   box.querySelectorAll('[data-jg]').forEach(b => b.onclick = () => { const g = G[+b.dataset.jg], D = (g.ext.dt || 0) + (g.int ? g.int.dt || 0 : 0); let r = b.dataset.r;
     if (r === 'x') { const v = prompt('Koliko cm razlike ide na unutarnji zid (ukupno ' + C.fmt(Math.round(D * 10) / 10, 1) + ' cm)?', C.fmt(Math.round(D / 2 * 10) / 10, 1)); if (v == null) return; const x = parseFloat(String(v).replace(',', '.')); if (!(x >= 0)) return; r = D > 0 ? Math.min(1, x / D) : 0.5; } else r = +r;
     W.st.jogShare = W.st.jogShare || {}; let sp = (W.st.wallSplit || []).slice();
     if (!g.int && g.cand && r > 0) { sp.push(Object.assign({}, g.cand, { auto: true, soft: true, user: true })); }
     W.st.wallSplit = sp; try { W.m = C.analyze(W.floor, { splits: sp }); W.m.labels.forEach(l => { const kk = l.ocrKey || l.sig; if (W.st.rec[kk] != null) l.rec = W.st.rec[kk]; }); } catch (e) { }
     const ik = g.int ? jogKey(g.int) : g.cand ? (g.ax + ':' + Math.round(g.cand.c) + ':' + Math.round(g.cand.at)) : null; W.st.jogShare[jogKey(g.ext)] = 1 - r; if (ik) W.st.jogShare[ik] = r;
-    W.out = null; persist(); const sc = $('tlPanel').scrollTop; stepResult(); draw(); $('tlPanel').scrollTop = sc; });
+    W.out = null; persist(); const sc = $('tlPanel').scrollTop; W.jogHi = +b.dataset.jg; stepResult(); draw(); $('tlPanel').scrollTop = sc;
+    { const G2 = jogGroups(), g2 = G2[+b.dataset.jg] || G2.find(x => Math.abs(x.ext.at - g.ext.at) < 1 && Math.abs(x.ext.c - g.ext.c) < 1); const n = +b.dataset.jg + 1; jogToast(g2 ? 'R' + n + ': vanjski zid sad +' + C.fmt(Math.round((g2.ext.dt || 0) * 10) / 10, 1) + ' cm, unutarnji +' + C.fmt(Math.round((g2.int ? g2.int.dt || 0 : (1 - (1 - r)) * D) * 10) / 10, 1) + ' cm – pogledaj narančastu oznaku R' + n + ' na tlocrtu.' : 'R' + n + ': promijenjeno – pogledaj tlocrt.'); }
+    clearTimeout(W.jogT); W.jogT = setTimeout(() => { W.jogHi = null; draw(); }, 4000); });
 }
+function jogToast(t) { let el = document.getElementById('tlJogToast'); if (!el) { el = document.createElement('div'); el.id = 'tlJogToast'; el.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:99;background:#9a3412;color:#fff;padding:10px 16px;border-radius:10px;font:15px Arial;box-shadow:0 6px 18px #0005;max-width:80vw'; document.body.appendChild(el); } el.textContent = '🧱 ' + t; el.style.display = 'block'; clearTimeout(el._t); el._t = setTimeout(() => { el.style.display = 'none'; }, 4500); }
 function bigSplitSig() { const t = W.st; return JSON.stringify([t.labels, t.wallSplit, t.wallT, t.wallView, t.rec && Object.keys(t.rec).length, t.settings && t.settings.uskl]); }
 function bigSplitUI() {
   const box = $('tlBig'); if (!box) return; const sig = bigSplitSig();
@@ -509,6 +516,9 @@ function stepResult() {
   let h = (W.flow && window.IzmjeraNacrti ? '<div style="margin:0 0 10px"><button id="tlFlowDone" class="tl-btn primary" style="width:100%;font-size:17px;padding:12px">✓ Tlocrt gotov – ' + esc(IzmjeraNacrti.nextLabel()) + '</button></div>' : '') + '<h3>Tlocrt je spreman</h3>' +
     '<p>Korištenih kota: <b>' + r.nCons + '</b><br>Usklađeno: <b>' + adj.length + '</b> kota, najviše <b>' + C.fmt(r.maxAdj, 1) + ' %</b> (dopušteno ±' + C.fmt(W.st.settings.tol, 1) + ' %)</p>';
   const notes = [].concat(r.accepted, r.estimates, r.notes);
+  { const M = W.st.wtMode || {}, D = W.out.derivedT || {}; for (const k of Object.keys(M)) { const o = M[k] || {}, w = W.m.walls.find(x => C.wallKey(x) === k); if (!w || W.st.wallT[k] > 0) continue; const t = D[k] || (w.exterior ? W.st.settings.ext : W.st.settings.int), nm = o.t || k; /* v3.24: debljine ostavljene za kasnije */
+    if (o.m === 'ured') notes.unshift('🏢 Debljina zida ' + nm + ': ostavljena za ured – upiši je alatom 🧱 Debljina (dodir na zid). Sad se crta s ' + C.fmt(t) + ' cm' + (D[k] ? ' (izračunato iz mjera).' : ' (zadano).'));
+    else notes.unshift('🧮 Debljina zida ' + nm + ': ' + (D[k] ? 'izračunata iz ostalih mjera – ' + C.fmt(t) + ' cm.' : 'nema dovoljno mjera za izračun, uzeta zadana ' + C.fmt(t) + ' cm.')); } }
   if (adj.length) h += '<details><summary>Usklađene mjere</summary><ul>' + adj.map(a => '<li>#' + a.n + ': ' + C.fmt(a.value) + ' → ' + C.fmt(a.got, 1) + ' (' + C.fmtPct(a.rel) + ')</li>').join('') + '</ul></details>';
   if (notes.length) h += '<details open><summary>Za provjeru (' + notes.length + ')</summary><ul>' + notes.map(n => '<li>' + esc(n) + '</li>').join('') + '</ul></details>';
   h += '<p class="tl-note">U DXF-u: slojevi ' + C.LAYERS.map(l => l[0]).join(', ') + '. SKICA je isključena (uključi je za usporedbu). Mjere su u centimetrima.</p>' +
@@ -828,6 +838,13 @@ function drawResult() {
       const off = -(w.outSide || 1) * 45, q = w.o === 'H' ? { x: (a0 + a1) / 2, y: c + off } : { x: c + off, y: (a0 + a1) / 2 }, p = tr(q);
       cx.strokeStyle = '#ea580c'; cx.lineWidth = 4; const e0 = tr(w.o === 'H' ? { x: a0, y: c } : { x: c, y: a0 }), e1 = tr(w.o === 'H' ? { x: a1, y: c } : { x: c, y: a1 }); cx.beginPath(); cx.moveTo(e0.x, e0.y); cx.lineTo(e1.x, e1.y); cx.stroke();
       cx.fillStyle = '#ea580c'; cx.beginPath(); cx.arc(p.x, p.y, 12, 0, 7); cx.fill(); cx.fillStyle = '#fff'; cx.fillText('Z' + P.n, p.x, p.y + 4); }
+    cx.textAlign = 'start'; }
+  if (W.jogP && W.jogP.length && o.sol && W.m) { const m = W.m, mp = ax => { const P = m.axes[ax].map((a, i) => [a.s, o.sol[ax].x[i]]).filter(q => Number.isFinite(q[1])).sort((a, c) => a[0] - c[0]); return v => { if (P.length < 2) return NaN; let i = 0; while (i < P.length - 2 && v > P[i + 1][0]) i++; const [s0, x0] = P[i], [s1, x1] = P[i + 1]; return s1 === s0 ? x0 : x0 + (v - s0) * (x1 - x0) / (s1 - s0); }; }, MX = mp('X'), MY = mp('Y');
+    const at = J => J.o === 'H' ? { x: MX(J.at), y: MY(J.c) } : { x: MX(J.c), y: MY(J.at) }; cx.font = 'bold 12px Arial'; cx.textAlign = 'center';
+    for (const P of W.jogP) { const hi = W.jogHi === P.n - 1, A = at(P.ext), B = P.int ? at(P.int) : null; if (!Number.isFinite(A.x) || !Number.isFinite(A.y)) continue; const a = tr(A), b = B && Number.isFinite(B.x) && Number.isFinite(B.y) ? tr(B) : null, R = hi ? 22 : 16;
+      cx.strokeStyle = '#ea580c'; cx.lineWidth = hi ? 3 : 2; if (b) { cx.setLineDash([6, 5]); cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(b.x, b.y); cx.stroke(); cx.setLineDash([]); cx.beginPath(); cx.arc(b.x, b.y, R * 0.8, 0, 7); cx.fillStyle = '#ffffffcc'; cx.fill(); cx.stroke(); }
+      if (hi) { cx.beginPath(); cx.arc(a.x, a.y, R + 10, 0, 7); cx.strokeStyle = '#ea580c66'; cx.lineWidth = 6; cx.stroke(); }
+      cx.fillStyle = '#ea580c'; cx.beginPath(); cx.arc(a.x, a.y, R, 0, 7); cx.fill(); cx.fillStyle = '#fff'; cx.fillText('R' + P.n, a.x, a.y + 4); }
     cx.textAlign = 'start'; }
   if (W.geoF && W.geoF.length && W.st.geo && W.st.geo.open) { cx.font = 'bold 12px Arial'; cx.textAlign = 'center'; W.geoF.forEach((f, n) => { const q = f.o === 'H' ? { x: f.p.x, y: f.p.y + f.side * 70 } : { x: f.p.x + f.side * 70, y: f.p.y }, p = tr(q); cx.fillStyle = '#dc2626'; cx.beginPath(); cx.arc(p.x, p.y, 13, 0, 7); cx.fill(); cx.fillStyle = '#fff'; cx.fillText('G' + (n + 1), p.x, p.y + 4); }); cx.textAlign = 'start'; }
 }

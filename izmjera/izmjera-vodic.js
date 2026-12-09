@@ -145,11 +145,13 @@ function roomOps(r, used, out) { const m = T.m, B = T.B; if (!B || !B.ops) retur
     used.add(key); out.push({ type: 'ood', key, op, e: r.walls.find(x => x.w.id === op.wall), room: r }); }); }
 /* zid između dvije sobe bez otvora: debljina = razmak vrata u hodniku − (vrata→zid u sobi A) − (vrata→zid u sobi B) */
 function wt3Store() { const S = TR.tl(app.currentFloor()); return S.wt3 = S.wt3 || {}; }
+/* v3.24: debljina zida „neka izračuna iz drugih mjera” / „upisat ću u uredu” – pamti se uz kat, više se ne pita */
+function wtMode() { const S = TR.tl(app.currentFloor()); return S.wtMode = S.wtMode || {}; }
 function wt3Cands(rooms) {
   const m = T.m, E = m.E, out = []; if (!m) return out; const W3 = wt3Store();
   for (const w of m.walls) {
     if (w.view || w.obj || w.exterior) continue; const k = C.wallKey(w), d3 = W3[k] || {};
-    if (V.wtDirect.has(k) || (knownT(w) && !(d3.a > 0 || d3.b > 0 || d3.h > 0))) continue;
+    if (V.wtDirect.has(k) || wtMode()[k] || (TR.tl(app.currentFloor()).wallT[k] > 0 && !(d3.a > 0 && d3.b > 0 && d3.h > 0)) || (knownT(w) && !(d3.a > 0 || d3.b > 0 || d3.h > 0))) continue;
     if (m.openings.some(op => op.wall === w.id)) continue;
     for (const kEnd of [0, 1]) { if (!w.snapped[kEnd]) continue; const u = kEnd ? w.e1 : w.e0, dir = Math.sign((kEnd ? w.e0 : w.e1) - u) || 1;
       const P = m.walls.find(x => x.o !== w.o && !x.view && Math.abs(x.c - u) < 0.6 * E && w.c > x.e0 - E && w.c < x.e1 + E); if (!P) continue;
@@ -157,6 +159,7 @@ function wt3Cands(rooms) {
       const pt = (along, off) => w.o === 'H' ? { x: u + off, y: along } : { x: along, y: u + off };
       const rA = rooms.find(r => r.has(pt((A.s0 + A.s1) / 2, dir * 1.5 * E))), rB = rooms.find(r => r.has(pt((B.s0 + B.s1) / 2, dir * 1.5 * E))), rH = rooms.find(r => r.has(pt(w.c, -dir * 1.5 * E))) || null;
       if (!rA || !rB || rA === rB) continue;
+      { const rL = rooms.find(r => r.has(pt(w.c - 0.8 * E, dir * 1.5 * E))), rR = rooms.find(r => r.has(pt(w.c + 0.8 * E, dir * 1.5 * E))); if (rL !== rA || rR !== rB) continue; } /* v3.24: vrata moraju biti u dvije prostorije odmah uz taj zid (ne preko ostave između) */
       out.push({ w, k, P, u, dir, A, B, rA, rB, rH, pt, d3 }); break; }
   }
   return out;
@@ -165,6 +168,10 @@ function blkOfOp(op) { if (!T.m || !op) return null; const E = T.m.E; return blo
 function c3OfBlk(B) { for (const c of V.c3 || []) for (const [part, op] of [['a', c.A], ['b', c.B]]) { const b = blkOfOp(op); if (b && b.id === B.id) return { c, part }; } return null; }
 function c3Pt(c) { return raw(c.w.o === 'H' ? { x: c.u, y: c.w.c } : { x: c.w.c, y: c.u }); }
 function wt3Done(c) { const d = c.d3; return d.a > 0 && d.b > 0 && d.h > 0; }
+function wtLabel(q) { if (q.c) return rTxt(q.c.rA) + ' / ' + rTxt(q.c.rB); const rs = ((V.P && V.P.rooms) || []).filter(r => r.walls && r.walls.some(x => x.w.id === q.w.id)).map(rTxt); if (rs.length >= 2) return rs.slice(0, 2).join(' / '); const r = q.room; return ((r && rTxt(r)) || '') + (q.word ? ' – ' + q.word + (q.w.exterior ? ' vanjski' : '') : ''); }
+/* v3.24: „Znam debljinu” – odmah upis debljine tog zida (bez skakanja u drugu prostoriju) */
+function wtDirectQ(q) { const c = q.c, w = c.w, rr = [V.room, c.rA, c.rB, c.rH].find(r => r && r.walls && r.walls.some(x => x.w.id === w.id)), e = rr ? rr.walls.find(x => x.w.id === w.id) : { u0: w.e0, u1: w.e1, sides: new Set([1]) };
+  return { type: 'wt', key: 'wt:' + c.k, wk: c.k, w, e, room: rr || c.rA, word: 'između ' + rTxt(c.rA) + ' i ' + rTxt(c.rB), c3k: c.k }; }
 /* v2.38: najveći pravokutni dio prostorije (L-oblik, soba s izbočenjem) – unutarnja mjera se traži tamo gdje se stvarno mjeri, od zida do zida */
 function mainSpan(r, ax) { const R = r.rects || []; if (R.length < 2) return null; const lo = ax === 'X' ? 1 : 0, hi = lo + 2, a0 = ax === 'X' ? 0 : 1, a1 = a0 + 2, cuts = [...new Set(R.flatMap(q => [q[lo], q[hi]]))].sort((x, y) => x - y), cand = [];
   for (let k = 0; k < cuts.length - 1; k++) { const b0 = cuts[k], b1 = cuts[k + 1], mid = (b0 + b1) / 2; if (b1 - b0 < 1e-6) continue; const iv = R.filter(q => q[lo] <= mid && q[hi] >= mid).map(q => [q[a0], q[a1]]).sort((x, y) => x[0] - y[0]), mg = [];
@@ -267,7 +274,7 @@ function roomSteps(r, qs, used) {
       if (part === 'h') hs.push(q); else { const op = part === 'a' ? c.A : c.B, b = blkOfOp(op); gAdd(b ? 'b:' + b.id : opKey(op), opPt(op), q, op.type === 'vrata'); } } }
   for (const q of gq) { let gp = null; try { gp = TR.gapPoint(q); } catch (e) { } const a = q.ax === 'X' ? (q.si + q.sj) / 2 : (gp ? gp.x : (r.x0 + r.x1) / 2), b = q.ax === 'X' ? (gp ? gp.y : (r.y0 + r.y1) / 2) : (q.si + q.sj) / 2; gAdd('g:' + q.key, { x: a, y: b }, q, false); }
   const wts = [];
-  for (const e of r.walls) { const w = e.w, k = C.wallKey(w); if (used.has('w:' + k) || V.skip.has('wt:' + k) || knownT(w) || faces.has(w.id)) continue; { const c = c3.find(x => x.k === k); if (c && !(wt3Done(c) || ['a', 'b', 'h'].some(pp => V.skip.has('wt3:' + k + ':' + pp)))) continue; } used.add('w:' + k); const q = { type: 'wt', key: 'wt:' + k, wk: k, w, e, room: r }; wts.push(q);
+  for (const e of r.walls) { const w = e.w, k = C.wallKey(w); if (used.has('w:' + k) || V.skip.has('wt:' + k) || knownT(w) || faces.has(w.id) || wtMode()[k]) continue; { const c = c3.find(x => x.k === k); if (c && !(wt3Done(c) || ['a', 'b', 'h'].some(pp => V.skip.has('wt3:' + k + ':' + pp)))) continue; } used.add('w:' + k); const q = { type: 'wt', key: 'wt:' + k, wk: k, w, e, room: r }; wts.push(q);
     const u = (Math.max(e.u0, w.e0) + Math.min(e.u1, w.e1)) / 2; gAdd('w:' + k, w.o === 'H' ? { x: u, y: w.c } : { x: w.c, y: u }, q, false); }
   /* redom „u krug” po prostoriji: od vrata u smjeru kazaljke – za svaki zid dužina, otvori na njemu s mjerama i udaljenošću, pa debljina */
   { const cx = (r.x0 + r.x1) / 2, cy = (r.y0 + r.y1) / 2, ang = g => Math.atan2(g.p.y - cy, g.p.x - cx), rank = { gap: -1, blk: 0, ow: 0, nk: 1, nw: 1.5, nd: 2, cs: 1, cp: 3, bod: 3, ood: 3, od: 3, wt3: 4, st: 5, wt: 6 };
@@ -342,13 +349,13 @@ function qText(q) {
       for (const d of [-1, 1]) { const iz = TR.blkIz ? TR.blkIz(B, d, ws) : null; if (iz) { const wd = TR.blkEndWord(B, d), ar = wd.startsWith('←') ? ['← ', ''] : wd.startsWith('↑') ? ['↑ ', ''] : wd.startsWith('↓') ? ['↓ ', ''] : ['', ' →']; cs.push([3 * d, ar[0] + 'Od izbočenja' + ar[1]]); } } /* v2.79 */
       return { t: (isV ? (B.bk ? '▭ Otvor' : B.gar ? '🚗 Garažna vrata' : '🚪 Vrata') : '🪟 Prozor') + (B.w > 0 ? ' ' + TR.blkText(B) : '') + ' – udaljenost ' + (two ? 'od susjednog otvora' : three ? 'od izbočenja' : 'od ugla'), h: (two ? 'Od ruba susjednog prozora/vrata do ruba ' + (isV ? 'vrata' : 'prozora') + ' (zelena crta). Susjedni mora imati svoju udaljenost od ugla. ' : three ? 'Od lica izbočenja do ruba ' + (isV ? 'vrata' : 'prozora') + ' (zelena crta). ' + (izC && izC.ext ? 'Do ugla dodajem izbočenje ' + fmt(izC.ext) + ' cm. ' : 'Izbočenje još nema mjeru – izmjeri ga u ovoj prostoriji, pa se ' + (isV ? 'vrata smjeste' : 'prozor smjesti') + '. ') : 'Od ugla prostorije do ruba ' + (isV ? 'vrata' : 'prozora') + ' (zelena crta), mjereno s ove strane zida. ') + (c3OfBlk(B) ? 'Od označenog zida bez otvora – iz toga računam i njegovu debljinu. ' : '') + 'Odaberi od čega mjeriš:', corner: cs, cur: end, flip: !!ws, wallOf: c3OfBlk(B), zero: !two && !three }; }
     case 'wt': { const S = T.st && T.st.settings || C.DEFAULTS, def = q.w.exterior ? S.ext : S.int, word = (q.word || wtWord(q));
-      return { t: 'Debljina zida – ' + word + (q.w.exterior ? ' (vanjski)' : '') + (q.part ? ', dio ' + q.part : ''), h: 'Izmjeri u otvoru vrata ili prozora (s žbukom). Zadano ' + fmt(def) + ' cm.', pre: String(def), quick: q.w.exterior ? [25, 30, 38, 40, 45, 50] : [8, 10, 12, 15, 20, 25] }; }
+      return { t: 'Debljina zida – ' + word + (q.w.exterior ? ' (vanjski)' : '') + (q.part ? ', dio ' + q.part : ''), h: (q.c3k ? 'Zid nema otvora – upiši debljinu koju znaš (iz projekta, s kraja zida…). Zapamtit ću je i više ne pitam za taj zid.' : 'Izmjeri u otvoru vrata ili prozora (s žbukom). Zadano ' + fmt(def) + ' cm.'), pre: String(def), quick: q.w.exterior ? [25, 30, 38, 40, 45, 50] : [8, 10, 12, 15, 20, 25] }; }
     case 'ood': { const nm = q.nis ? (q.op.kind === 'zadebljanje' ? 'izbočenja' : 'niše') : q.op.type === 'prozor' ? 'prozora' : q.op.type === 'vrata' ? 'vrata' : 'otvora', mid = (q.op.s0 + q.op.s1) / 2, w = T.m.walls[q.op.wall], ws = oodWs(q), at = s => { const u = opCorner(q.op, s, ws); return w.o === 'H' ? { x: u, y: w.c } : { x: w.c, y: u }; }, M = w.o === 'H' ? { x: mid, y: w.c } : { x: w.c, y: mid };
       const nbW = o => o.type === 'prozor' ? 'susjednog prozora' : o.type === 'vrata' ? 'susjednih vrata' : 'susjednog otvora', cs = [[-1, CW[scrWord(M, at(-1))]], [1, CW[scrWord(M, at(1))]]];
       for (const d of [-1, 1]) { const nb = oodNb(q, d); if (nb) { const wd = scrWord(M, at(d)), ar = { lijevi: ['← ', ''], desni: ['', ' →'], gornji: ['↑ ', ''], donji: ['↓ ', ''] }[wd] || ['', '']; cs.push([2 * d, ar[0] + 'Od ' + nbW(nb) + ar[1]]); } }
       const cur = oodSide(q), two = Math.abs(cur) === 2;
       return { t: (q.nis ? (q.op.kind === 'zadebljanje' ? '▨ Izbočenje' : '⊔ Niša') : q.op.type === 'prozor' ? '🪟 Prozor' : q.op.type === 'vrata' ? '🚪 Vrata' : 'Otvor') + ' – udaljenost ' + (two ? 'od susjednog otvora' : 'od ugla'), h: (two ? 'Od ruba susjednog otvora do ruba ' + nm + ' (narančasta crta). Susjedni otvor mora imati svoju udaljenost od ugla.' : 'Od ugla do ruba ' + nm + ' (narančasta crta), mjereno s ove strane zida.') + ' Odaberi od čega mjeriš:', corner: cs, cur, flip: !q.nis, zero: !q.nis && !two }; }
-    case 'wt3': { const c = q.c, nmo = op => op.type === 'prozor' ? 'prozora' : 'vrata', n = { a: 1, b: 2, h: 3 }[q.part], hd = 'Debljina zida ' + c.rA.text + ' / ' + c.rB.text + ' (' + n + '/3)';
+    case 'wt3': { const c = q.c, nmo = op => op.type === 'prozor' ? 'prozora' : 'vrata', n = { a: 1, b: 2, h: 3 }[q.part], hd = 'Debljina zida ' + rTxt(c.rA) + ' / ' + rTxt(c.rB) + ' (' + n + '/3)';
       if (q.part === 'h') return { t: hd + ' – razmak između otvora', h: (c.rH ? 'U prostoriji ' + c.rH.text : 'Izvana') + ': od ruba jednih do ruba drugih ' + (c.A.type === 'prozor' && c.B.type === 'prozor' ? 'prozora' : 'vrata') + ' (narančasta crta). Iz tri mjere računam debljinu zida.', direct: true };
       const op = q.part === 'a' ? c.A : c.B; return { t: hd + ' – od ' + nmo(op) + ' do zida', h: 'Zid bez otvora (označen) ne možeš izmjeriti izravno. Izmjeri od ruba ' + nmo(op) + ' do tog zida (narančasta crta).', direct: true }; }
     case 'cs': { const sc = scaleNow(), b = q.col.bb, est = sc > 0 ? Math.round((q.ax === 'X' ? b.x1 - b.x0 : b.y1 - b.y0) * sc) : null, hor = scrHor(q.ax === 'X' ? { x: b.x0, y: 0 } : { x: 0, y: b.y0 }, q.ax === 'X' ? { x: b.x1, y: 0 } : { x: 0, y: b.y1 });
@@ -524,7 +531,7 @@ function step(noCenter) {
   const list = V.room ? (V.room.key === 'rest' ? P.rest : (P.per.get(V.room.key) || [])) : null;
   if (V.room && !list.length) { V.lastDone = V.room; V.room = null; if (V.lastDone.key !== 'rest' && store.get('izmjera-provjera-sobe', '1') === '1' && roomCheck(V.lastDone, P)) return; }
   if (!V.room) { if (!P.rooms.length && P.rest.length && !V.lastDone) { V.room = REST; return step(noCenter); } pickPanel(P); return; }
-  V.pick = false; const q = V.q = list[0], Q = qText(q); V.target = targetOf(q); V.fresh = false; if (Q.pre) { V.val = Q.pre; V.fresh = true; } if (q.type === 'vis' && V.lastH == null) { const lh = num(store.get('izmjera-zadnja-visina', '')); if (lh > 0) V.lastH = lh; }
+  V.pick = false; const fq = V.force; V.force = null; const q = V.q = fq || list[0], Q = qText(q); V.target = targetOf(q); V.fresh = false; if (Q.pre) { V.val = Q.pre; V.fresh = true; } if (q.type === 'vis' && V.lastH == null) { const lh = num(store.get('izmjera-zadnja-visina', '')); if (lh > 0) V.lastH = lh; }
   const pad = !Q.btns;
   p.innerHTML = '<div class="vd-head"><b>📏 ' + esc(rTxt(V.room)) + '</b><span class="vd-left">još ' + list.length + '</span>' + laserBtn() + (V.prev ? '<button data-a="back" title="Ponovi zadnju mjeru: ' + esc(V.prev.text || '') + '">↺</button>' : '') + '<button data-a="rooms" title="Druga prostorija">🏠</button><button data-a="x">✕</button></div>' +
     '<div class="vd-q">' + esc(Q.t) + '</div><div class="vd-h">' + esc(Q.h) + '</div>' +
@@ -536,7 +543,8 @@ function step(noCenter) {
     (q.type === 'viol' ? '<button data-a="acc">Prihvati</button><button data-a="ign">Zanemari kotu</button>' + (!q.chain ? '<button data-a="skok" title="Zidovi na skici leže na istoj crti, a u stvarnosti nisu u ravnini (odvojen dio, uvučena ili izbačena fasada)">↔ Zid ima skok</button>' : '') : '') +
     (q.type === 'vis' && V.lastH > 0 ? '<button data-a="sameH">Kao prethodna (' + fmt(V.lastH) + ')</button><button data-a="allH">Ista za sve</button>' : '') +
     (q.type === 'blk' || q.type === 'bod' ? '<button data-a="blkm">Postavke…</button>' : '') +
-    (q.type === 'wt3' ? '<button data-a="wtd">Znam debljinu</button>' : '') +
+    (q.type === 'wt3' ? '<button data-a="wtd" title="Upiši debljinu ovog zida izravno">🧱 Znam debljinu</button>' : '') +
+    (q.type === 'wt3' || q.type === 'wt' ? '<button data-a="wta" title="Ne pitaj više – debljinu izračunaj iz ostalih mjera (ako ih je dovoljno), inače zadana">🧮 Neka izračuna</button><button data-a="wtu" title="Ne pitaj više – debljinu upisujem u uredu (alat 🧱 Debljina)">🏢 U uredu</button>' : '') +
     '<button data-a="skip">Preskoči</button></div>';
   bindPanel(); app.redraw();
   if (!noCenter && V.target) { const cv = $('canvas'), s = app.screen(V.target.p); if (!(s.x > cv.clientWidth * 0.12 && s.x < cv.clientWidth * 0.6 && s.y > cv.clientHeight * 0.15 && s.y < cv.clientHeight * 0.85)) app.centerOn(V.target.p); }
@@ -555,16 +563,17 @@ function bindPanel() {
     if (a === 'laser') { window.IzmjeraLaser && IzmjeraLaser.toggle(); return; }
     if (a === 'lzr') { window.IzmjeraLaser && IzmjeraLaser.trigger(); return; }
     if (a === 'back') { goBack(); return; }
-    if (a === 'unskip') { V.skip.clear(); step(); return; }
+    if (a === 'unskip') { V.skip.clear(); { const M = wtMode(); Object.keys(M).forEach(k => delete M[k]); app.save(); } step(); return; }
     if (a === 'miss') { stop(); $('terenMissing') && $('terenMissing').click(); return; }
-    if (a === 'skip') { if (q) V.skip.add(q.key); step(); return; }
+    if (a === 'skip') { if (q) V.skip.add(q.key); if (q && q.c3k) ['a', 'b', 'h'].forEach(pp => V.skip.add('wt3:' + q.c3k + ':' + pp)); step(); return; }
     if (a === 'acc') { answer(null, 'accept'); step(); return; }
     if (a === 'ign') { answer(null, 'ignore'); step(); return; }
     if (a === 'skok') { b.disabled = true; b.textContent = 'Tražim…'; setTimeout(() => { stepFix(q); }, 30); return; }
     if (a === 'sameH') { answer(V.lastH); step(); return; }
     if (a === 'allH') { const v = V.val ? num(V.val) : V.lastH; if (v > 0) { allHeights(v); step(); } return; }
     if (a === 'blkm') { TR.blkMenu(q.id); return; }
-    if (a === 'wtd') { V.wtDirect.add(q.c.k); if (V.room !== q.c.rA && q.c.rA) V.room = q.c.rA; step(); return; }
+    if (a === 'wtd') { V.force = wtDirectQ(q); step(true); return; }
+    if (a === 'wta' || a === 'wtu') { const k = q.c ? q.c.k : q.wk, M = wtMode(); M[k] = { m: a === 'wta' ? 'auto' : 'ured', t: wtLabel(q) }; app.save(); T.sig = ''; toast(a === 'wta' ? '🧮 Debljina zida ' + M[k].t + ' – izračunat ću je iz ostalih mjera (ako ih nema dovoljno, uzima se zadana). Više je ne pitam.' : '🏢 Debljina zida ' + M[k].t + ' – ostavljeno za ured (alat 🧱 Debljina). Više je ne pitam; piše u Rezultatu pod „Za provjeru”.'); step(); return; }
     if (a === 'ok') { if (q.type === 'blk') { if (answer(null, V.val) !== false) step(); return; } const v = num(V.val); if (!(v > 0) && !(v === 0 && (q.type === 'gap' || q.type === 'bod' || q.type === 'ood'))) { toast('Upiši broj.'); return; } answer(v); step(); } });
 }
 function keyH(e) { if (!V.on || !V.q || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) return; const k = e.key;
@@ -1102,6 +1111,7 @@ app.hooks.tap.unshift((p, e) => {
     if (k && FRM.t === 'greda' && (kt === 'stup' || kt === 'greda')) { /* v2.49: nova greda smije krenuti sa stupa/grede; kratki dodir = izbornik */ const k0 = k; if (e.pointerType === 'touch') return TR.fingerTap(p, e, () => stMenu(k0)); dragStart(p, e, (a, b) => { if (Math.hypot(b.x - a.x, b.y - a.y) * app.scale() < 25) stMenu(k0); else frPlace('greda', a, b); }); return true; }
     if (k) { stMoveStart(p, k, e); return true; } if (FRM.t === 'terasa') { if (e.pointerType === 'touch') return TR.fingerTap(p, e, () => terPlace(p)); terPlace(p); return true; } if (e.pointerType === 'touch') return TR.fingerTap(p, e, () => frPlace(FRM.t, p)); if (FRM.t === 'stup') { stupPlace(p); return true; } dragStart(p, e, (a, b) => frPlace(FRM.t, a, b)); return true; }
   if (ZB.mode) { if (e && e.pointerType === 'touch') return TR.fingerTap(p, e, () => zubTap(p)); zubTap(p); return true; }
+  if (e && TR.tapMenu && !RMR.mode && !FRM.mode && !ST.mode && !T.blkMode && !T.delMode && !T.splitMode && !T.dbMode && !(V.on && V.pick) && T.m && TR.tapLay()) { const n = nisAt(p, 0.3 * T.m.E); if (n) return TR.tapMenu(e, () => nisEdit(n)); const c = colAt(p); if (c) return TR.tapMenu(e, () => colEdit(c)); } /* v3.24: dodir na izbočenje / stup = ispravak mjera */
   if (T.blkMode === 'prozor' && e) { const k = krHit(p); if (k) { stMoveStart(p, k, e); return true; } } /* krovni prozor: dodir = postavke, povlačenje = pomak */
   if (ST.mode) { const h0 = stHit(p); if (h0 && e) { stMoveStart(p, h0, e); return true; } /* dodir = postavke, povlačenje = pomakni cijelo stubište */ if (e && e.pointerType === 'touch') return TR.fingerTap(p, e, () => stTap(p)); const h = stHit(p); if (h) { stMenu(h); return true; } if (curLayer() !== 'nacrt') { toast('🪜 Stubište se postavlja u sloju Nacrt (gumb Nacrt).'); return true; } stDragStart(p); return true; }
   if (V.on && V.pick && T.m) { const a = C.rotP(p, -(T.m.theta || 0)), r = (V.P ? V.P.rooms : roomsOf()).find(x => x.has(a)); if (!r) return false; if (e && e.pointerType === 'touch') return TR.fingerTap(p, e, () => pickRoom(r.key)); pickRoom(r.key); return true; }
@@ -1114,6 +1124,13 @@ function fillRoom(ctx, r) { ctx.beginPath(); for (const [x0, y0, x1, y1] of r.re
 /* v2.38: ispravak upisanih mjera izbočenja/niše – dodir prstom na narančastu oznaku (▨ 97×52) ili alat Zub/niša pa dodir na plohu */
 function nisAt(p, tol) { const B = T.B, m = T.m; if (!B || !B.nis || !m) return null; const a = C.rotP(p, -(m.theta || 0)), E = tol != null ? tol : m.E;
   return B.nis.find(n => { const c0 = Math.min(n.cW, n.nc != null ? n.nc : n.cW) - E, c1 = Math.max(n.cW, n.nc != null ? n.nc : n.cW) + E, u = n.o === 'H' ? a.x : a.y, v = n.o === 'H' ? a.y : a.x; return u >= n.s0 - E && u <= n.s1 + E && v >= c0 && v <= c1; }) || null; }
+function colAt(p) { const B = T.B, m = T.m; if (!B || !B.cols || !m) return null; const a = C.rotP(p, -(m.theta || 0)), E = 0.3 * m.E; return B.cols.find(c => { const b = c.bb; return a.x >= b.x0 - E && a.x <= b.x1 + E && a.y >= b.y0 - E && a.y <= b.y1 + E; }) || null; }
+function colEdit(c) { const S = TR.tl(app.currentFloor()), C0 = S.columns = S.columns || {}, b = c.bb, hor = scrHor({ x: b.x0, y: 0 }, { x: b.x1, y: 0 }), lx = 'Stranica ' + (hor ? 'lijevo–desno' : 'gore–dolje') + ' (cm)', ly = 'Stranica ' + (hor ? 'gore–dolje' : 'lijevo–desno') + ' (cm)';
+  const d = sheet('<div class="tp-head"><b style="flex:1">▨ Mjere stupa / dimnjaka</b><button data-a="ok" class="primary">✓ Spremi</button><button data-a="x">✕</button></div>' +
+    '<div class="tp-row" style="align-items:flex-end"><label style="flex:1">' + lx + '<input data-n="w" inputmode="decimal" value="' + (c.w > 0 ? fmt(c.w) : '') + '"></label><label style="flex:1">' + ly + '<input data-n="h" inputmode="decimal" value="' + (c.h > 0 ? fmt(c.h) : '') + '"></label></div>' +
+    '<div class="tp-note">Prazno polje = mjera nije upisana, pa će je Mjeri ponovno pitati. Udaljenosti od zidova ostaju.</div>');
+  d.querySelector('[data-a="x"]').onclick = () => d.remove();
+  d.querySelector('[data-a="ok"]').onclick = () => { app.snapshot(); const o = Object.assign({}, C0[c.key] || {}); for (const k of ['w', 'h']) { const v = num(d.querySelector('[data-n="' + k + '"]').value); if (v > 0) o[k] = v; else delete o[k]; } C0[c.key] = o; app.save(); T.sig = ''; T.mGeo = null; TR.analyzeNow(true); app.redraw(); d.remove(); toast('▨ Stup ' + (o.w > 0 ? fmt(o.w) : '?') + '×' + (o.h > 0 ? fmt(o.h) : '?')); if (V.on) step(true); }; }
 function nisLblHit(p) { const r = 26 / app.scale(); return (NISL.find(h => Math.hypot(h.p.x - p.x, h.p.y - p.y) < r) || {}).n || null; }
 const NISL = [];
 function nisEdit(n) { const S = TR.tl(app.currentFloor()), cur = Object.assign({}, S.niches[n.key] || {}), izb = n.kind === 'zadebljanje', u = (n.s0 + n.s1) / 2, nc = n.nc != null ? n.nc : n.cW + 1;

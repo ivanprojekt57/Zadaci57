@@ -785,11 +785,14 @@ function fingerTap(p, e, act) {
   window.addEventListener('pointerdown', dn, true); window.addEventListener('pointerup', up, true); window.addEventListener('pointercancel', up, true);
   return 'hand';
 }
+/* v3.24: kratki dodir na izmjereni prozor / vrata / izbočenje otvara njegov izbornik mjera – i kad je uključeno Tipkaj (prije se otvaralo upisivanje kote) */
+function tapMenu(e, open) { const sx = e.clientX, sy = e.clientY, t0 = Date.now(), id = e.pointerId, n0 = app.items().length;
+  const up = ev => { if (ev.pointerId !== id) return; window.removeEventListener('pointerup', up, true);
+    if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 8 && Date.now() - t0 < 450) setTimeout(() => { const tb = $('typedBox'); if (tb) { const eo = window.__editKota; if (eo && !eo.blk) return; /* dodir na postojeću kotu = ispravak kote */ tb.remove(); window.__editKota = null; } const it = app.items(); if (it.length > n0) { const o = it[it.length - 1]; if (o && o.layer === 'kote' && o.pts && o.pts.length < 6) { it.pop(); app.save(); } } app.redraw(); open(); }, 30); };
+  window.addEventListener('pointerup', up, true); return false; }
+const tapLay = () => { const l = $('layer') && $('layer').value; return l === 'kote' || !!(window.IzmjeraVodic && IzmjeraVodic.V && IzmjeraVodic.V.on); };
 app.hooks.tap.push((p, e) => {
-  if (!T.blkMode && !T.splitMode && e && $('layer') && $('layer').value === 'kote' && blkHit(p)) { const sx = e.clientX, sy = e.clientY, t0 = Date.now(), id = e.pointerId, n0 = app.items().length;
-    const up = ev => { if (ev.pointerId !== id) return; window.removeEventListener('pointerup', up, true);
-      if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 8 && Date.now() - t0 < 450) setTimeout(() => { if ($('typedBox')) return; const it = app.items(); if (it.length > n0) { const o = it[it.length - 1]; if (o && o.layer === 'kote' && o.pts && o.pts.length < 6) { it.pop(); app.save(); app.redraw(); } } const h = blkHit(p); if (h) blkMenu(h); }, 30); };
-    window.addEventListener('pointerup', up, true); return false; }
+  if (!T.blkMode && !T.splitMode && !T.dbMode && !T.delMode && e && tapLay() && blkHit(p)) return tapMenu(e, () => { const h = blkHit(p); if (h) blkMenu(h); });
   if (T.dbMode) { dbStart(p); return true; }
   if (T.delMode && e && e.pointerType === 'touch') return fingerTap(p, e, () => delTap(p));
   if (T.delMode) { delTap(p); return true; }
@@ -853,7 +856,7 @@ addButtons(); document.addEventListener('DOMContentLoaded', addButtons);
   if (T.blkMode === 'prozor') { const L = getL('prozor'), cur = L.pv || '', lp = lastOf('prozor');
     return { t: '🪟 Prozor:', items: [['Prozor', ''], ['Fiksno ostakljenje', 'fix'], ['Staklena opeka', 'opeka']].map(([l, k]) => ({ l, on: cur === k, fn: () => { setL('prozor', { pv: k }); if (lp && (lp.pv || '') !== k && Date.now() - parseInt(String(lp.id).slice(1), 36) < 15000) { lp.pv = k; blkBuild(lp, true); } } })) }; }
 } catch (e) { } return null; });
-window.IzmjeraTeren = { blkWall, blkIz, blkSides, blkWideWarn, blkPlaceOd, blkEndWord, blkCorner, blkNb, blkWd, T, tl, stateOf, analyzeNow, schedule, collectMissing, certMissing, hRule, gapPoint, labelState, toast, sheet, esc, geoM, blkScale, blkMain, blkBuild, blkText, blkMenu, blkMissing, fingerTap, signature, toRaw };
+window.IzmjeraTeren = { tapMenu, tapLay, blkWall, blkIz, blkSides, blkWideWarn, blkPlaceOd, blkEndWord, blkCorner, blkNb, blkWd, T, tl, stateOf, analyzeNow, schedule, collectMissing, certMissing, hRule, gapPoint, labelState, toast, sheet, esc, geoM, blkScale, blkMain, blkBuild, blkText, blkMenu, blkMissing, fingerTap, signature, toRaw };
 const css = document.createElement('style'); css.textContent =
   '#terenPanel{position:fixed;right:10px;top:56px;width:340px;max-width:calc(100vw - 20px);max-height:calc(100vh - 80px);overflow:auto;z-index:40;background:#fff;border:2px solid #dc2626;border-radius:12px;padding:10px 12px;box-shadow:0 8px 24px #0003;font:14px Arial;color:#102b52}' +
   '#terenPanel[hidden]{display:none}.tp-head{display:flex;gap:8px;align-items:center;justify-content:space-between}.tp-head b{flex:1}.tp-head button,.tp-row button{min-height:40px;padding:6px 12px;border-radius:9px;border:1px solid #b8cde5;background:#fff;color:#17457f;font-weight:700;font-size:14px}' +

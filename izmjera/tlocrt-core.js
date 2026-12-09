@@ -975,7 +975,7 @@ function analyze(floor, opts) {
     if (n.wall == null) return; const lo = Math.min(n.cW, n.nc), hi = Math.max(n.cW, n.nc), rect = n.o === 'H' ? { x0: n.s0, x1: n.s1, y0: lo, y1: hi } : { x0: lo, x1: hi, y0: n.s0, y1: n.s1 }, zs = Math.sign(n.nc - n.cW) || 1, dDir = n.o === 'H' ? 'V' : 'H';
     // brojevi uz zub: smjer pisanja odlučuje (uzduž zida = širina, poprijeko = dubina); bliži zubu ima prednost
     const cands = [];
-    for (const l of labels) { if (l.role || l.chev || l.nrole || l.chevOnly) continue; const b = l.bb, dist = Math.max(0, rect.x0 - b.x1, b.x0 - rect.x1, rect.y0 - b.y1, b.y0 - rect.y1); if (dist > 1.2 * hMed) continue;
+    for (const l of labels) { if (l.role || l.chev || l.nrole || l.chevOnly || l.pin || l.gap || l.cm) continue; /* v3.24: kota iz Mjeri (udaljenost prozora, dužina zida) nije mjera zuba */ const b = l.bb, dist = Math.max(0, rect.x0 - b.x1, b.x0 - rect.x1, rect.y0 - b.y1, b.y0 - rect.y1); if (dist > 1.2 * hMed) continue;
       const v = n.o === 'H' ? l.cy : l.cx, u = n.o === 'H' ? l.cx : l.cy, bv0 = n.o === 'H' ? b.y0 : b.x0, bv1 = n.o === 'H' ? b.y1 : b.x1, far = (v - n.cW) * zs < -0.2 * hMed ? 0.6 * hMed : 0;
       const along = u > n.s0 - 0.5 * hMed && u < n.s1 + 0.5 * hMed; // širina mora stajati uz sam zub
       const inBand = (v > lo && v < hi) || (dist === 0 && bv0 < hi - 0.15 * (hi - lo) && bv1 > lo + 0.15 * (hi - lo));
@@ -1269,7 +1269,7 @@ function buildConstraints(m, st) {
     }
   });
   for (const S of stairs) { const ov = st.stairs && st.stairs[S.key]; if (!ov) continue; for (const k of ['n', 'L', 'w', 'podest', 'H']) if (ov[k] > 0 && (!S[k] || !ov.est)) { S[k] = ov[k]; if (ov.est) S.est = true; } /* ručni ispravak ima prednost pred brojem sa skice */ if (ov.dir) S.dir = ov.dir; S.done = true; }
-  for (const n of nis) { const ov = st.niches && st.niches[n.key]; if (ov) { if (ov.d > 0 && !n.d) { n.d = ov.d; n.dEst = !!ov.est; } if (ov.w > 0 && !n.w) n.w = ov.w; } }
+  for (const n of nis) { const ov = st.niches && st.niches[n.key]; if (ov) { if (ov.d > 0 && (!n.d || !ov.est)) { n.d = ov.d; n.dEst = !!ov.est; } if (ov.w > 0 && (!n.w || !ov.est)) n.w = ov.w; } } /* v3.24: ispravak upisan u Mjeri / ✎ ima prednost pred brojem sa skice */
   /* v2.58: geodetska podloga – vanjske mjere pročelja s geodetske podloge (samo kad je uključeno „Prilagodi”): imaju prednost, razlika ide u ostale mjere */
   if (st.geo && st.geo.on && st.geo.v) for (const G of geoSides(m)) { const v = +st.geo.v[G.key]; if (!(v > 0)) continue;
     const add = -(axisT(m, G.ax, G.i, st) / 2 + axisT(m, G.ax, G.j, st) / 2); cons.push({ ax: G.ax, i: G.i, j: G.j, target: v + add, value: v, add, kind: 'geo', prio: true, key: 'geo:' + G.key }); }
@@ -1798,7 +1798,7 @@ function build(m, st) {
   const X = sol.X.x, Y = sol.Y.x;
   const wx = s => warp(m, 'X', X, s), wy = s => warp(m, 'Y', Y, s); const sbA = new Map();
   const KG = KZ.length ? kosiGeo(m, st, X, Y, KZ) : null;
-  const out = { lines: [], arcs: [], texts: [], polys: [], circles: [], report: { adjusted: [], estimates: [], notes: B.notes.map(n => n.text), accepted: [] } };
+  const out = { derivedT: B.derivedT || {}, lines: [], arcs: [], texts: [], polys: [], circles: [], report: { adjusted: [], estimates: [], notes: B.notes.map(n => n.text), accepted: [] } };
   if (m.far) out.report.notes.push('Daleko od tlocrta ' + (m.far === 1 ? 'je 1 crta' : 'ima ' + m.far + ' crta') + ' bez kota (vjerojatno ostaci crtanja). Ne utječu na mjere tlocrta, ali ih obriši ako nisu dio objekta.'); /* v2.37 */
   for (const g of m.jogs || []) { const d = sol[g.ax].x[g.j] - sol[g.ax].x[g.i]; if (Math.abs(d) < 0.5 || g.gap) continue; /* v2.42: zidovi razdvojeni prolazom – nisu prelomljeni zid */ if (g.soft) { /* v2.37: vanjski zid s ravnom fasadom opisan je već napomenom o debljini */ if (g.ft == null && !g.der) out.report.notes.push('Mala razlika mjera (' + fmt(Math.abs(d), 1) + ' cm): prostorije su točno po mjerama, a zid između njih ima mali zub.'); continue; } if (g.ft != null) { out.report.notes.push('Vanjski zid u dvije debljine: fasada ravna, zub ' + fmt(Math.abs(2 * d), 1) + ' cm je unutra.'); continue; } out.report.notes.push('Prelomljeni zid: ' + (g.o === 'V' ? 'donji dio pomaknut ' + (d > 0 ? 'desno' : 'lijevo') : 'desni dio pomaknut ' + (d > 0 ? 'prema dolje' : 'prema gore')) + ' za ' + fmt(Math.abs(d), 1) + ' cm (os zida).'); }
   const L = (layer, a, b) => out.lines.push({ layer, a, b });
