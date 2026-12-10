@@ -43,7 +43,7 @@
   function header() {
     if ($('putSteps')) return true; const fl = $('ui2Floor'); if (!fl) return false;
     const d = document.createElement('div'); d.id = 'putSteps'; fl.after(d);
-    d.addEventListener('click', e => { const b = e.target.closest('[data-st]'); if (!b) return; e.stopPropagation(); go(b.dataset.st, b); });
+    d.addEventListener('click', e => { if (e.target.closest('[data-pdf]')) { e.stopPropagation(); const o = $('layerpdf'); if (o) o.click(); return; } const b = e.target.closest('[data-st]'); if (!b) return; e.stopPropagation(); go(b.dataset.st, b); });
     return true;
   }
   let hsig = '';
@@ -58,7 +58,7 @@
     d.innerHTML = S.map(([k, ic, lb], i) => { const dn = D[k] && k !== act; let bd = '';
       if (k === 'ecpod' && ec < 9) bd = '<i>' + ec + '/9</i>'; else if (k === 'mjere' && n > 0) bd = '<i>još ' + n + '</i>'; else if (k === 'odlazak') bd = pv ? '<i>' + pv + '</i>' : ''; else if (k === 'tlocrt' && fsN && okN < fsN) bd = '<i class="g">' + okN + '/' + fsN + '</i>';
       const grp = i === 0 ? '<span class="put-grp">' + sIc('teren') + '<span class="put-t">Na terenu</span></span>' : k === 'tlocrt' ? '<span class="put-grp g2">' + sIc('ured') + '<span class="put-t">U uredu</span></span>' : '<span class="put-sep">›</span>';
-      return grp + '<button type="button" class="put-st' + (k === act ? ' on' : '') + (dn ? ' done' : '') + '" data-st="' + k + '" title="' + esc(lb) + '"><span class="put-n">' + (dn ? '✓' : i + 1) + '</span><span class="put-lb"><span class="put-ic">' + (SIC[k] ? sIc(k) : ic + ' ') + '</span><span class="put-t">' + esc(lb) + '</span></span>' + bd + '</button>'; }).join('');
+      return grp + '<button type="button" class="put-st' + (k === act ? ' on' : '') + (dn ? ' done' : '') + '" data-st="' + k + '" title="' + esc(lb) + '"><span class="put-n">' + (dn ? '✓' : i + 1) + '</span><span class="put-lb"><span class="put-ic">' + (SIC[k] ? sIc(k) : ic + ' ') + '</span><span class="put-t">' + esc(lb) + '</span></span>' + bd + '</button>'; }).join('') + '<button type="button" class="put-pdf" data-pdf="1" title="PDF skice ove etaže (slojevi, zaglavlje, fotografije)">' + sIc('dok') + '<span>PDF etaže</span></button>'; /* v3.26: PDF skice uvijek pri ruci */
     /* ime projekta umjesto „Izlaz” */
     const bh = $('backhome'); if (bh) { const t = [...bh.childNodes].reverse().find(x => x.nodeType === 3); const nm = ' ' + (pname() || 'Izlaz'); if (t && t.textContent !== nm) t.textContent = nm; bh.title = 'Natrag na popis projekata'; }
   }
@@ -282,7 +282,7 @@ body.ui2 #enOpen,body.ui2 #ecQuick,body.ui2 #sjBtn,body.ui2 #ui2Left,body.ui2 #u
 html body #ui2Quick #putSjever.sj-n{background:#fff7ed!important;color:#9a3412!important;box-shadow:inset 0 0 0 2.5px #f97316!important;position:relative;overflow:visible}
 html body #ui2Quick #putSjever.sj-n::after{content:'!';position:absolute;top:-3px;right:-3px;width:16px;height:16px;border-radius:50%;background:#dc2626;color:#fff;font:900 11px/16px Arial;text-align:center}
 html body #ui2Quick #putSjever.sj-ok{background:#059669!important;color:#fff!important;box-shadow:inset 0 -3px 0 #a7f3d0!important}
-#putSteps{display:flex;align-items:center;gap:3px;margin-left:10px;min-width:0;overflow-x:auto;scrollbar-width:none}#putSteps::-webkit-scrollbar{display:none}
+#putSteps{display:flex;align-items:center;gap:3px;margin-left:10px;min-width:0;overflow-x:auto;scrollbar-width:none}#putSteps .put-pdf{flex:none;display:inline-flex;align-items:center;gap:4px;margin-left:8px;padding:4px 10px;border:1px solid rgba(255,255,255,.25);border-radius:8px;background:transparent;color:inherit;font:700 13px Arial;cursor:pointer}#putSteps .put-pdf svg{width:18px;height:18px}#putSteps::-webkit-scrollbar{display:none}
 html body #putSteps .put-st{display:flex;align-items:center;gap:6px;height:38px;min-height:38px!important;padding:0 12px 0 6px!important;border-radius:999px!important;border:1px solid rgba(255,255,255,.18)!important;background:rgba(255,255,255,.07)!important;color:#dbe7f6!important;font:700 13px Arial!important;white-space:nowrap;cursor:pointer;min-width:0!important;width:auto!important;flex:none;box-shadow:none!important}
 #putSteps .put-n{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:rgba(255,255,255,.14);font:800 12px Arial}
 #putSteps .put-st i{font-style:normal;font-weight:800;color:#fbbf24;margin-left:2px}#putSteps .put-st i.g{color:#9fb6d3}
