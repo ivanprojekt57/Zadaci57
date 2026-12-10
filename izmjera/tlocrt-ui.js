@@ -72,7 +72,7 @@ function persist() {
 function ensureDom() {
   if ($('tlWiz')) return;
   const d = document.createElement('div'); d.id = 'tlWiz'; d.hidden = true;
-  d.innerHTML = '<div class="tl-head"><b>Tlocrt → DXF</b><span class="tl-ver">v3.24</span><span id="tlFloor"></span><div class="tl-steps" id="tlSteps"></div><button id="tlClose" class="tl-btn">✕ Zatvori</button></div><div id="tlFlow" hidden style="background:#12305e;padding:6px 12px"></div>' +
+  d.innerHTML = '<div class="tl-head"><b>Tlocrt → DXF</b><span class="tl-ver">v3.25</span><span id="tlFloor"></span><div class="tl-steps" id="tlSteps"></div><button id="tlClose" class="tl-btn">✕ Zatvori</button></div><div id="tlFlow" hidden style="background:#12305e;padding:6px 12px"></div>' +
     '<div class="tl-body"><div class="tl-view"><canvas id="tlCanvas"></canvas><div class="tl-zoom"><button id="tlFit" class="tl-btn" title="Prikaži sve">⤢</button></div><div id="tlWallPop" class="tl-pop" hidden></div></div><div class="tl-panel" id="tlPanel"></div></div>';
   document.body.appendChild(d);
   $('tlClose').onclick = close; $('tlFit').onclick = () => { W.view = null; draw(); };
@@ -226,21 +226,30 @@ function jogToast(t) { let el = document.getElementById('tlJogToast'); if (!el) 
 function bigSplitSig() { const t = W.st; return JSON.stringify([t.labels, t.wallSplit, t.wallT, t.wallView, t.rec && Object.keys(t.rec).length, t.settings && t.settings.uskl]); }
 function bigSplitUI() {
   const box = $('tlBig'); if (!box) return; const sig = bigSplitSig();
-  if (W.st.bigNo === sig) { box.innerHTML = ''; W.bigP = null; return; }
+  if (W.st.bigNo === sig) { box.innerHTML = W.bigUndo ? '<div class="tl-big"><b>🧱 Zidovi su prelomljeni</b><div class="tl-actions"><button id="tlBigUndo" class="tl-btn">↩ Vrati kako je bilo</button></div></div>' : ''; W.bigP = null; bindBig(); return; }
   if (!W.bigCache || W.bigCache.sig !== sig) { let r = null; try { r = bigSplitCalc(); } catch (e) { } W.bigCache = { sig, r }; }
   const r = W.bigCache.r; W.bigP = null; if (!r) { box.innerHTML = W.bigUndo ? '<div class="tl-big"><b>🧱 Zidovi su prelomljeni</b><div class="tl-actions"><button id="tlBigUndo" class="tl-btn">↩ Vrati kako je bilo</button></div></div>' : ''; bindBig(); return; }
   const side = w => w.exterior ? ({ 'H-1': 'gornji vanjski', 'H1': 'donji vanjski', 'V-1': 'lijevi vanjski', 'V1': 'desni vanjski' }[w.o + (w.outSide || 0)] || 'vanjski') : 'unutarnji';
-  W.bigP = r.rows.map((x, n) => ({ w: x.w, pos: x.pos, n: n + 1 }));
+  W.bigP = r.rows.map((x, n) => ({ w: x.w, pos: x.pos, n: n + 1 })); if (!W.bigSel || W.bigSel.sig !== sig) W.bigSel = { sig, on: r.rows.map(() => true) }; const SEL = W.bigSel.on, nOn = SEL.filter(Boolean).length;
+  const chip = (n, v, t) => '<button type="button" class="tl-btn" data-bz="' + n + '" data-bv="' + v + '" style="min-height:34px;padding:4px 10px;font-size:13px' + (SEL[n] === v ? ';background:#ea580c!important;border-color:#ea580c!important;color:#fff!important' : '') + '">' + t + '</button>';
   box.innerHTML = '<div class="tl-big"><b>🧱 Prelomiti zidove umjesto mijenjanja prostorija?</b>' +
     '<p>Mjere prostorija uz iste zidove ne slažu se (do <b>' + C.fmt(Math.round(r.before * 10) / 10, 1) + ' cm</b>, ' + r.nB + ' mjera izvan ±' + C.fmt(lim0(), 1) + ' cm). Ako prelomim zidove, fasada ostaje ravna, prostorije ostaju po izmjeri, a mijenja se debljina zida:</p>' +
-    '<ul>' + r.rows.map((x, n) => '<li><b>Z' + (n + 1) + '</b> ' + side(x.w) + ' zid: ' + C.fmt(x.t0, 1) + ' → <b>' + C.fmt(x.t1, 1) + ' cm</b> (' + (x.t1 > x.t0 ? '+' : '') + C.fmt(Math.round((x.t1 - x.t0) * 10) / 10, 1) + ')</li>').join('') + '</ul>' +
+    '<ul style="list-style:none;padding:0;margin:6px 0">' + r.rows.map((x, n) => '<li style="margin:0 0 8px"><b>Z' + (n + 1) + '</b> ' + side(x.w) + ' zid: ' + C.fmt(x.t0, 1) + ' → <b>' + C.fmt(x.t1, 1) + ' cm</b> (' + (x.t1 > x.t0 ? '+' : '') + C.fmt(Math.round((x.t1 - x.t0) * 10) / 10, 1) + ')<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">' + chip(n, true, '✓ Prelomi') + chip(n, false, '✕ Prilagodi prostorije') + '</div></li>').join('') + '</ul>' +
     (r.nA ? '<p>Nakon prijeloma izvan ±' + C.fmt(lim0(), 1) + ' cm ostaje još <b>' + r.nA + '</b> mjera (najviše ' + C.fmt(Math.round(r.after * 10) / 10, 1) + ' cm) – te mjere provjeri, tamo se zid ne može razumno prelomiti.</p>' : '') + '<p class="tl-note">Oznake Z1, Z2… vidiš na tlocrtu (narančasto). Ako odbiješ, prostorije se smanje/povećaju kao dosad.</p>' +
-    '<div class="tl-actions"><button id="tlBigOk" class="tl-btn primary">✓ Prelomi zidove</button><button id="tlBigNo" class="tl-btn">✕ Ne, prilagodi prostorije</button></div></div>';
+    '<div class="tl-actions"><button id="tlBigOk" class="tl-btn primary"' + (nOn ? '' : ' disabled') + '>✓ ' + (nOn === r.rows.length ? 'Prelomi zidove' : 'Prelomi odabrane (' + nOn + ')') + '</button><button id="tlBigNo" class="tl-btn">✕ Ništa ne lomi</button></div><p class="tl-note">Za svaki zid biraš posebno. Kamo ide skok na spoju (vanjski / pola-pola / unutarnji) biraš nakon prijeloma u karticama R1, R2…</p></div>';
+  box.querySelectorAll('[data-bz]').forEach(b => b.onclick = () => { W.bigSel.on[+b.dataset.bz] = b.dataset.bv === 'true'; const sc = $('tlPanel').scrollTop; bigSplitUI(); $('tlPanel').scrollTop = sc; });
   bindBig(); draw();
 }
 function bindBig() {
   if ($('tlBigOk')) $('tlBigOk').onclick = () => { const r = W.bigCache && W.bigCache.r; if (!r) return; W.bigUndo = { wallSplit: (W.st.wallSplit || []).slice(), wallT: Object.assign({}, W.st.wallT), wallView: Object.assign({}, W.st.wallView) };
-    W.st.wallSplit = r.sp; W.st.wallT = r.wallT; W.st.wallView = r.wallView; W.m = r.m; W.out = null; W.bigP = null; persist(); stepResult(); draw(); };
+    const SEL = (W.bigSel && W.bigSel.on) || r.rows.map(() => true), all = SEL.every(Boolean);
+    if (all) { W.st.wallSplit = r.sp; W.st.wallT = r.wallT; W.st.wallView = r.wallView; W.m = r.m; }
+    else { /* v3.25: samo odabrani zidovi – prijelomi koji pripadaju neodabranim zidovima se ne uzimaju */ const E = W.m.E, sp0 = W.st.wallSplit || [], same = (a, b) => a.o === b.o && Math.abs(a.c - b.c) < 2 * E && Math.abs(a.at - b.at) < 2 * E;
+      const owner = h => r.rows.map((x, n) => (h.o === x.w.o && Math.abs(h.c - x.w.c) < 3 * E && h.at > x.w.e0 - 2 * E && h.at < x.w.e1 + 2 * E) ? n : -1).filter(n => n >= 0);
+      const keep = r.sp.filter(h => sp0.some(q => same(q, h)) || (() => { const ow = owner(h); return !ow.length || ow.some(n => SEL[n]); })());
+      W.st.wallSplit = keep; W.st.wallT = Object.assign({}, W.st.wallT, r.wallT); W.st.wallView = Object.assign({}, W.st.wallView, r.wallView);
+      try { W.m = C.analyze(W.floor, { splits: keep }); W.m.labels.forEach(l => { const k = l.ocrKey || l.sig; if (W.st.rec[k] != null) l.rec = W.st.rec[k]; }); } catch (e) { } }
+    W.out = null; W.bigP = null; W.st.bigNo = bigSplitSig(); persist(); stepResult(); draw(); };
   if ($('tlBigNo')) $('tlBigNo').onclick = () => { W.st.bigNo = bigSplitSig(); W.bigP = null; persist(); const sc = $('tlPanel').scrollTop; stepResult(); draw(); $('tlPanel').scrollTop = sc; };
   if ($('tlBigUndo')) $('tlBigUndo').onclick = () => { const u = W.bigUndo; if (!u) return; W.st.wallSplit = u.wallSplit; W.st.wallT = u.wallT; W.st.wallView = u.wallView; W.bigUndo = null; W.st.bigNo = null;
     try { W.m = C.analyze(W.floor, { splits: W.st.wallSplit }); W.m.labels.forEach(l => { const k = l.ocrKey || l.sig; if (W.st.rec[k] != null) l.rec = W.st.rec[k]; }); } catch (e) { } W.out = null; persist(); W.st.bigNo = bigSplitSig(); persist(); stepResult(); draw(); };

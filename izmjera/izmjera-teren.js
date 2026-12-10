@@ -771,8 +771,14 @@ function splitTool(p) {
   if (hit >= 0) { const x = sp[hit]; if (x.auto) x.off = true; else sp.splice(hit, 1); app.save(); T.sig = ''; T.mGeo = null; toast('Oznaka loma zida uklonjena.'); app.redraw(); return; }
   if (!cutTap(p)) toast('✂ Dodirni crtu koju treba razrezati.');
 }
+/* v3.25: dodir je na samom znaku otvora (uz zid), ne bilo gdje u luku vrata */
+function blkOnLine(p, id) { const o = app.items().find(x => x.blk && x.blk.main && x.blk.id === id), B = o && o.blk; if (!B) return false; const E = (geoM() && geoM().E) || 10; return Math.abs((p.x - B.c.x) * B.nv.x + (p.y - B.c.y) * B.nv.y) <= 1.6 * E; }
 function blkTool(p, finger) { blkQuickClose();
-  const lay = ($('layer') && $('layer').value) || 'nacrt', h = blkHit(p, lay === 'nacrt' ? T.blkMode : null);
+  const lay = ($('layer') && $('layer').value) || 'nacrt'; let h = blkHit(p, lay === 'nacrt' ? T.blkMode : null);
+  if (h && lay === 'nacrt') { /* v3.25: dodir u luku postojećih vrata, a blizu drugog zida = nova vrata na tom zidu (npr. kupaonica uz hodnik) */
+    const o = app.items().find(x => x.blk && x.blk.main && x.blk.id === h), B = o && o.blk, W0 = blkWall(p);
+    if (B && W0) { const E = (geoM() && geoM().E) || 10, v = (p.x - B.c.x) * B.nv.x + (p.y - B.c.y) * B.nv.y, par = Math.abs(W0.nv.x * B.nv.x + W0.nv.y * B.nv.y) > 0.9, sameLine = par && Math.abs((W0.c.x - B.c.x) * B.nv.x + (W0.c.y - B.c.y) * B.nv.y) < 1.2 * E;
+      if (!sameLine && Math.abs(v) > 1.2 * E) h = null; } }
   if (h) { blkMenu(h); return; }
   if (lay !== 'nacrt') { toast('Prozori i vrata se postavljaju u sloju Nacrt (gumb N). Ovdje dodir na postojeći otvara njegove postavke.'); return; }
   if (T.blkMode === 'vrata' && !finger) blkDragStart(p); else blkPlace(p, T.blkMode); }
@@ -792,7 +798,7 @@ function tapMenu(e, open) { const sx = e.clientX, sy = e.clientY, t0 = Date.now(
   window.addEventListener('pointerup', up, true); return false; }
 const tapLay = () => { const l = $('layer') && $('layer').value; return l === 'kote' || !!(window.IzmjeraVodic && IzmjeraVodic.V && IzmjeraVodic.V.on); };
 app.hooks.tap.push((p, e) => {
-  if (!T.blkMode && !T.splitMode && !T.dbMode && !T.delMode && e && tapLay() && blkHit(p)) return tapMenu(e, () => { const h = blkHit(p); if (h) blkMenu(h); });
+  if (!T.blkMode && !T.splitMode && !T.dbMode && !T.delMode && e && tapLay() && blkHit(p) && blkOnLine(p, blkHit(p))) return tapMenu(e, () => { const h = blkHit(p); if (h) blkMenu(h); });
   if (T.dbMode) { dbStart(p); return true; }
   if (T.delMode && e && e.pointerType === 'touch') return fingerTap(p, e, () => delTap(p));
   if (T.delMode) { delTap(p); return true; }
