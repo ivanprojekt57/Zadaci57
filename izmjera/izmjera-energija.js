@@ -65,11 +65,15 @@ function buildAll() {
   const fs = floors(); S.built = fs.map(f => { try { if (!(f.items || []).some(o => o.layer === 'nacrt')) return { err: 'Etaža nema nacrt.' }; return IzmjeraTlocrtUI.buildFloor(f); } catch (e) { return { err: e.message || String(e) }; } });
   // početne vrijednosti
   const ok = S.built.map((b, i) => !b.err && E(i).ukljuci !== false), idx = ok.map((v, i) => v ? i : -1).filter(i => i >= 0), lo = idx[0], hi = idx.at(-1);
-  fs.forEach((f, i) => { const e = E(i), b = S.built[i]; if (b.err || e.init) return; e.init = 1;
-    const hs = (b.out.rooms || []).map(r => r.h).filter(v => v > 0).sort((a, b2) => a - b2); e.h = hs.length ? hs[hs.length >> 1] : 260;
+  fs.forEach((f, i) => { const e = E(i), b = S.built[i]; if (b.err) return;
+    /* v3.32: svijetla visina etaže prati visine prostorija iz skice dok je korisnik sam ne upiše (ispravak h na skici → i ovdje); visina < 30 je greška (npr. 2,5 upisano u metrima) */
+    if (e.init) { if (e.hAuto || (e.h != null && num(e.h, 0) > 0 && num(e.h, 0) < 30)) { const hv = hRooms(b).h; if (hv) { e.h = hv; e.hAuto = 1; } } return; } e.init = 1;
+    const hv = hRooms(b).h; e.h = hv || 260; e.hAuto = 1;
     e.konstr = { mode: 'ploca', d: 20 }; e.ispod = i === lo ? 'tlo' : 'grijano'; e.dIspod = 30; e.iznad = i === hi ? 'tavan' : 'grijano'; try { const bz = qInit(i, lo, hi, f); if (bz) Object.assign(e, bz); } catch (er) { } });
   save(); recalc();
 }
+function hRooms(b) { const all = ((b && b.out && b.out.rooms) || []).map((r, k) => ({ name: (b.out.roomNames && b.out.roomNames[k]) || 'Prostorija', h: num(r.h, 0) })).filter(x => x.h > 0), bad = all.filter(x => x.h < 30);
+  const hs = all.map(x => x.h < 10 ? x.h * 100 : x.h).filter(v => v >= 100 && v <= 1500).sort((a, c) => a - c); return { h: hs.length ? hs[hs.length >> 1] : null, bad }; }
 function northOf(i) { const b = S.built[i]; const n = b && b.st && b.st.north; if (n != null) return { v: n, src: 'tlocrt' }; const e = E(i); if (e.north != null) return { v: num(e.north, 0), src: 'ručno' }; if (P().north != null) return { v: num(P().north, 0), src: 'ručno' }; return { v: 0, src: 'nema' }; }
 /* ---------- v2.96: negrijano stubište – A: ispred stana (dubina × dužina zida × svijetla visina), B: nacrtana prostorija (obujam, vanjski zid, otvori) ---------- */
 const TC = () => window.IzmjeraTlocrtCore;
@@ -100,7 +104,7 @@ function stubPost(i) { const e = E(i), L = Array.isArray(e.stub) ? e.stub : [], 
   if (ch && b && !b.err) { try { S.res[i] = EC.calcFloor(b.out, e, P(), northOf(i).v, { below: belowOf(i, S.res) }); } catch (er) { S.res[i] = { err: er.message || String(er) }; } }
   /* B: sve prostorije „Negrijano stubište” (s oznakom ili odabrane u Prostorijama) */
   let B = null; if (b && !b.err && b.out && (b.out.rooms || []).length) { const out = b.out, ks = out.rooms.map((x, k) => k).filter(k => roomKindOf(out, e, k) === 'stubiste');
-    if (ks.length) { const hS = num(e.h, 260), rooms = ks.map(k => { const ro = out.rooms[k], h = ro.h > 0 ? ro.h : hS; return { name: (out.roomNames && out.roomNames[k]) || 'Stubište', area: ro.area, h, V: ro.area * h / 1e6 }; });
+    if (ks.length) { const hS = num(e.h, 260), rooms = ks.map(k => { const ro = out.rooms[k], h = ro.h >= 100 ? ro.h : ro.h > 0 && ro.h < 10 ? ro.h * 100 : hS; return { name: (out.roomNames && out.roomNames[k]) || 'Stubište', area: ro.area, h, V: ro.area * h / 1e6 }; });
       const ov = {}; out.rooms.forEach((x, k) => { const key = EC.roomKey(out, k), kd = roomKindOf(out, e, k); ov[key] = ks.includes(k) ? 'grijano' : kd === 'vanjski' ? 'vanjski' : 'negrijano'; });
       let r2 = null; try { r2 = EC.calcFloor(out, Object.assign({}, e, { rooms: ov, segOv: {}, segCut: {}, dijelovi: [], ukop: {}, dodatno: [] }), P(), northOf(i).v); } catch (er) { r2 = null; }
       const walls = {}, ops = [], mine = (H, at, nrm, u) => ks.includes(inwardRoom(out, H, at, nrm, u)); if (r2 && !r2.err) { for (const x of r2.segs) { if (x.el !== 'zid_vanjski') continue; const H = x.o === 'H', nrm = H ? x.nys : x.nxs, hits = [0.15, 0.35, 0.5, 0.65, 0.85].filter(t => mine(H, x.at, nrm, x.s0 + t * (x.s1 - x.s0))).length; if (hits < 3) continue; /* samo zid uz samo stubište */ const An = (x.Aneto != null ? x.Aneto : x.A - (x.Aotv || 0)); if (An > 0) walls[x.strana] = (walls[x.strana] || 0) + An; }
@@ -190,7 +194,7 @@ function bindFields() {
     el.addEventListener(ev, () => {
       const root = el.dataset.root === 'P' ? P() : E(S.fi); let v = el.type === 'checkbox' ? el.checked : el.value;
       if (el.dataset.num) { v = String(v).trim() === '' ? null : num(v, null); }
-      setPath(root, el.dataset.path, v); refresh(); if (el.dataset.re) go(S.tab);
+      setPath(root, el.dataset.path, v); if (el.dataset.path === 'h' && el.dataset.root !== 'P') delete root.hAuto; refresh(); if (el.dataset.re) go(S.tab);
     });
   });
 }
@@ -311,6 +315,7 @@ function tabEtaze() {
   h += ispodEtHtml(); /* v3.30 */
   h += '</div>' + partsHtml() + '<div class="en-box"><div class="en-box-h">Visine</div>';
   h += fNum('E', 'h', 'Svijetla visina', '260', 'cm');
+  { const hb = hRooms(S.built[S.fi]).bad; if (hb.length) h += '<p class="tl-note" style="color:#b45309;margin-top:-4px">⚠ ' + hb.map(x => esc(x.name) + ' h=' + String(x.h).replace('.', ',')).join(', ') + ' – izgleda upisano u metrima. Ispravi na skici u cm (npr. h=250).</p>'; } /* v3.32 */
   h += '<div class="tl-field">Konstrukcija iznad (do poda iduće etaže / do vrha stropa)</div><div class="tl-chips" id="enKMode">' + [['ploca', 'Debljina ploče'], ['slojevi', 'Slojevi'], ['kota', 'Kota do kote']].map(([m, n]) => '<button class="tl-chip' + (m === mode ? ' on' : '') + '" data-m="' + m + '">' + n + '</button>').join('') + '</div>';
   if (mode === 'ploca') h += fNum('E', 'konstr.d', 'Debljina (pod + ploča + strop)', '20', 'cm');
   else if (mode === 'kota') h += fNum('E', 'konstr.H', 'Visina od kote poda do kote poda iznad', '290', 'cm');
