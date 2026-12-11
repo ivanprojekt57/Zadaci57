@@ -111,6 +111,32 @@ function stubPost(i) { const e = E(i), L = Array.isArray(e.stub) ? e.stub : [], 
         for (const o of r2.ops) { if (o.cls !== 'ext' || !o.strana || o.strana === '—') continue; const H = !!o.nys, nrm = H ? o.nys : o.nxs; if (!mine(H, H ? o.y : o.x, nrm, H ? o.x : o.y)) continue; ops.push({ kind: o.kind, strana: o.strana, w: o.w, h: o.h, n: o.n || 1, A: o.A }); } }
       B = { rooms, walls, ops }; } }
   if (A.length || B) S.stub[i] = { A, B }; }
+/* v3.33: negrijani prostori s nacrtanim zidovima (spremište, garaža, kotlovnica, negrijani podrum, tavan…) – kao grijani dio, ali odvojeno:
+   vanjski zidovi po stranama svijeta (neto), zid prema tlu, podovi/stropovi/krovovi, otvori na vanjskim zidovima, neto površina i neto obujam (unutarnje mjere) */
+const NEG_K = ['garaza', 'spremiste', 'kotlovnica', 'podrum', 'tavan', 'negrijano'];
+function negZone(i) { const b = S.built[i], e = E(i); if (!b || b.err || !b.out || !(b.out.rooms || []).length) return null; const out = b.out, inc = floors().map((f, k) => E(k).ukljuci !== false), lo = inc.indexOf(true), hi = inc.lastIndexOf(true);
+  const cijela = !inc[i] && (lo < 0 || i < lo || i > hi); /* isključena etaža ispod/iznad grijanog dijela (npr. negrijani podrum, tavan) – sve prostorije su negrijane */
+  const ks = out.rooms.map((x, k) => k).filter(k => { const kd = roomKindOf(out, e, k); return kd !== 'vanjski' && kd !== 'stubiste' && (NEG_K.includes(kd) || (cijela && kd === 'grijano')); }); if (!ks.length) return null;
+  const ov = {}; out.rooms.forEach((x, k) => { const key = EC.roomKey(out, k), kd = roomKindOf(out, e, k); ov[key] = ks.includes(k) ? 'grijano' : kd === 'vanjski' ? 'vanjski' : 'negrijano'; });
+  const r = EC.calcFloor(out, Object.assign({}, e, { rooms: ov, segOv: {}, segCut: {}, dijelovi: [], dodatno: [], krovni: [], stub: [] }), P(), northOf(i).v); if (!r || r.err) return null;
+  const hS = (() => { const v = num(e.h, 0); return v >= 100 ? v : v > 0 && v < 10 ? v * 100 : 260; })();
+  const rooms = ks.map(k => { const ro = out.rooms[k], h = ro.h >= 100 ? ro.h : ro.h > 0 && ro.h < 10 ? ro.h * 100 : hS; return { name: (out.roomNames && out.roomNames[k]) || 'Prostorija', kind: roomKindOf(out, e, k), area: ro.area, h, V: ro.area * h / 1e6 }; });
+  const rows = r.rows.filter(x => !x.el.startsWith('zid_') || x.el === 'zid_vanjski' || x.el === 'zid_tlo' || x.el.startsWith('zid_susjed'));
+  const ops = r.ops.filter(o => o.cls === 'ext' && o.strana && o.strana !== '—').map(o => ({ kind: o.kind, strana: o.strana, w: o.w, h: o.h, n: o.n || 1, A: o.A }));
+  return { fl: floors()[i].name || 'Etaža ' + (i + 1), cijela, rooms, rows, ops, AZ: r.AZ }; }
+function negAll() { const L = (S.neg || []).filter(Boolean), sI = st => { const i = STR_RED.indexOf(st); return i < 0 ? 99 : i; }; if (!L.length) return null;
+  const multi = L.length > 1, rooms = L.flatMap(z => z.rooms.map(r => Object.assign({ fl: z.fl }, r)));
+  const W = new Map(); for (const z of L) for (const r of z.rows) { if (!r.el.startsWith('zid_')) continue; const o = W.get(r.el) || { el: r.el, po: {}, uk: 0 }; if (r.strana && r.strana !== '—') o.po[r.strana] = (o.po[r.strana] || 0) + r.A / 1e4; o.uk += r.A / 1e4; W.set(r.el, o); }
+  const walls = [...W.values()].sort((a, b) => EC.EL_ORDER.indexOf(a.el) - EC.EL_ORDER.indexOf(b.el));
+  const PM = new Map(), pfl = []; for (const z of L) for (const r of z.rows) { if (r.el.startsWith('zid_') || !EC.EL[r.el]) continue; if (!pfl.includes(z.fl)) pfl.push(z.fl); const st = r.strana && r.strana !== '—' ? r.strana : '', pk = r.el + '|' + st, o = PM.get(pk) || { el: r.el, strana: st, nm: EC.EL[r.el] + (st ? ' – ' + (STR_DUGO[st] || st) : ''), po: {}, uk: 0 }; o.po[z.fl] = (o.po[z.fl] || 0) + r.A / 1e4; o.uk += r.A / 1e4; PM.set(pk, o); }
+  const plohe = [...PM.values()].sort((a, b) => EC.EL_ORDER.indexOf(a.el) - EC.EL_ORDER.indexOf(b.el) || sI(a.strana) - sI(b.strana));
+  /* otvori: ista vrsta i površina (±0,05 m²) = isti naziv n1, n2… */
+  const G = new Map(); for (const z of L) for (const o of z.ops) { const w = Math.round(o.w), h = Math.round(o.h), k = o.kind + '|' + w + '|' + h; const g = G.get(k) || { kind: o.kind, w, h, Aw: r2(w * h / 1e4), po: {}, n: 0 }; g.po[o.strana] = (g.po[o.strana] || 0) + o.n; g.n += o.n; G.set(k, g); }
+  const kOrd = k => { const i = OP_RED.indexOf(k); return i < 0 ? 9 : i; }, OG = [], og = [...G.values()].sort((a, b) => kOrd(a.kind) - kOrd(b.kind) || b.Aw - a.Aw);
+  og.forEach(o => { let g = OG.find(g => g.kind === o.kind && g.a0 - o.Aw <= 0.05 + 1e-9); if (!g) { g = { kind: o.kind, a0: o.Aw, nm: 'n' + (OG.length + 1), o: { naziv: 'n' + (OG.length + 1), kind: o.kind, sA: 0, mj: new Set(), po: {}, n: 0 } }; OG.push(g); } const q = g.o; q.sA += o.Aw * o.n; q.mj.add(o.w + ' × ' + o.h); for (const st in o.po) q.po[st] = (q.po[st] || 0) + o.po[st]; q.n += o.n; });
+  const ops = OG.map(g => Object.assign(g.o, { Aw: g.o.n ? r2(g.o.sA / g.o.n) : 0 }));
+  const strane = [...new Set([...walls.flatMap(w => Object.keys(w.po)), ...ops.flatMap(o => Object.keys(o.po))])].sort((a, b) => sI(a) - sI(b));
+  return { multi, rooms, walls, plohe, pfl, ops, strane, A: rooms.reduce((a, r) => a + r.area, 0) / 1e4, V: rooms.reduce((a, r) => a + r.V, 0) }; }
 function stubAll() { const out = { A: [], B: [] }; floors().forEach((f, i) => { const z = S.stub && S.stub[i]; if (!z || !S.res[i] || S.res[i].err) return; z.A.forEach(a => out.A.push(Object.assign({ fl: f.name || 'Etaža ' + (i + 1) }, a))); if (z.B) out.B.push(Object.assign({ fl: f.name || 'Etaža ' + (i + 1) }, z.B)); }); return out; }
 function stubRows() { const Z = stubAll(), f2 = v => (Math.round(v * 100) / 100).toFixed(2).replace('.', ','), m = v => f2(v / 100), rows = [], multi = floors().length > 1; let Vt = 0, nV = 0;
   for (const a of Z.A) { if (a.err) { rows.push(['Stubište ispred stana' + (multi ? ' – ' + a.fl : ''), a.err, '–']); continue; } rows.push(['Obujam stubišta ispred stana' + (multi ? ' – ' + a.fl : ''), a.d ? m(a.d) + ' × ' + m(a.L) + ' × ' + m(a.h) + ' m' : 'dubina nije upisana', a.V != null ? f2(a.V) + ' m³' : '–']); if (a.V != null) { Vt += a.V; nV++; } }
@@ -128,6 +154,7 @@ function recalc() {
   S.foot = [];
   S.built.forEach((b, i) => { try { stubPre(i); } catch (e) { } });
   S.res = []; S.built.forEach((b, i) => { S.res[i] = null; if (b.err || E(i).ukljuci === false) return; try { S.res[i] = EC.calcFloor(b.out, E(i), P(), northOf(i).v, { below: belowOf(i, S.res) }); } catch (e) { S.res[i] = { err: e.message || String(e) }; } });
+  S.neg = []; S.built.forEach((b, i) => { try { S.neg[i] = negZone(i); } catch (e) { console.warn(e); S.neg[i] = null; } }); /* v3.33 */
   S.stub = []; S.built.forEach((b, i) => { try { stubPost(i); } catch (e) { console.warn(e); } });
   S.resAll = []; S.built.forEach((b, i) => { S.resAll[i] = null; if (b.err || E(i).ukljuci === false) return; try { S.resAll[i] = EC.calcFloor(b.out, E(i), P(), northOf(i).v, { allHeated: true, below: belowOf(i, S.resAll) }); } catch (e) { S.resAll[i] = { err: e.message || String(e) }; } });
   S.proc = null; S.leg = null;
@@ -496,7 +523,8 @@ function topInfo() { const I = window.projectInfo || {}, b = qB() || {}, c = [];
   if (I.adresa) c.push(['Adresa građevine', I.adresa]); const kc = [I.kc, I.ko].filter(Boolean).join(' / '); if (kc) c.push(['k.č. / k.o.', kc]); if (I.god || b.god) c.push(['Godina izgradnje', String(I.god || b.god)]); if (et) c.push(['Etaža stana', et]);
   const inv = [I.invIme].filter(Boolean).join(''); if (inv) c.push(['Investitor', inv]); return c; }
 function hInfo() { const K = kiData(), cm = v => Math.round(v * 100), mt = c => (c / 100).toFixed(2).replace('.', ','), mj = (K.inc || []).map((F, i) => { const b = S.built && S.built[F.i]; return !!(b && b.out && (b.out.rooms || []).some(r => r.h > 0)); });
-  const hs = K.fl.map(f => cm(f.h)), same = hs.every(v => v === hs[0]), txt = !hs.length ? '–' : same ? mt(hs[0]) + ' m' : 'po etažama', fl = K.fl.map(f => [f.name, f.Ak.toFixed(2).replace('.', ',') + ' m²', mt(cm(f.h)) + ' m']); /* v3.08: u metrima, kako traži KI Expert; različite visine – svaka etaža posebno */
+  const FL = K.fl.some(f => f.Ak > 0) ? K.fl.filter(f => f.Ak > 0) : K.fl; /* v3.33: etaža bez grijanih prostorija (npr. podrum sa spremištem) ne ulazi u svijetlu visinu */
+  const hs = FL.map(f => cm(f.h)), same = hs.every(v => v === hs[0]), txt = !hs.length ? '–' : same ? mt(hs[0]) + ' m' : 'po etažama', fl = FL.map(f => [f.name, f.Ak.toFixed(2).replace('.', ',') + ' m²', mt(cm(f.h)) + ' m']); /* v3.08: u metrima, kako traži KI Expert; različite visine – svaka etaža posebno */
   return { txt, ok: mj.length ? mj.every(Boolean) : false, same, fl, hs: hs.map(mt) }; }
 function sazPdfBlocks() { const Z = sazData(), f = v => v.toFixed(2).replace('.', ','), dash = '–', TI = topInfo(), HI = hInfo(), bl = [];
   if (TI.length) bl.push({ h: 'Građevina', blue: true }, { table: { style: 'plavo', size: 11, sizeH: 8.5, cols: TI.map(([t]) => ({ t, w: t === 'Adresa građevine' || t === 'Investitor' ? 30 : t === 'Etaža stana' ? 26 : 18, al: 'c' })), rows: [TI.map(x => x[1])], boldCol: TI.map((x, i) => i) } });
@@ -516,6 +544,19 @@ function sazPdfBlocks() { const Z = sazData(), f = v => v.toFixed(2).replace('.'
     rows.push(['Ukupno', '', '', '', ...tn.map(v => v ? String(v) : dash), ...(Z.neg ? [String(Z.ops.reduce((a, o) => a + o.neg, 0))] : []), String(Z.ops.reduce((a, o) => a + o.n, 0)), f(Z.ops.reduce((a, o) => a + o.Aw * o.n, 0))]);
     bl.push({ h: 'Otvori (površine unutar ±0,05 m² su u jednom retku)', blue: true }, { table: { style: 'plavo', cols: [{ t: 'Naziv', w: 9 }, { t: 'Vrsta', w: 25 }, { t: 'š × v (cm)', w: 18, al: 'r' }, { t: 'm²/kom', w: 11, al: 'r' }, ...Z.strane.map(st => ({ t: st, w: 6, al: 'r' })), ...(Z.neg ? [{ t: 'Neg.', w: 8, al: 'r' }] : []), { t: 'kom', w: 7, al: 'r' }, { t: 'Ukupno m²', w: 13, al: 'r' }], rows, grp, bold: [rows.length - 1] } });
     bl.push({ p: (Z.neg ? 'Neg. = otvor u zidu prema negrijanom (stubište, garaža, negrijani prostor). ' : '') + 'Mjere otvora su građevinske mjere, u cm.' }); }
+  bl.push(...negPdfBlocks()); /* v3.33 */
+  return bl; }
+/* v3.33: negrijani prostori – odvojeno od grijanog dijela: otvori (odmah ispod otvora grijanog dijela), površina i neto obujam, zidovi po stranama, podovi/stropovi/krovovi */
+function negPdfBlocks() { const N = negAll(), f = v => v.toFixed(2).replace('.', ','), dash = '–', bl = []; if (!N) return bl;
+  if (N.ops.length) { const rows = N.ops.map(o => [o.naziv, EC.OPEN_NAME[o.kind], [...o.mj].join(', '), f(o.Aw), ...N.strane.map(st => o.po[st] ? String(o.po[st]) : dash), String(o.n), f(o.Aw * o.n)]);
+    rows.push(['Ukupno', '', '', '', ...N.strane.map(st => { const v = N.ops.reduce((a, o) => a + (o.po[st] || 0), 0); return v ? String(v) : dash; }), String(N.ops.reduce((a, o) => a + o.n, 0)), f(N.ops.reduce((a, o) => a + o.Aw * o.n, 0))]);
+    bl.push({ h: 'Otvori negrijanih prostora', blue: true }, { table: { style: 'plavo', cols: [{ t: 'Naziv', w: 9 }, { t: 'Vrsta', w: 25 }, { t: 'š × v (cm)', w: 18, al: 'r' }, { t: 'm²/kom', w: 11, al: 'r' }, ...N.strane.map(st => ({ t: st, w: 6, al: 'r' })), { t: 'kom', w: 7, al: 'r' }, { t: 'Ukupno m²', w: 13, al: 'r' }], rows, bold: [rows.length - 1] } }, { p: 'Otvori na vanjskim zidovima negrijanih prostora. Vrata između grijanog i negrijanog dijela su u tablici otvora grijanog dijela (Neg.).' }); }
+  { const rows = N.rooms.map(r => [r.name + (N.multi ? ' (' + r.fl + ')' : ''), EC.ROOM_NAME[r.kind] || '', f(r.area / 1e4), f(r.h / 100), f(r.V)]); rows.push(['Ukupno', '', f(N.A), '', f(N.V)]);
+    bl.push({ h: 'Negrijani prostori – površina i obujam', blue: true }, { table: { style: 'plavo', cols: [{ t: 'Prostor', w: 34 }, { t: 'Vrsta', w: 26 }, { t: 'Neto površina m²', w: 18, al: 'r' }, { t: 'Svijetla visina m', w: 16, al: 'r' }, { t: 'Neto obujam m³', w: 18, al: 'r' }], boldCol: [4], rows, bold: [rows.length - 1] } }, { p: 'Neto = unutarnje mjere prostorija; obujam = neto površina × svijetla visina.' }); }
+  if (N.walls.length) { const tot = N.strane.map(st => N.walls.reduce((a, w) => a + (w.po[st] || 0), 0));
+    bl.push({ h: 'Negrijani prostori – zidovi, neto površine (m²)', blue: true }, { table: { style: 'plavo', cols: [{ t: 'Zid', w: 40 }, ...N.strane.map(st => ({ t: st, w: 11, al: 'r' })), { t: 'Ukupno', w: 14, al: 'r' }], boldCol: [N.strane.length + 1], rows: [...N.walls.map(w => [EC.EL[w.el], ...N.strane.map(st => w.po[st] ? f(w.po[st]) : dash), f(w.uk)]), ['Ukupno', ...tot.map(v => v ? f(v) : dash), f(N.walls.reduce((a, w) => a + w.uk, 0))]], bold: [N.walls.length] } }, { p: 'Vanjske mjere, bez otvora. Zidovi prema grijanom dijelu su u tablici zidova grijanog dijela.' }); }
+  if (N.plohe.length) { const one = N.pfl.length <= 1;
+    bl.push({ h: 'Negrijani prostori – podovi, stropovi i krovovi (m²)', blue: true }, { table: { style: 'plavo', cols: [{ t: 'Ploha', w: 40 }, ...(one ? [] : N.pfl.map(fn => ({ t: fn, w: Math.max(11, Math.min(18, 60 / N.pfl.length)), al: 'r' }))), { t: 'Ukupno', w: 14, al: 'r' }], boldCol: [one ? 1 : N.pfl.length + 1], rows: N.plohe.map(o => [o.nm, ...(one ? [] : N.pfl.map(fn => o.po[fn] ? f(o.po[fn]) : dash)), f(o.uk)]) } }); }
   return bl; }
 function sazSheet() { const Z = sazData(), B = v => ({ v, b: true }), rows = [[B('Sažetak površina – zgrada ukupno (vanjske mjere, zidovi neto bez otvora)')], [], [B('Ak m²'), B('Af m²'), B('Ve m³')], [r2(Z.Ak), r2(Z.Af), r2(Z.Ve)], [], [B('Zid'), ...Z.strane.map(B), B('Ukupno m²')]];
   Z.walls.forEach(w => rows.push([EC.EL[w.el], ...Z.strane.map(st => w.po[st] ? r2(w.po[st]) : ''), r2(w.uk)]));
@@ -523,6 +564,11 @@ function sazSheet() { const Z = sazData(), B = v => ({ v, b: true }), rows = [[B
   if (Z.plohe.length) { rows.push([], [B('Pod / strop / krov'), ...Z.pfl.map(B), B('Ukupno m²')]); Z.plohe.forEach(o => rows.push([o.nm, ...Z.pfl.map(fn => o.po[fn] ? r2(o.po[fn]) : ''), r2(o.uk)])); rows.push([B('Ukupno'), ...Z.pfl.map(fn => { const v = Z.plohe.reduce((a, o) => a + (o.po[fn] || 0), 0); return v ? B(r2(v)) : ''; }), B(r2(Z.plohe.reduce((a, o) => a + o.uk, 0)))]); }
   rows.push([], [B('Naziv'), B('Vrsta'), B('š × v cm'), B('m²/kom'), ...Z.strane.map(B), ...(Z.neg ? [B('Neg.')] : []), B('kom'), B('ukupno m²')]);
   Z.ops.forEach(o => rows.push([o.naziv, EC.OPEN_NAME[o.kind], [...o.mj].join(', '), o.Aw, ...Z.strane.map(st => o.po[st] ? { v: o.po[st], int: true } : ''), ...(Z.neg ? [o.neg ? { v: o.neg, int: true } : ''] : []), { v: o.n, int: true }, r2(o.Aw * o.n)]));
+  { const N = negAll(); if (N) { /* v3.33: negrijani prostori */
+    if (N.ops.length) { rows.push([], [B('Otvori negrijanih prostora')], [B('Naziv'), B('Vrsta'), B('š × v cm'), B('m²/kom'), ...N.strane.map(B), B('kom'), B('ukupno m²')]); N.ops.forEach(o => rows.push([o.naziv, EC.OPEN_NAME[o.kind], [...o.mj].join(', '), o.Aw, ...N.strane.map(st => o.po[st] ? { v: o.po[st], int: true } : ''), { v: o.n, int: true }, r2(o.Aw * o.n)])); }
+    rows.push([], [B('Negrijani prostori – površina i obujam (unutarnje mjere)')], [B('Prostor'), B('Vrsta'), B('Neto površina m²'), B('Svijetla visina m'), B('Neto obujam m³')]); N.rooms.forEach(r => rows.push([r.name + (N.multi ? ' (' + r.fl + ')' : ''), EC.ROOM_NAME[r.kind] || '', r2(r.area / 1e4), r2(r.h / 100), r2(r.V)])); rows.push([B('Ukupno'), '', B(r2(N.A)), '', B(r2(N.V))]);
+    if (N.walls.length) { rows.push([], [B('Negrijani prostori – zid'), ...N.strane.map(B), B('Ukupno m²')]); N.walls.forEach(w => rows.push([EC.EL[w.el], ...N.strane.map(st => w.po[st] ? r2(w.po[st]) : ''), r2(w.uk)])); }
+    if (N.plohe.length) { rows.push([], [B('Negrijani prostori – pod / strop / krov'), ...N.pfl.map(B), B('Ukupno m²')]); N.plohe.forEach(o => rows.push([o.nm, ...N.pfl.map(fn => o.po[fn] ? r2(o.po[fn]) : ''), r2(o.uk)])); } } }
   return { name: 'Sažetak', cols: [40, 22, 16, 10, ...Z.strane.map(() => 8), 8, 8, 12], rows }; }
 const r2 = v => Math.round(v * 100) / 100;
 function kiData() {
