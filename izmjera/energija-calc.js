@@ -50,6 +50,13 @@ function kosiFromH(k, bb, tW, open) {
   if (!(run > 20)) return k; const tg = (hs - hz) / run, a = Math.atan(tg), dRog = k.ref === 'daska' ? num(k.rog, 18) / Math.cos(a) : 0;
   return Object.assign({}, k, { nagib: Math.round(a * 1800 / Math.PI) / 10, nadzid: Math.round((hz - dRog - tW * tg) * 10) / 10, _iz: true });
 }
+/* v3.30: etaža ispod – preslikavanje točke ove etaže u tlocrt etaže ispod (poravnanje kutom + pomak) i provjera je li unutar njenog tlocrta */
+function belowMap(B, bb) {
+  const fb = B.foot.bbox, k = B.kut || 'gl', R = k[1] === 'd', D = k[0] === 'd', tx = (R ? fb.x1 - bb.x1 : fb.x0 - bb.x0) - num(B.dx, 0), ty = (D ? fb.y1 - bb.y1 : fb.y0 - bb.y0) - num(B.dy, 0);
+  const inside = (res, p) => { if (!res || !res.grid || !res.Z) return false; const { xs, ys, nx, ny } = res.grid, x = p.x + tx, y = p.y + ty; if (x < xs[0] || x > xs[nx] || y < ys[0] || y > ys[ny]) return false;
+    let i = 0, j = 0, lo = 0, hi = nx; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (xs[m] <= x) lo = m; else hi = m; } i = lo; lo = 0; hi = ny; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (ys[m] <= y) lo = m; else hi = m; } j = lo; return !!res.Z[i * ny + j]; };
+  return { t: { x: -tx, y: -ty }, foot: p => inside(B.foot, p), heat: p => inside(B.heat, p) };
+}
 /* v3.30: kosine krova u tlocrtu – vanjska normala (x desno, y dolje) i udio tlocrtne površine */
 function kosine(ks, bx) {
   const vr = (ks && ks.vrsta) || 'dvostresni', W = bx ? bx.x1 - bx.x0 : 0, Hh = bx ? bx.y1 - bx.y0 : 0;
@@ -217,8 +224,15 @@ function calcFloor(out, E, P, north, opts) {
     add(s.el, strOf(s.el), Arest - Aotv);
     s.Aneto = Arest - Aotv;
   }
-  const Ptlo = segs.filter(s => s.cls === 'ext').reduce((a, s) => a + s.L, 0);
-  if (E.ispod && E.ispod !== 'grijano') add('pod_' + E.ispod, '—', AZ, E.ispod === 'tlo' ? 'opseg ' + (Ptlo / 100).toFixed(2).replace('.', ',') + ' m' : '');
+  /* v3.30: etaža ispod samo dijela ove etaže (npr. podrum ispod dijela prizemlja) – pod iznad nje posebno, ostatak prema „Ispod etaže je” */
+  const BL = opts.below && E.ispod && E.ispod !== 'grijano' ? belowMap(opts.below, { x0, x1, y0, y1 }) : null; let below = null;
+  if (BL) { let aP = 0, aG = 0, aT = 0; for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { const c = i * ny + j; if (!Z[c]) continue; const a = cw(i) * ch(j), p = { x: (xs[i] + xs[i + 1]) / 2, y: (ys[j] + ys[j + 1]) / 2 }; aT += a; if (BL.heat(p)) aG += a; else if (BL.foot(p)) aP += a; }
+    below = { name: opts.below.name || 'etaža ispod', vrsta: opts.below.vrsta || 'podrum', t: BL.t, Apod: aT ? AZ * aP / aT : 0, Agrij: aT ? AZ * aG / aT : 0 }; below.Arest = Math.max(0, AZ - below.Apod - below.Agrij); }
+  const segTlo = s => { if (!BL) return s.L; const a = s.p0 || (s.o === 'H' ? { x: s.s0, y: s.at } : { x: s.at, y: s.s0 }), b = s.p1 || (s.o === 'H' ? { x: s.s1, y: s.at } : { x: s.at, y: s.s1 }), n = Math.max(2, Math.ceil(s.L / 10)); let k = 0;
+    for (let m = 0; m < n; m++) { const t = (m + 0.5) / n, p = { x: a.x + (b.x - a.x) * t - s.nxs * 25, y: a.y + (b.y - a.y) * t - s.nys * 25 }; if (!BL.foot(p)) k++; } return s.L * k / n; };
+  const Ptlo = segs.filter(s => s.cls === 'ext').reduce((a, s) => a + (E.ispod === 'tlo' ? segTlo(s) : s.L), 0);
+  if (E.ispod && E.ispod !== 'grijano') { const Ar = below ? below.Arest : AZ; add('pod_' + E.ispod, '—', Ar, E.ispod === 'tlo' ? 'opseg ' + (Ptlo / 100).toFixed(2).replace('.', ',') + ' m' + (below && below.Apod + below.Agrij > 0.5 ? ' (bez dijela iznad etaže ' + below.name + ')' : '') : '');
+    if (below && below.Apod > 0.5) add('pod_' + below.vrsta, '—', below.Apod, 'iznad etaže ' + below.name); }
   let Vroof = 0, VeSum = 0;
   PARTS.forEach((P2, pi) => { if (!(P2.AZ > 0)) return; const pe = P2.E, A0 = P2.AZ, ks = P2.kosi, tag = PARTS.length > 1 ? P2.name : ''; let Vr = 0;
     if (pe.iznad === 'tavan') add('strop_tavan', '—', A0, tag); else if (pe.iznad === 'ravni') add('krov_ravni', '—', A0, tag); else if (pe.iznad === 'negrijano') add('strop_negrijano', '—', A0, tag);
@@ -238,7 +252,7 @@ function calcFloor(out, E, P, north, opts) {
   for (const r of E.dodatno || []) { const A = num(r.A, 0) * 1e4; if (A > 0 && EL[r.el]) add(r.el, r.strana || '—', A, 'ručno'); }
   const Ak = rooms.filter(r => r.kind === 'grijano').reduce((a, r) => a + r.area, 0), Aall = rooms.reduce((a, r) => a + r.area, 0);
   const Ve = VeSum; /* po dijelovima: potkrovlje do nadzida + prostor pod krovom */
-  return { kosi: (out.kosi || []).map(k => ({ poly: k.fill && k.fill.length ? k.fill : [k.poly], heated: KZ.some(z => z.k === k) || (k.nearRooms || []).concat(k.farRoom >= 0 ? [k.farRoom] : []).some(heated) })), rooms, segs, ops, rows, AZ, Ak, Aall, Ve, Vroof, Hh, Hwall, Ptlo, bbox: { x0, x1, y0, y1 }, parts: PARTS.map((P2, i) => ({ i, name: P2.name, E: P2.E, AZ: P2.AZ, bbox: P2.bbox, Hh: P2.Hh, Hwall: P2.Hwall, kosi: P2.kosi, rooms: i ? P2.rooms : null })), roomPart, Z, T, RI, OWN, grid: g };
+  return { kosi: (out.kosi || []).map(k => ({ poly: k.fill && k.fill.length ? k.fill : [k.poly], heated: KZ.some(z => z.k === k) || (k.nearRooms || []).concat(k.farRoom >= 0 ? [k.farRoom] : []).some(heated) })), rooms, segs, ops, rows, below, AZ, Ak, Aall, Ve, Vroof, Hh, Hwall, Ptlo, bbox: { x0, x1, y0, y1 }, parts: PARTS.map((P2, i) => ({ i, name: P2.name, E: P2.E, AZ: P2.AZ, bbox: P2.bbox, Hh: P2.Hh, Hwall: P2.Hwall, kosi: P2.kosi, rooms: i ? P2.rooms : null })), roomPart, Z, T, RI, OWN, grid: g };
 }
 /* zbroj za cijelu zgradu: po elementu i strani svijeta */
 function summarize(floorsRes) {
