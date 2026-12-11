@@ -215,8 +215,11 @@ function calcFloor(out, E, P, north, opts) {
   PARTS.forEach((P2, pi) => { if (!(P2.AZ > 0)) return; const pe = P2.E, A0 = P2.AZ, ks = P2.kosi, tag = PARTS.length > 1 ? P2.name : ''; let Vr = 0;
     if (pe.iznad === 'tavan') add('strop_tavan', '—', A0, tag); else if (pe.iznad === 'ravni') add('krov_ravni', '—', A0, tag); else if (pe.iznad === 'negrijano') add('strop_negrijano', '—', A0, tag);
     else if (ks) { const bx = P2.bbox, a = num(ks.nagib, 35) * Math.PI / 180, ridgeH = (ks.sljeme || 'H') === 'H', Lr = ridgeH ? bx.x1 - bx.x0 : bx.y1 - bx.y0, b = ridgeH ? bx.y1 - bx.y0 : bx.x1 - bx.x0, tg = Math.tan(a), vr = ks.vrsta || 'dvostresni';
-      add('krov_kosi', '—', A0 / Math.cos(a), ('nagib ' + num(ks.nagib, 35) + '° ' + tag).trim());
-      if (vr === 'dvostresni') { const tri = b * b * tg / 4; const n1 = ridgeH ? [1, 0] : [0, 1]; add('zid_vanjski', strana(n1[0], n1[1], north), tri, 'zabat'); add('zid_vanjski', strana(-n1[0], -n1[1], north), tri, 'zabat'); Vr = Lr * b * b * tg / 4; }
+      /* v3.29: potkrovlje s ravnim stropom ispod sljemena (špic prema tavanu) – dvostrešni krov */
+      const hS = num(ks.hStrop, 0), nz = num(ks.nadzid, 100), xs = vr === 'dvostresni' && hS > nz && tg > 0 ? (hS - nz) / tg : null, wf = xs != null ? Math.max(0, b - 2 * xs) : 0, fr = b > 0 ? wf / b : 0;
+      add('krov_kosi', '—', A0 * (1 - fr) / Math.cos(a), ('nagib ' + num(ks.nagib, 35) + '° ' + tag).trim());
+      if (fr > 0) add('strop_tavan', '—', A0 * fr, ('ravni strop ispod sljemena na ' + String(hS).replace('.', ',') + ' cm ' + tag).trim());
+      if (vr === 'dvostresni') { const tri = (b * b - wf * wf) * tg / 4; const n1 = ridgeH ? [1, 0] : [0, 1]; add('zid_vanjski', strana(n1[0], n1[1], north), tri, fr > 0 ? 'zabat do stropa' : 'zabat'); add('zid_vanjski', strana(-n1[0], -n1[1], north), tri, fr > 0 ? 'zabat do stropa' : 'zabat'); Vr = Lr * (b * b - wf * wf) * tg / 4; }
       else if (vr === 'cetverostresni') { Vr = b * b * tg / 4 * Math.max(Lr - b / 3, b * 2 / 3); }
       else { const hs = ks.visa || 'gore', nH = { gore: [0, -1], dolje: [0, 1], lijevo: [-1, 0], desno: [1, 0] }[hs] || [0, -1], span = nH[0] ? bx.x1 - bx.x0 : bx.y1 - bx.y0, len = nH[0] ? bx.y1 - bx.y0 : bx.x1 - bx.x0;
         add('zid_vanjski', strana(nH[0], nH[1], north), len * span * tg, 'viša strana jednostrešnog krova'); const tri = span * span * tg / 2;
