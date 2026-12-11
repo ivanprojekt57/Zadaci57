@@ -473,7 +473,7 @@ function analyze(floor, opts) {
       if (!(Math.abs(W2.a1 - N.a0) < 2.5 * E || Math.abs(W2.a0 - N.a1) < 2.5 * E || (W2.a0 < N.a0 - E && W2.a1 > N.a1 + E) || (zN && W2.a0 < N.a0 + E && W2.a1 > N.a1 - E))) continue; if (cW == null || Math.abs(W2.c - N.c) < Math.abs(cW - N.c)) cW = W2.c; }
     if (cW == null) continue; const depth = Math.abs(cW - N.c); if (depth > Math.min(0.08 * D, 3.5 * E) && !zN) continue; /* v2.28: niša najviše ~3,5 debljine zida dubine */
     N.niche = true; N.obj = false; for (const sb of stubs) if (sb.S) { sb.S.niche = true; sb.S.obj = false; }
-    niches.push({ o: N.o, cW, room: -Math.sign(N.c - cW), s0: N.a0, s1: N.a1, depthS: depth, nc: N.c, src: 'zub', corner, forceKind: zN ? (zN === 'izb' ? 'zadebljanje' : 'nisa') : null });
+    niches.push({ o: N.o, cW, room: -Math.sign(N.c - cW), s0: N.a0, s1: N.a1, depthS: depth, nc: N.c, src: 'zub', corner, forceKind: zN ? (zN === 'izb' ? 'zadebljanje' : 'nisa') : null, zid: zN ? zubG.get(N.stroke) || null : null });
     if (corner && circles.some(ci => Math.abs(ci.c.x - (N.o === 'H' ? (N.a0 + N.a1) / 2 : (N.c + cW) / 2)) < 0.6 * Ln + E && Math.abs(ci.c.y - (N.o === 'H' ? (N.c + cW) / 2 : (N.a0 + N.a1) / 2)) < 0.6 * Ln + E)) { niches.pop(); N.niche = false; N.obj = true; for (const sb of stubs) if (sb.S) { sb.S.niche = false; sb.S.obj = true; } } // dimnjak u kutu (kružić)
   }
   /* samostojeći stup: mali zatvoreni objekt koji ne dodiruje nijedan zid */
@@ -1126,7 +1126,7 @@ function buildConstraints(m, st) {
   const opLabels = [];
   // niše: zub (iz analize) i oznaka N š/v uz poprečnu crtu
   const nis = [];
-  (m.niches || []).forEach((n, ni) => { if (n.wall == null) return; const o = { ...n, key: 'n:' + Math.round((n.s0 + n.s1) / 2) + ':' + Math.round(n.cW) + ':' + n.o, w: null, d: null, h: null };
+  (m.niches || []).forEach((n, ni) => { if (n.wall == null) return; const okey = 'n:' + Math.round((n.s0 + n.s1) / 2) + ':' + Math.round(n.cW) + ':' + n.o, o = { ...n, key: n.zid ? 'n:z:' + n.zid : okey, okey, w: null, d: null, h: null }; /* v3.28: nacrtano izbočenje ima stalni ključ (prije se ključ pomicao za 1 cm pa je pitanje dolazilo ponovo) */
     const kv = (st.nicheKind && st.nicheKind[o.key]) || n.forceKind; if (kv && kv !== o.kind) { o.kind = kv; o.room = -o.room; }
     m.labels.forEach((l, k) => { if (!l.nrole || l.nrole.ni !== ni) return; const I = infos[k]; const nv = v => v > 1000 ? Math.round(v) / 100 : v; /* "36,2" uz stup/nišu = cm, ne 36 m */ if (I.kind === 'nsirina' && I.parsed.v > 0) o.w = nv(I.parsed.v); if (I.kind === 'ndubina' && I.parsed.v > 0) o.d = nv(I.parsed.v); });
     nis.push(o); });
@@ -1269,7 +1269,7 @@ function buildConstraints(m, st) {
     }
   });
   for (const S of stairs) { const ov = st.stairs && st.stairs[S.key]; if (!ov) continue; for (const k of ['n', 'L', 'w', 'podest', 'H']) if (ov[k] > 0 && (!S[k] || !ov.est)) { S[k] = ov[k]; if (ov.est) S.est = true; } /* ručni ispravak ima prednost pred brojem sa skice */ if (ov.dir) S.dir = ov.dir; S.done = true; }
-  for (const n of nis) { const ov = st.niches && st.niches[n.key]; if (ov) { if (ov.d > 0 && (!n.d || !ov.est)) { n.d = ov.d; n.dEst = !!ov.est; } if (ov.w > 0 && (!n.w || !ov.est)) n.w = ov.w; } } /* v3.24: ispravak upisan u Mjeri / ✎ ima prednost pred brojem sa skice */
+  for (const n of nis) { const ov = nicheOv(st, n); if (ov) { if (ov.d > 0 && (!n.d || !ov.est)) { n.d = ov.d; n.dEst = !!ov.est; } if (ov.w > 0 && (!n.w || !ov.est)) n.w = ov.w; } } /* v3.24: ispravak upisan u Mjeri / ✎ ima prednost pred brojem sa skice */
   /* v2.58: geodetska podloga – vanjske mjere pročelja s geodetske podloge (samo kad je uključeno „Prilagodi”): imaju prednost, razlika ide u ostale mjere */
   if (st.geo && st.geo.on && st.geo.v) for (const G of geoSides(m)) { const v = +st.geo.v[G.key]; if (!(v > 0)) continue;
     const add = -(axisT(m, G.ax, G.i, st) / 2 + axisT(m, G.ax, G.j, st) / 2); cons.push({ ax: G.ax, i: G.i, j: G.j, target: v + add, value: v, add, kind: 'geo', prio: true, key: 'geo:' + G.key }); }
@@ -1489,7 +1489,7 @@ function pinSpan(m, st, pin, v, l, ops, putOff, cons) {
   const W0 = A.kind === 'w' ? A : B.kind === 'w' ? B : null, O = A.kind === 'o' ? A : B.kind === 'o' ? B : null;
   if (W0 && O) { const dirO = Math.sign(O.pos - W0.pos) || 1, near = dirO > 0 ? 0 : 1, outer = W0.xs ? W0.side === -dirO : pin.outer; let vv = v;
     /* v2.79: udaljenost mjerena od lica izbočenja (stup/dimnjak u uglu) – do ugla se doda izmjerena stranica izbočenja uz ovaj zid */
-    if (pin.izb) { const nz = st.niches && st.niches[pin.izb.key], e = nz && !nz.est ? nz[pin.izb.dim] : null; if (!(e > 0)) { (m._izbWait = m._izbWait || []).push({ l, v }); return { off: true, pin: true, izb: true }; } vv = v + e; }
+    if (pin.izb) { const nz = nicheOv(st, pin.izb), e = nz && !nz.est ? nz[pin.izb.dim] : null; if (!(e > 0)) { (m._izbWait = m._izbWait || []).push({ l, v }); return { off: true, pin: true, izb: true }; } vv = v + e; }
     putOff(O.op, { ax, axis: W0.w.lineAxis, t: wallT(m, W0.w, st) * (outer ? -1 : 1), dir: dirO, value: vv, label: l, side: O.side, far: O.k !== near }); return { off: true, pin: true, izb: !!pin.izb }; }
   /* od ruba otvora do ruba drugog otvora na istom zidu (npr. razmak između dvoja vrata) – razriješi se kad jedan od njih ima udaljenost od zida */
   if (A.kind === 'o' && B.kind === 'o' && A.op !== B.op && A.op.wall === B.op.wall) { (m._opRel = m._opRel || []).push({ A, B, v, l, ax }); return { off: true, pin: true, rel: true }; }
@@ -1512,6 +1512,10 @@ function edimObj(m, dl, ops, nis, st, v, l, putOff) {
     if (ob.kind === 'depth') { ob.o.opRel = rel; return { nrel: ob.o.key }; } ob.o.opPos = rel; return { nrel: ob.o.key }; }
   return null;
 }
+/* v3.28: spremljene mjere izbočenja/niše – po ključu, starom ključu ili najbližem (ključ iz koordinata se mijenja za koji cm) */
+function nicheOv(st, n) { const N = st && st.niches; if (!N || !n) return null; if (N[n.key]) return N[n.key]; if (n.okey && N[n.okey]) return N[n.okey];
+  const mid = n.s0 != null ? (n.s0 + n.s1) / 2 : null; if (mid == null || n.cW == null) return null; let best = null, bd = 9;
+  for (const k in N) { const q = /^n:(-?\d+):(-?\d+):([HV])$/.exec(k); if (!q || q[3] !== n.o) continue; const d = Math.abs(+q[1] - mid) + Math.abs(+q[2] - n.cW); if (d <= 8 && d < bd) { bd = d; best = N[k]; } } return best; }
 function findAxis(m, ax, s, along) { /* v2.37: along = položaj kote uzduž zida – kad je crta prelomljena (dva dijela na istom mjestu), bira se dio uz koji kota stoji */
   let b = -1, bd = m.E * 0.6, bc = false, bg = Infinity; m.axes[ax].forEach((a, i) => { const d = Math.abs(a.s - s); if (d > m.E * 0.6) return;
     const cov = along != null && !!(a.line && a.line.runs && a.line.runs.some(r => along >= r.a0 - m.E && along <= r.a1 + m.E));

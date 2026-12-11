@@ -105,6 +105,9 @@ function hasSpan(r, ax, a, b) {
     if (sp.ax === ax && i >= 0 && j >= 0 && ((sp.i === i && sp.j === j) || (sp.i === j && sp.j === i))) return true; }
   return false;
 }
+function nisInRoom(r, n) { const sd = n.nc != null ? Math.sign(n.nc - n.cW) : 0, into = (n.kind === 'zadebljanje' ? 1 : -1) * sd; if (!into) return true;
+  const E = (T.m && T.m.E) || 10, u = (n.s0 + n.s1) / 2, dv = n.kind === 'zadebljanje' ? Math.max(0.3 * E, Math.min(Math.abs(n.nc - n.cW) / 2, 1.5 * E)) : 0.8 * E, v = n.cW + into * dv, pr = n.o === 'H' ? { x: u, y: v } : { x: v, y: u };
+  if (r.has(pr)) return true; return !(V._rooms || []).some(x => x.has(pr)); /* nijedna prostorija ne sadrži točku – ostaje staro pravilo */ }
 function roomWallAt(r, wid, u) { const e = r.walls.find(x => x.w.id === wid); return !!e && u >= e.u0 - 0.5 * T.m.E && u <= e.u1 + 0.5 * T.m.E; }
 function wallOfPt(q, o) { const m = T.m; let w = null, bd = 1.5 * m.E; const u = o === 'H' ? q.x : q.y, v = o === 'H' ? q.y : q.x; for (const x of m.walls) { if (x.view || x.o !== o || u < x.e0 - m.E || u > x.e1 + m.E) continue; const d = Math.abs(v - x.c); if (d < bd) { bd = d; w = x; } } return w ? { w, u } : null; }
 function blkWallOf(B) { const th = T.m.theta || 0, q = C.rotP(B.c, -th), d = C.rotP(B.dv, -th), o = Math.abs(d.x) > 0.7 ? 'H' : 'V'; return wallOfPt(q, o); }
@@ -113,7 +116,7 @@ function inRoomQ(r, q) {
   if (q.type === 'gap') { const o = q.ax === 'X' ? 'V' : 'H', ok = s => r.walls.some(e => e.w.o === o && Math.abs(e.w.c - s) < 0.6 * E); if (!ok(q.si) || !ok(q.sj)) return false; return nearRoom(r, TR.gapPoint(q)); }
   if (q.type === 'viol' || q.type === 'od' || q.type === 'rd') return nearRoom(r, { x: q.label.cx, y: q.label.cy });
   if (q.type === 'ow') return roomWallAt(r, q.op.wall, (q.op.s0 + q.op.s1) / 2);
-  if (q.type === 'nd' || q.type === 'nk') { const n = q.nis, u = (n.s0 + n.s1) / 2; return nearRoom(r, n.o === 'H' ? { x: u, y: n.cW } : { x: n.cW, y: u }); }
+  if (q.type === 'nd' || q.type === 'nk') { const n = q.nis, u = (n.s0 + n.s1) / 2; return nearRoom(r, n.o === 'H' ? { x: u, y: n.cW } : { x: n.cW, y: u }) && nisInRoom(r, n); }
   if (q.type === 'st') { const S = q.stair, a = (S.a0 + S.a1) / 2, c = (S.c0 + S.c1) / 2; return nearRoom(r, S.o === 'H' ? { x: a, y: c } : { x: c, y: a }); }
   return false;
 }
@@ -261,6 +264,7 @@ function roomSteps(r, qs, used) {
     const p = q.op ? opPt(q.op) : q.nis ? (q.nis.o === 'H' ? { x: (q.nis.s0 + q.nis.s1) / 2, y: q.nis.cW } : { x: q.nis.cW, y: (q.nis.s0 + q.nis.s1) / 2 }) : q.label ? { x: q.label.cx, y: q.label.cy } : q.stair ? { x: (q.stair.a0 + q.stair.a1) / 2, y: (q.stair.c0 + q.stair.c1) / 2 } : r.c;
     gAdd(b ? 'b:' + b.id : q.op ? opKey(q.op) : q.nis ? 'n:' + Math.round(q.nis.s0) + ':' + Math.round(q.nis.cW) : q.key, p, q, q.op && q.op.type === 'vrata'); }
   if (T.B && T.B.nis) for (const n of T.B.nis) { const w = m.walls[n.wall]; if (!w) continue; const u = (n.s0 + n.s1) / 2, p = n.o === 'H' ? { x: u, y: n.cW } : { x: n.cW, y: u }; if (!roomWallAt(r, n.wall, u) && !nearRoom(r, p)) continue;
+    if (!nisInRoom(r, n)) continue; /* v3.28: izbočenje/niša pita se u prostoriji u kojoj stvarno jest (ne u susjednoj preko zida) */
     const gk = 'n:' + Math.round(n.s0) + ':' + Math.round(n.cW), e = r.walls.find(x => x.w.id === n.wall);
     if (!(n.w > 0) && !used.has('nw:' + n.key) && !V.skip.has('nw:' + n.key)) { used.add('nw:' + n.key); gAdd(gk, p, { type: 'nw', key: 'nw:' + n.key, nkey: n.key, op: n, e, room: r }); }
     if (!n.corner && !n.offset && !n.opPos && e && !used.has('nod:' + n.key) && !V.skip.has('nod:' + n.key)) { used.add('nod:' + n.key); gAdd(gk, p, { type: 'ood', key: 'nod:' + n.key, op: n, nis: true, e, room: r }); } }
@@ -290,7 +294,7 @@ function roomSteps(r, qs, used) {
 }
 const REST = { key: 'rest', text: 'Ostalo' };
 function plan() {
-  TR.analyzeNow(true); for (let k = 0; k < 3 && autoStep(); k++); const faces = V.faces = zubFaces(), qs = questions().filter(q => !(q.type === 'gap' && faces.size && (faceAxis(q.ax, q.si, faces) || faceAxis(q.ax, q.sj, faces)))), rooms = roomsOf(), used = new Set(), per = new Map(); V.c3 = wt3Cands(rooms);
+  TR.analyzeNow(true); for (let k = 0; k < 3 && autoStep(); k++); const faces = V.faces = zubFaces(), qs = questions().filter(q => !(q.type === 'gap' && faces.size && (faceAxis(q.ax, q.si, faces) || faceAxis(q.ax, q.sj, faces)))), rooms = roomsOf(), used = new Set(), per = new Map(); V._rooms = rooms; V.c3 = wt3Cands(rooms);
   const cur = V.room && V.room.key !== 'rest' ? (rooms.find(x => x.key === V.room.key) || rooms.find(x => V.room.c && x.has(V.room.c))) : null;
   for (const r of cur ? [cur, ...rooms.filter(x => x !== cur)] : rooms) per.set(r.key, roomSteps(r, qs, used));
   const rest = qs.filter(q => !used.has(q)).map(q => Object.assign(q, { rest: true }));
@@ -397,8 +401,8 @@ function answer(v, extra) {
       it.gap = { ax: q.ax, si: Math.round(q.si * 100) / 100, sj: Math.round(q.sj * 100) / 100 }; } }
   else if (q.type === 'viol') { if (extra === 'accept') S.decisions[q.key] = 'accept'; else if (extra === 'ignore') S.decisions[q.key] = 'ignore'; else { (S.labels[q.key] = S.labels[q.key] || {}).value = String(v); delete S.decisions[q.key]; if (Math.abs(v - q.value) < 1e-9) S.decisions[q.key] = 'accept'; } }
   else if (q.type === 'ow') { const o = S.openings[q.key] = S.openings[q.key] || {}; o.w = v; delete o.est; }
-  else if (q.type === 'nd') S.niches[q.key] = Object.assign({}, S.niches[q.key], { d: v });
-  else if (q.type === 'nw') S.niches[q.nkey] = Object.assign({}, S.niches[q.nkey], { w: v });
+  else if (q.type === 'nd') S.niches[q.key] = Object.assign({}, nisCur(S, q.key, q.nis || q.op), { d: v });
+  else if (q.type === 'nw') S.niches[q.nkey] = Object.assign({}, nisCur(S, q.nkey, q.op), { w: v });
   else if (q.type === 'cs' || q.type === 'cp') { const k = q.col.key, C0 = S.columns = S.columns || {}, o = C0[k] = Object.assign({}, C0[k]); if (q.type === 'cs') o[q.ax === 'X' ? 'w' : 'h'] = v; else { const sd = cpSide(q); o.pos = Object.assign({}, o.pos, { [q.ax]: { side: sd, v } }); delete V.bodEnd[q.key]; } }
   else if (q.type === 'nk') (S.nicheKind = S.nicheKind || {})[q.key] = extra;
   else if (q.type === 'st' && extra === 'stblk') stReplace(q.stair);
@@ -1133,13 +1137,15 @@ function colEdit(c) { const S = TR.tl(app.currentFloor()), C0 = S.columns = S.co
   d.querySelector('[data-a="ok"]').onclick = () => { app.snapshot(); const o = Object.assign({}, C0[c.key] || {}); for (const k of ['w', 'h']) { const v = num(d.querySelector('[data-n="' + k + '"]').value); if (v > 0) o[k] = v; else delete o[k]; } C0[c.key] = o; app.save(); T.sig = ''; T.mGeo = null; TR.analyzeNow(true); app.redraw(); d.remove(); toast('▨ Stup ' + (o.w > 0 ? fmt(o.w) : '?') + '×' + (o.h > 0 ? fmt(o.h) : '?')); if (V.on) step(true); }; }
 function nisLblHit(p) { const r = 26 / app.scale(); return (NISL.find(h => Math.hypot(h.p.x - p.x, h.p.y - p.y) < r) || {}).n || null; }
 const NISL = [];
-function nisEdit(n) { const S = TR.tl(app.currentFloor()), cur = Object.assign({}, S.niches[n.key] || {}), izb = n.kind === 'zadebljanje', u = (n.s0 + n.s1) / 2, nc = n.nc != null ? n.nc : n.cW + 1;
+/* v3.28: postojeće mjere izbočenja i pod starim ključem */
+function nisCur(S, key, n) { const N = S.niches || {}; if (N[key]) return N[key]; if (n && n.okey && N[n.okey]) return N[n.okey]; if (n && n.s0 != null) { const mid = (n.s0 + n.s1) / 2; for (const k in N) { const q = /^n:(-?\d+):(-?\d+):([HV])$/.exec(k); if (q && q[3] === n.o && Math.abs(+q[1] - mid) + Math.abs(+q[2] - n.cW) <= 8) return N[k]; } } return {}; }
+function nisEdit(n) { const S = TR.tl(app.currentFloor()), cur = Object.assign({}, nisCur(S, n.key, n)), izb = n.kind === 'zadebljanje', u = (n.s0 + n.s1) / 2, nc = n.nc != null ? n.nc : n.cW + 1;
   const horW = scrHor(n.o === 'H' ? { x: n.s0, y: n.cW } : { x: n.cW, y: n.s0 }, n.o === 'H' ? { x: n.s1, y: n.cW } : { x: n.cW, y: n.s1 }), lw = izb ? 'Stranica ' + (horW ? 'lijevo–desno' : 'gore–dolje') + ' (cm)' : 'Širina uz zid (cm)', ld = izb ? 'Stranica ' + (horW ? 'gore–dolje' : 'lijevo–desno') + ' (cm)' : 'Dubina (cm)';
   const d = sheet('<div class="tp-head"><b style="flex:1">' + (izb ? '▨ Mjere izbočenja' : '⊔ Mjere niše') + '</b><button data-a="ok" class="primary">✓ Spremi</button><button data-a="x">✕</button></div>' +
     '<div class="tp-row" style="align-items:flex-end"><label style="flex:1">' + lw + '<input data-n="w" inputmode="decimal" value="' + (n.w > 0 ? fmt(n.w) : (cur.w > 0 ? fmt(cur.w) : '')) + '"></label><label style="flex:1">' + ld + '<input data-n="d" inputmode="decimal" value="' + (n.d > 0 ? fmt(n.d) : (cur.d > 0 && !cur.est ? fmt(cur.d) : '')) + '"></label></div>' +
     '<div class="tp-note">Upiši ispravljene mjere. Prazno polje = mjera nije upisana, pa će je Mjeri ponovno pitati.</div>');
   d.querySelector('[data-a="x"]').onclick = () => d.remove();
-  d.querySelector('[data-a="ok"]').onclick = () => { app.snapshot(); const o = Object.assign({}, S.niches[n.key] || {}); delete o.est; for (const k of ['w', 'd']) { const v = num(d.querySelector('[data-n="' + k + '"]').value); if (v > 0) o[k] = v; else delete o[k]; } if (Object.keys(o).length) S.niches[n.key] = o; else delete S.niches[n.key]; app.save(); T.sig = ''; T.mGeo = null; TR.analyzeNow(true); app.redraw(); d.remove(); toast((izb ? '▨ Izbočenje ' : '⊔ Niša ') + (o.w > 0 ? fmt(o.w) : '?') + '×' + (o.d > 0 ? fmt(o.d) : '?')); if (V.on) step(true); }; }
+  d.querySelector('[data-a="ok"]').onclick = () => { app.snapshot(); const o = Object.assign({}, nisCur(S, n.key, n)); delete o.est; for (const k of ['w', 'd']) { const v = num(d.querySelector('[data-n="' + k + '"]').value); if (v > 0) o[k] = v; else delete o[k]; } if (Object.keys(o).length) S.niches[n.key] = o; else delete S.niches[n.key]; app.save(); T.sig = ''; T.mGeo = null; TR.analyzeNow(true); app.redraw(); d.remove(); toast((izb ? '▨ Izbočenje ' : '⊔ Niša ') + (o.w > 0 ? fmt(o.w) : '?') + '×' + (o.d > 0 ? fmt(o.d) : '?')); if (V.on) step(true); }; }
 function nisLabels(ctx) { NISL.length = 0; const B = T.B, m = T.m; if (!B || !B.nis || !m || !app.visible('kote')) return; ctx.save(); ctx.fillStyle = '#ea580c'; ctx.font = '15px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const n of B.nis) { if (!(n.w > 0) && !(n.d > 0)) continue; const u = n.center != null ? n.center : (n.s0 + n.s1) / 2, sg = Math.sign((n.nc != null ? n.nc : n.cW) - n.cW) || 1, dir = (n.kind === 'zadebljanje' ? 1 : -1) * sg, v = (n.kind === 'zadebljanje' && n.nc != null ? n.nc : n.cW) + dir * 16, p = raw(n.o === 'H' ? { x: u, y: v } : { x: v, y: u }); /* uz izbočenje/nišu, na strani prostorije */
     const t = (n.kind === 'zadebljanje' ? '▨ ' : '⊔ ') + (n.w > 0 ? fmt(n.w) : '?') + '×' + (n.d > 0 ? fmt(n.d) : '?'); const w = ctx.measureText(t).width + 8;
