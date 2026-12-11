@@ -50,6 +50,14 @@ function kosiFromH(k, bb, tW, open) {
   if (!(run > 20)) return k; const tg = (hs - hz) / run, a = Math.atan(tg), dRog = k.ref === 'daska' ? num(k.rog, 18) / Math.cos(a) : 0;
   return Object.assign({}, k, { nagib: Math.round(a * 1800 / Math.PI) / 10, nadzid: Math.round((hz - dRog - tW * tg) * 10) / 10, _iz: true });
 }
+/* v3.30: kosine krova u tlocrtu – vanjska normala (x desno, y dolje) i udio tlocrtne površine */
+function kosine(ks, bx) {
+  const vr = (ks && ks.vrsta) || 'dvostresni', W = bx ? bx.x1 - bx.x0 : 0, Hh = bx ? bx.y1 - bx.y0 : 0;
+  if (vr === 'jednostresni') { const nH = { gore: [0, -1], dolje: [0, 1], lijevo: [-1, 0], desno: [1, 0] }[ks.visa || 'gore'] || [0, -1]; return [{ n: [-nH[0], -nH[1]], f: 1 }]; }
+  if (vr === 'cetverostresni' && W > 0 && Hh > 0) { const lx = W >= Hh, L = Math.max(W, Hh), b = Math.min(W, Hh), fe = b * b / 4 / (L * b), fs = (1 - 2 * fe) / 2;
+    return lx ? [{ n: [0, -1], f: fs }, { n: [0, 1], f: fs }, { n: [-1, 0], f: fe }, { n: [1, 0], f: fe }] : [{ n: [-1, 0], f: fs }, { n: [1, 0], f: fs }, { n: [0, -1], f: fe }, { n: [0, 1], f: fe }]; }
+  return (ks.sljeme || 'H') === 'H' ? [{ n: [0, -1], f: 0.5 }, { n: [0, 1], f: 0.5 }] : [{ n: [-1, 0], f: 0.5 }, { n: [1, 0], f: 0.5 }];
+}
 /* v3.00: pomoćne funkcije za kosi zid (konveksna ljuska, rezanje) */
 function kzHull(P) { const pts = P.filter(p => p && Number.isFinite(p.x) && Number.isFinite(p.y)).slice().sort((a, b) => a.x - b.x || a.y - b.y), cr = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x), lo = [], up = [];
   for (const p of pts) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); } for (let i = pts.length - 1; i >= 0; i--) { const p = pts[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
@@ -217,7 +225,9 @@ function calcFloor(out, E, P, north, opts) {
     else if (ks) { const bx = P2.bbox, a = num(ks.nagib, 35) * Math.PI / 180, ridgeH = (ks.sljeme || 'H') === 'H', Lr = ridgeH ? bx.x1 - bx.x0 : bx.y1 - bx.y0, b = ridgeH ? bx.y1 - bx.y0 : bx.x1 - bx.x0, tg = Math.tan(a), vr = ks.vrsta || 'dvostresni';
       /* v3.29: potkrovlje s ravnim stropom ispod sljemena (špic prema tavanu) – dvostrešni krov */
       const hS = num(ks.hStrop, 0), nz = num(ks.nadzid, 100), xs = vr === 'dvostresni' && hS > nz && tg > 0 ? (hS - nz) / tg : null, wf = xs != null ? Math.max(0, b - 2 * xs) : 0, fr = b > 0 ? wf / b : 0;
-      add('krov_kosi', '—', A0 * (1 - fr) / Math.cos(a), ('nagib ' + num(ks.nagib, 35) + '° ' + tag).trim());
+      /* v3.30: kosi krov po stranama svijeta – svaka kosina ima svoju orijentaciju (vanjska normala kosine u tlocrtu) */
+      const nt = ('nagib ' + String(num(ks.nagib, 35)).replace('.', ',') + '° ' + tag).trim(), Ak0 = A0 * (1 - fr) / Math.cos(a);
+      for (const q of kosine(ks, bx)) add('krov_kosi', strana(q.n[0], q.n[1], north), Ak0 * q.f, nt);
       if (fr > 0) add('strop_tavan', '—', A0 * fr, ('ravni strop ispod sljemena na ' + String(hS).replace('.', ',') + ' cm ' + tag).trim());
       if (vr === 'dvostresni') { const tri = (b * b - wf * wf) * tg / 4; const n1 = ridgeH ? [1, 0] : [0, 1]; add('zid_vanjski', strana(n1[0], n1[1], north), tri, fr > 0 ? 'zabat do stropa' : 'zabat'); add('zid_vanjski', strana(-n1[0], -n1[1], north), tri, fr > 0 ? 'zabat do stropa' : 'zabat'); Vr = Lr * (b * b - wf * wf) * tg / 4; }
       else if (vr === 'cetverostresni') { Vr = b * b * tg / 4 * Math.max(Lr - b / 3, b * 2 / 3); }
@@ -244,5 +254,5 @@ function summarize(floorsRes) {
   const Aenv = rows.reduce((s, r) => s + r.A, 0) + ops.reduce((s, o) => s + o.A, 0);
   return { rows, ops, Ve, Ak, A: Aenv, f0: Ve > 0 ? Aenv / Ve * 100 : 0 }; // f0 u 1/m (A u cm², Ve u cm³ → ×100)
 }
-root.IzmjeraEnergijaCalc = { extT, kosiFromH, STRANE, ROOM_KINDS, ROOM_NAME, ISPOD, IZNAD, OPEN_KINDS, OPEN_NAME, EL, EL_ORDER, SASTAV_KAT, sastavKat, defaultRoomKind, roomKey, strana, floorHeights, konstrD, calcFloor, summarize, num };
+root.IzmjeraEnergijaCalc = { kosine, extT, kosiFromH, STRANE, ROOM_KINDS, ROOM_NAME, ISPOD, IZNAD, OPEN_KINDS, OPEN_NAME, EL, EL_ORDER, SASTAV_KAT, sastavKat, defaultRoomKind, roomKey, strana, floorHeights, konstrD, calcFloor, summarize, num };
 })(typeof window !== 'undefined' ? window : globalThis);

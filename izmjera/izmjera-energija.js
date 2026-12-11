@@ -222,16 +222,30 @@ function bindKrov(getKs, heatedOf, again) {
       again(); };
   });
 }
+/* v3.30: smjer sljemena / pad krova – sa stranama svijeta, i kosine krova po stranama */
+const SPR = { S: 'sjeveru', SI: 'sjeveroistoku', I: 'istoku', JI: 'jugoistoku', J: 'jugu', JZ: 'jugozapadu', Z: 'zapadu', SZ: 'sjeverozapadu' }, iLst = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' i ' + a[a.length - 1];
+const VISA_N = { gore: [0, -1], dolje: [0, 1], lijevo: [-1, 0], desno: [1, 0] };
+function krovStr() { const nn = northOf(S.fi).v, st = (x, y) => EC.strana(x, y, nn);
+  return { st, slj: { H: st(-1, 0) + '–' + st(1, 0), V: st(0, -1) + '–' + st(0, 1) }, pad: v => st(-VISA_N[v][0], -VISA_N[v][1]) }; }
+function smjerKrovaHtml(ks) {
+  const vr = ks.vrsta || 'dvostresni', K = krovStr(), nn = northOf(S.fi); let h = '';
+  if (vr === 'dvostresni') h += fSel('E', 'kosi.sljeme', 'Smjer sljemena', [['H', K.slj.H + ' (na tlocrtu lijevo–desno)'], ['V', K.slj.V + ' (na tlocrtu gore–dolje)']], 'H', true);
+  if (vr === 'jednostresni') h += fSel('E', 'kosi.visa', 'Krov pada prema', ['dolje', 'gore', 'desno', 'lijevo'].map(v => [v, SPR[K.pad(v)] + ' (viša strana ' + v + ' na tlocrtu)']), 'gore', true);
+  let q = []; try { const bb = (S.resAll[S.fi] || {}).bbox; q = EC.kosine(ks, bb); } catch (er) { }
+  const ss = q.map(x => K.st(x.n[0], x.n[1]));
+  if (ss.length) h += '<p class="tl-note" style="margin-top:-4px">' + (vr === 'cetverostresni' ? 'Sljeme ide po duljoj strani. ' : '') + 'Kosine krova gledaju prema <b>' + iLst(ss.map(x => SPR[x])) + '</b>.' + (nn.src === 'nema' ? ' <span style="color:#b45309">Sjever nije postavljen (🧭) – uzeto je da je sjever gore na tlocrtu.</span>' : '') + '</p>';
+  return h;
+}
 function partsHtml() {
   const e = E(S.fi), ds = e.dijelovi || [], r = S.resAll[S.fi]; if (!r || r.err) return '';
   let h = '<div class="en-box"><div class="en-box-h">Dijelovi etaže s drugom visinom ili krovom</div><p class="tl-note">Npr. garaža ili ulaz uz kuću s nižim krovom. Ostale prostorije su glavni dio.</p>';
-  ds.forEach((d, i) => { const ks = d.kosi || {};
+  const KS = krovStr(); ds.forEach((d, i) => { const ks = d.kosi || {};
     h += '<div class="en-det" style="padding:6px 10px"><div style="display:flex;gap:6px;align-items:center"><input data-dp="' + i + '" data-f="naziv" value="' + esc(d.naziv || '') + '" placeholder="naziv (npr. Garaža)" style="flex:1;font-size:16px;padding:8px;border-radius:8px;border:2px solid #9dbbe0"><button class="tl-btn" data-dpdel="' + i + '">✕</button></div>' +
       '<div class="tl-chips">' + r.rooms.map(ro => '<button class="tl-chip' + ((d.rooms || []).includes(ro.key) ? ' on' : '') + '" data-dr="' + i + '" data-k="' + esc(ro.key) + '">' + esc(ro.name || '(bez naziva)') + '</button>').join('') + '</div>' +
       '<div class="en-grid"><label class="tl-field">Svijetla visina (cm)<input data-dp="' + i + '" data-f="h" inputmode="decimal" value="' + esc(d.h != null ? d.h : '') + '" placeholder="' + esc(e.h || 260) + '"></label><label class="tl-field">Ploča iznad (cm)<input data-dp="' + i + '" data-f="d" inputmode="decimal" value="' + esc(d.konstr && d.konstr.d != null ? d.konstr.d : '') + '" placeholder="20"></label></div>' +
       '<label class="tl-field">Iznad<select class="en-sel" data-dp="' + i + '" data-f="iznad">' + EC.IZNAD.map(([k, n]) => '<option value="' + k + '"' + ((d.iznad || 'ravni') === k ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>' +
       ((d.iznad || 'ravni') === 'tavan' || d.iznad === 'kosi' ? '<div class="en-grid"><label class="tl-field">Krov<select class="en-sel" data-dk="' + i + '" data-f="vrsta">' + [['jednostresni', 'Jednostrešni'], ['dvostresni', 'Dvostrešni'], ['cetverostresni', 'Četverostrešni']].map(([k, n]) => '<option value="' + k + '"' + ((ks.vrsta || 'jednostresni') === k ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label><label class="tl-field">Nagib (°)<input data-dk="' + i + '" data-f="nagib" inputmode="decimal" value="' + esc(ks.nagib != null ? ks.nagib : '') + '" placeholder="15"></label><label class="tl-field">Nadzid (cm)<input data-dk="' + i + '" data-f="nadzid" inputmode="decimal" value="' + esc(ks.nadzid != null ? ks.nadzid : '') + '" placeholder="0"></label><label class="tl-field">Prepust (cm)<input data-dk="' + i + '" data-f="prepust" inputmode="decimal" value="' + esc(ks.prepust != null ? ks.prepust : '') + '" placeholder="40"></label>' +
-        ((ks.vrsta || 'jednostresni') === 'jednostresni' ? '<label class="tl-field">Viša strana<select class="en-sel" data-dk="' + i + '" data-f="visa">' + ['gore', 'dolje', 'lijevo', 'desno'].map(v => '<option' + ((ks.visa || 'gore') === v ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></label>' : (ks.vrsta === 'dvostresni' ? '<label class="tl-field">Sljeme<select class="en-sel" data-dk="' + i + '" data-f="sljeme"><option value="H"' + ((ks.sljeme || 'H') === 'H' ? ' selected' : '') + '>vodoravno</option><option value="V"' + (ks.sljeme === 'V' ? ' selected' : '') + '>okomito</option></select></label>' : '')) + '</div>' + krovHtml(ks, String(i), d.iznad === 'kosi') : '') + '</div>'; });
+        ((ks.vrsta || 'jednostresni') === 'jednostresni' ? '<label class="tl-field">Krov pada prema<select class="en-sel" data-dk="' + i + '" data-f="visa">' + ['dolje', 'gore', 'desno', 'lijevo'].map(v => '<option value="' + v + '"' + ((ks.visa || 'gore') === v ? ' selected' : '') + '>' + SPR[KS.pad(v)] + ' (viša strana ' + v + ')</option>').join('') + '</select></label>' : (ks.vrsta === 'dvostresni' ? '<label class="tl-field">Sljeme<select class="en-sel" data-dk="' + i + '" data-f="sljeme"><option value="H"' + ((ks.sljeme || 'H') === 'H' ? ' selected' : '') + '>' + KS.slj.H + ' (lijevo–desno)</option><option value="V"' + (ks.sljeme === 'V' ? ' selected' : '') + '>' + KS.slj.V + ' (gore–dolje)</option></select></label>' : '')) + '</div>' + krovHtml(ks, String(i), d.iznad === 'kosi') : '') + '</div>'; });
   return h + '<button class="tl-btn" id="enDpAdd">＋ Dodaj dio etaže</button></div>';
 }
 function bindParts() {
@@ -258,6 +272,7 @@ function tabEtaze() {
     const ks0 = e.kosi || {}, open0 = e.iznad === 'kosi' || !!e.bezStropa;
     if (e.iznad === 'tavan' && isLegal()) h += fChk('E', 'bezStropa', 'Nema stropne ploče – krov je odmah iznad prostorije');
     h += fSel('E', 'kosi.vrsta', 'Vrsta krova', [['dvostresni', 'Dvostrešni'], ['jednostresni', 'Jednostrešni'], ['cetverostresni', 'Četverostrešni']], 'dvostresni', true);
+    h += smjerKrovaHtml(ks0); /* v3.30 */
     h += fSel('E', 'kosi.unos', 'Krov zadajem', [['nagib', 'nagibom i nadzidom'], ['visine', 'visinama (uz zid i do sljemena)']], 'nagib', true);
     if (ks0.unos === 'visine') { const od = open0 ? 'od poda prostorije' : 'od poda tavana (gornji rub stropne ploče)';
       h += fNum('E', 'kosi.hZid', 'Visina do krova uz zid, iznutra – ' + od, '', 'cm') + fNum('E', 'kosi.hSlj', 'Visina do sljemena – ' + od, '', 'cm') + fSel('E', 'kosi.ref', 'Mjereno do', [['rog', 'donjeg ruba roga'], ['daska', 'daske na rogovima (između rogova)']], 'rog', true);
@@ -269,9 +284,6 @@ function tabEtaze() {
     if (isLegal()) { const dv0 = ks0.drvo || {}, dimF = (key, ph) => dv0[key] ? '<label class="tl-field" style="margin:0 0 6px 30px">Presjek b/h (cm)<input data-root="E" data-path="kosi.drvoD.' + key + '" value="' + esc((ks0.drvoD || {})[key] || '') + '" placeholder="' + ph + '" inputmode="decimal" style="max-width:140px"></label>' : '';
       h += '<div class="tl-field">Drvena konstrukcija u presjeku</div>' + fChk('E', 'kosi.drvo.naz', 'Nazidnice') + dimF('naz', '14/14') + fChk('E', 'kosi.drvo.pod', 'Podrožnice') + dimF('pod', '14/18') + fChk('E', 'kosi.drvo.slj', 'Sljemenjača') + dimF('slj', '14/20') + fChk('E', 'kosi.drvo.paj', 'Pajante (kliješta)') + dimF('paj', '6/16') +
         (dv0.paj ? '<label class="tl-field" style="margin:0 0 6px 30px">Visina pajante – donji rub, ' + (open0 ? 'od poda prostorije' : 'od poda tavana') + ' (cm, prazno = u visini podrožnica)<input data-root="E" data-path="kosi.pajZ" data-num="1" value="' + esc(ks0.pajZ != null ? String(ks0.pajZ).replace('.', ',') : '') + '" inputmode="decimal" style="max-width:140px"></label>' : ''); }
-    const vr = (e.kosi || {}).vrsta || 'dvostresni';
-    if (vr === 'dvostresni') h += fSel('E', 'kosi.sljeme', 'Sljeme na tlocrtu ide', [['H', 'vodoravno (lijevo–desno)'], ['V', 'okomito (gore–dolje)']], 'H');
-    if (vr === 'jednostresni') h += fSel('E', 'kosi.visa', 'Viša strana krova (na tlocrtu)', [['gore', 'gore'], ['dolje', 'dolje'], ['lijevo', 'lijevo'], ['desno', 'desno']], 'gore');
     h += krovHtml(e.kosi || {}, 'E', e.iznad === 'kosi');
     h += '<p class="tl-note">Krov se računa kao jednak nagib na pravokutnom tlocrtu (zabati iz širine zgrade). Za složeni krov dodaj ili ispravi površine ručno ispod.</p>';
   }
@@ -450,8 +462,8 @@ function sazData() { const K = kiData(), T = K.T, sIdx = st => { const i = STR_R
   G.forEach(g => { if (g.n) g.Aw = r2(g.sA / g.n); }); /* v3.08: spojeni otvori (±0,05 m²) – površina po komadu je prosjek */
   const ops = [...G.values()].sort((a, b) => +a.naziv.slice(1) - +b.naziv.slice(1)), strane = [...new Set([...walls.flatMap(w => Object.keys(w.po)), ...ops.flatMap(o => Object.keys(o.po))])].sort((a, b) => sIdx(a) - sIdx(b));
   /* v2.80: podovi, stropovi i krovovi prema negrijanom, vanjskom zraku i tlu – po etažama */
-  const PM = new Map(), pfl = []; for (const r of K.flat) { if (!(r.A > 0) || !EC.EL[r.el]) continue; const fn = String(r.fl || '').replace(/ – ručno$/, ''); if (!pfl.includes(fn)) pfl.push(fn); const o = PM.get(r.el) || { el: r.el, po: {}, uk: 0 }; o.po[fn] = (o.po[fn] || 0) + r.A; o.uk += r.A; PM.set(r.el, o); }
-  const plohe = [...PM.values()].sort((a, b) => EC.EL_ORDER.indexOf(a.el) - EC.EL_ORDER.indexOf(b.el)), pflo = K.fl.map(f => f.name).filter(n => pfl.includes(n)).concat(pfl.filter(n => !K.fl.some(f => f.name === n)));
+  const PM = new Map(), pfl = []; for (const r of K.flat) { if (!(r.A > 0) || !EC.EL[r.el]) continue; const fn = String(r.fl || '').replace(/ – ručno$/, ''); if (!pfl.includes(fn)) pfl.push(fn); const pk = r.el + '|' + (r.strana || ''), o = PM.get(pk) || { el: r.el, strana: r.strana || '', nm: EC.EL[r.el] + (r.strana ? ' – ' + (STR_DUGO[r.strana] || r.strana) : ''), po: {}, uk: 0 }; o.po[fn] = (o.po[fn] || 0) + r.A; o.uk += r.A; PM.set(pk, o); }
+  const plohe = [...PM.values()].sort((a, b) => EC.EL_ORDER.indexOf(a.el) - EC.EL_ORDER.indexOf(b.el) || sIdx(a.strana) - sIdx(b.strana)), pflo = K.fl.map(f => f.name).filter(n => pfl.includes(n)).concat(pfl.filter(n => !K.fl.some(f => f.name === n)));
   return { Ak: T.Ak / 1e4, Af: K.fl.reduce((a, f) => a + f.Af, 0), Ve: T.Ve / 1e6, walls, ops, strane, neg: ops.some(o => o.neg > 0), plohe, pfl: pflo }; }
 /* v3.08: na početku ispisa podaci o građevini (što je upisano) i svijetla visina uz Ak */
 function topInfo() { const I = window.projectInfo || {}, b = qB() || {}, c = []; let et = ''; try { if (b.tip === 'stan') et = qSum(b).replace(/<[^>]+>/g, '').replace(/^Stan:\s*/, ''); } catch (e) { }
@@ -471,7 +483,7 @@ function sazPdfBlocks() { const Z = sazData(), f = v => v.toFixed(2).replace('.'
     bl.push({ p: 'Zidovi prema grijanom (susjedna grijana zgrada, grijani prostor) nisu u ovoj tablici.' }); }
   { const sr = stubRows(); if (sr.length) bl.push({ h: 'Negrijano stubište', blue: true }, { table: { style: 'plavo', cols: [{ t: 'Stavka', w: 62 }, { t: 'Mjere', w: 40, al: 'r' }, { t: 'Vrijednost', w: 22, al: 'r' }], boldCol: [2], rows: sr } }, { p: 'Obujam stubišta = unutarnje mjere × svijetla visina (za KI Expert: negrijani prostor uz stan).' }); }
   if (Z.plohe.length) { const one = Z.pfl.length <= 1, tot = Z.pfl.map(fn => Z.plohe.reduce((a, o) => a + (o.po[fn] || 0), 0));
-    bl.push({ h: 'Podovi, stropovi i krovovi (m²)', blue: true }, { table: { style: 'plavo', cols: [{ t: 'Ploha', w: 40 }, ...(one ? [] : Z.pfl.map(fn => ({ t: fn, w: Math.max(11, Math.min(18, 60 / Z.pfl.length)), al: 'r' }))), { t: 'Ukupno', w: 14, al: 'r' }], boldCol: [one ? 1 : Z.pfl.length + 1], rows: [...Z.plohe.map(o => [EC.EL[o.el], ...(one ? [] : Z.pfl.map(fn => o.po[fn] ? f(o.po[fn]) : dash)), f(o.uk)]), ['Ukupno', ...(one ? [] : tot.map(v => v ? f(v) : dash)), f(Z.plohe.reduce((a, o) => a + o.uk, 0))]], bold: [Z.plohe.length] } });
+    bl.push({ h: 'Podovi, stropovi i krovovi (m²)', blue: true }, { table: { style: 'plavo', cols: [{ t: 'Ploha', w: 40 }, ...(one ? [] : Z.pfl.map(fn => ({ t: fn, w: Math.max(11, Math.min(18, 60 / Z.pfl.length)), al: 'r' }))), { t: 'Ukupno', w: 14, al: 'r' }], boldCol: [one ? 1 : Z.pfl.length + 1], rows: [...Z.plohe.map(o => [o.nm, ...(one ? [] : Z.pfl.map(fn => o.po[fn] ? f(o.po[fn]) : dash)), f(o.uk)]), ['Ukupno', ...(one ? [] : tot.map(v => v ? f(v) : dash)), f(Z.plohe.reduce((a, o) => a + o.uk, 0))]], bold: [Z.plohe.length] } });
     bl.push({ p: 'Podovi i stropovi prema grijanom (grijana etaža ispod ili iznad) nisu u ovoj tablici.' }); }
   if (Z.ops.length) { const tn = Z.strane.map(st => Z.ops.reduce((a, o) => a + (o.po[st] || 0), 0)), cat = k => k === 'prozor' || k === 'krovni' ? 'Prozori' : k === 'balkonska' ? 'Balkonska vrata' : 'Vrata', nc = 5 + Z.strane.length + (Z.neg ? 1 : 0), rows = [], grp = []; let lc = '';
     for (const o of Z.ops) { const c0 = cat(o.kind); if (c0 !== lc) { grp.push(rows.length); rows.push([c0, ...Array(nc).fill('')]); lc = c0; } rows.push([o.naziv, EC.OPEN_NAME[o.kind], [...o.mj].join(', '), f(o.Aw), ...Z.strane.map(st => o.po[st] ? String(o.po[st]) : dash), ...(Z.neg ? [o.neg ? String(o.neg) : dash] : []), String(o.n), f(o.Aw * o.n)]); }
@@ -482,7 +494,7 @@ function sazPdfBlocks() { const Z = sazData(), f = v => v.toFixed(2).replace('.'
 function sazSheet() { const Z = sazData(), B = v => ({ v, b: true }), rows = [[B('Sažetak površina – zgrada ukupno (vanjske mjere, zidovi neto bez otvora)')], [], [B('Ak m²'), B('Af m²'), B('Ve m³')], [r2(Z.Ak), r2(Z.Af), r2(Z.Ve)], [], [B('Zid'), ...Z.strane.map(B), B('Ukupno m²')]];
   Z.walls.forEach(w => rows.push([EC.EL[w.el], ...Z.strane.map(st => w.po[st] ? r2(w.po[st]) : ''), r2(w.uk)]));
   { const sr = stubRows(); if (sr.length) { rows.push([], [B('Negrijano stubište'), B('Mjere'), B('Vrijednost')]); sr.forEach(x => rows.push(x)); } }
-  if (Z.plohe.length) { rows.push([], [B('Pod / strop / krov'), ...Z.pfl.map(B), B('Ukupno m²')]); Z.plohe.forEach(o => rows.push([EC.EL[o.el], ...Z.pfl.map(fn => o.po[fn] ? r2(o.po[fn]) : ''), r2(o.uk)])); rows.push([B('Ukupno'), ...Z.pfl.map(fn => { const v = Z.plohe.reduce((a, o) => a + (o.po[fn] || 0), 0); return v ? B(r2(v)) : ''; }), B(r2(Z.plohe.reduce((a, o) => a + o.uk, 0)))]); }
+  if (Z.plohe.length) { rows.push([], [B('Pod / strop / krov'), ...Z.pfl.map(B), B('Ukupno m²')]); Z.plohe.forEach(o => rows.push([o.nm, ...Z.pfl.map(fn => o.po[fn] ? r2(o.po[fn]) : ''), r2(o.uk)])); rows.push([B('Ukupno'), ...Z.pfl.map(fn => { const v = Z.plohe.reduce((a, o) => a + (o.po[fn] || 0), 0); return v ? B(r2(v)) : ''; }), B(r2(Z.plohe.reduce((a, o) => a + o.uk, 0)))]); }
   rows.push([], [B('Naziv'), B('Vrsta'), B('š × v cm'), B('m²/kom'), ...Z.strane.map(B), ...(Z.neg ? [B('Neg.')] : []), B('kom'), B('ukupno m²')]);
   Z.ops.forEach(o => rows.push([o.naziv, EC.OPEN_NAME[o.kind], [...o.mj].join(', '), o.Aw, ...Z.strane.map(st => o.po[st] ? { v: o.po[st], int: true } : ''), ...(Z.neg ? [o.neg ? { v: o.neg, int: true } : ''] : []), { v: o.n, int: true }, r2(o.Aw * o.n)]));
   return { name: 'Sažetak', cols: [40, 22, 16, 10, ...Z.strane.map(() => 8), 8, 8, 12], rows }; }
@@ -512,7 +524,7 @@ function kiData() {
     for (const r of F.res.rows) {
       if (r.el === 'zid_vanjski' && r.note) (walls[r.strana] = walls[r.strana] || []).push({ fl: F.name + ' – ' + r.note, A: r2(r.A / 1e4) });
       else if (r.el.startsWith('zid_') && r.note === 'ručno') other.push({ el: r.el, fl: F.name + ' – ručno', A: r2(r.A / 1e4), Aotv: 0 });
-      else if (!r.el.startsWith('zid_')) flat.push({ el: r.el, fl: F.name, A: r2(r.A / 1e4), note: r.note || '' });
+      else if (!r.el.startsWith('zid_')) flat.push({ el: r.el, strana: r.strana && r.strana !== '—' ? r.strana : '', fl: F.name, A: r2(r.A / 1e4), note: r.note || '' });
     }
   }
   const strane = [...new Set([...Object.keys(walls), ...ops.filter(o => o.strana !== '—').map(o => o.strana)])].sort((a, b) => sIdx(a) - sIdx(b));
@@ -550,7 +562,7 @@ function kiSheets() {
     if (Wl.length) { rows.push([B('Etaža'), B('duljina m'), B('visina m'), B('bruto m²'), B('otvori m²'), B('neto m²')]); const a = R();
       Wl.forEach(w => { const r = R(); if (w.A != null) rows.push([w.fl, '', '', w.A, 0, { f: C(3, r) + '-' + C(4, r), v: w.A }]); else rows.push([w.fl, w.L, w.H, { f: C(1, r) + '*' + C(2, r), v: r2(w.L * w.H) }, w.Aotv, { f: C(3, r) + '-' + C(4, r), v: r2(w.L * w.H - w.Aotv) }]); });
       const b = R() - 1; rows.push([B('Ukupno'), '', '', '', '', { f: sum(5, a, b), v: r2(Wl.reduce((s, w) => s + (w.A != null ? w.A : w.L * w.H - w.Aotv), 0)), b: true }]); }
-    if (Fl.length) { rows.push([B('Etaža'), B('m²'), B('napomena')]); const a = R(); Fl.forEach(f => rows.push([f.fl, f.A, f.note])); const b = R() - 1; if (Fl.length > 1) rows.push([B('Ukupno'), { f: sum(1, a, b), v: r2(Fl.reduce((s, f) => s + f.A, 0)), b: true }]); }
+    if (Fl.length) { rows.push([B('Etaža'), B('m²'), B('napomena')]); const a = R(); Fl.forEach(f => rows.push([f.fl + (f.strana ? ' – ' + (STR_DUGO[f.strana] || f.strana) : ''), f.A, f.note])); const b = R() - 1; if (Fl.length > 1) rows.push([B('Ukupno'), { f: sum(1, a, b), v: r2(Fl.reduce((s, f) => s + f.A, 0)), b: true }]); }
     rows.push([]);
   }
   const kiOps = [[B('Naziv otvora'), B('Uw W/m²K'), B('Orijentacija'), B('Aw m²'), B('n'), B('ukupno m²'), B('Vrsta'), B('š cm'), B('v cm'), B('Okvir'), B('Staklo'), B('Roleta'), B('Etaža')]];
@@ -566,7 +578,7 @@ function kiPdfBlocks() {
     bl.push({ table: { cols: [{ t: 'Etaža', w: 30 }, { t: 'duljina m', w: 14, al: 'r' }, { t: 'visina m', w: 14, al: 'r' }, { t: 'bruto m²', w: 14, al: 'r' }], rows: W.map(w => w.A != null ? [w.fl, '', '', f(w.A)] : [w.fl, f(w.L), f(w.H), f(w.L * w.H)]) } });
     if (O.length) bl.push({ table: { cols: [{ t: 'Otvor', w: 12 }, { t: 'š m', w: 11, al: 'r' }, { t: 'v m', w: 11, al: 'r' }, { t: 'P m²', w: 12, al: 'r' }, { t: 'kom', w: 9, al: 'r' }, { t: 'Puk m²', w: 13, al: 'r' }], rows: O.map(o => [o.naziv, f(o.w / 100), f(o.h / 100), f(o.Aw), String(o.n), f(o.Aw * o.n)]) } }); }
   const els = EC.EL_ORDER.filter(el => el !== 'zid_vanjski' && (K.other.some(o => o.el === el) || K.flat.some(o => o.el === el)));
-  if (els.length) bl.push({ h: 'Ostali građevni dijelovi' }, { table: { cols: [{ t: 'Dio', w: 34 }, { t: 'Etaža', w: 20 }, { t: 'duljina × visina', w: 22 }, { t: 'm² (neto)', w: 13, al: 'r' }, { t: 'napomena', w: 20 }], rows: els.flatMap(el => [...K.other.filter(o => o.el === el).map(w => [EC.EL[el], w.fl, w.A != null ? '' : f(w.L) + ' × ' + f(w.H), f(w.A != null ? w.A : w.L * w.H - w.Aotv), w.Aotv ? 'otvori ' + f(w.Aotv) : '']), ...K.flat.filter(o => o.el === el).map(x => [EC.EL[el], x.fl, '', f(x.A), x.note])]) } });
+  if (els.length) bl.push({ h: 'Ostali građevni dijelovi' }, { table: { cols: [{ t: 'Dio', w: 34 }, { t: 'Etaža', w: 20 }, { t: 'duljina × visina', w: 22 }, { t: 'm² (neto)', w: 13, al: 'r' }, { t: 'napomena', w: 20 }], rows: els.flatMap(el => [...K.other.filter(o => o.el === el).map(w => [EC.EL[el], w.fl, w.A != null ? '' : f(w.L) + ' × ' + f(w.H), f(w.A != null ? w.A : w.L * w.H - w.Aotv), w.Aotv ? 'otvori ' + f(w.Aotv) : '']), ...K.flat.filter(o => o.el === el).map(x => [EC.EL[el] + (x.strana ? ' – ' + (STR_DUGO[x.strana] || x.strana) : ''), x.fl, '', f(x.A), x.note])]) } });
   if (K.ops.length) bl.push({ h: 'Otvori za KI Expert' }, { table: { cols: [{ t: 'Naziv', w: 11 }, { t: 'Orijentacija', w: 17 }, { t: 'Aw m²', w: 11, al: 'r' }, { t: 'n', w: 7, al: 'r' }, { t: 'ukupno m²', w: 13, al: 'r' }, { t: 'Vrsta', w: 20 }, { t: 'š × v cm', w: 15 }], rows: K.ops.map(o => [o.naziv, STR_DUGO[o.strana] || 'prema negrijanom', f(o.Aw), String(o.n), f(o.Aw * o.n), EC.OPEN_NAME[o.kind], o.w + ' × ' + o.h]) } });
   return bl;
 }
@@ -1151,6 +1163,24 @@ const COL = { zid_vanjski: '#dc2626', zid_tlo: '#92400e', zid_susjed_g: '#6b7280
 const ROOMCOL = { grijano: '#fde7c7', vanjski: null };
 function tr(p) { return { x: p.x * S.view.s + S.view.ox, y: p.y * S.view.s + S.view.oy }; }
 function inv(p) { return { x: (p.x - S.view.ox) / S.view.s, y: (p.y - S.view.oy) / S.view.s }; }
+/* v3.30: sljeme (i grebeni četverostrešnog krova, pad jednostrešnog) na tlocrtu etaže */
+function drawSljeme(cx, res) {
+  for (const P2 of res.parts || []) { const ks = P2.kosi, bx = P2.bbox; if (!ks || !bx || !Number.isFinite(bx.x0) || !(bx.x1 > bx.x0)) continue;
+    const vr = ks.vrsta || 'dvostresni', W = bx.x1 - bx.x0, H = bx.y1 - bx.y0, cxm = (bx.x0 + bx.x1) / 2, cym = (bx.y0 + bx.y1) / 2, L = [];
+    cx.strokeStyle = '#059669'; cx.fillStyle = '#059669'; cx.lineWidth = 3; cx.setLineDash([14, 5, 3, 5]);
+    if (vr === 'dvostresni') { if ((ks.sljeme || 'H') === 'H') L.push([{ x: bx.x0, y: cym }, { x: bx.x1, y: cym }]); else L.push([{ x: cxm, y: bx.y0 }, { x: cxm, y: bx.y1 }]); }
+    else if (vr === 'cetverostresni') { const b = Math.min(W, H) / 2; if (W >= H) { const r0 = { x: bx.x0 + b, y: cym }, r1 = { x: bx.x1 - b, y: cym }; L.push([r0, r1], [{ x: bx.x0, y: bx.y0 }, r0], [{ x: bx.x0, y: bx.y1 }, r0], [{ x: bx.x1, y: bx.y0 }, r1], [{ x: bx.x1, y: bx.y1 }, r1]); } else { const r0 = { x: cxm, y: bx.y0 + b }, r1 = { x: cxm, y: bx.y1 - b }; L.push([r0, r1], [{ x: bx.x0, y: bx.y0 }, r0], [{ x: bx.x1, y: bx.y0 }, r0], [{ x: bx.x0, y: bx.y1 }, r1], [{ x: bx.x1, y: bx.y1 }, r1]); } }
+    for (const [a0, b0] of L) { const a = tr(a0), q = tr(b0); cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(q.x, q.y); cx.stroke(); }
+    cx.setLineDash([]); cx.font = 'bold 12px Arial'; cx.textAlign = 'center';
+    if (L.length) { const a = tr(L[0][0]), q = tr(L[0][1]); cx.fillText('sljeme', (a.x + q.x) / 2, (a.y + q.y) / 2 - 7); }
+    /* strelice pada krova: od sljemena prema strehi, uz oznaku strane */
+    let q = []; try { q = EC.kosine(ks, bx); } catch (er) { } const nn = northOf(S.fi).v;
+    for (const k of q) { const ax = k.n[0], ay = k.n[1], sp = ax ? W : H, ri = vr === 'cetverostresni' && sp >= Math.max(W, H) && W !== H ? (sp - Math.min(W, H)) / 2 : 0, off = vr === 'jednostresni' ? -0.15 * sp : ri + 0.08 * sp,
+        c0 = { x: cxm + ax * off, y: cym + ay * off }, c1 = { x: c0.x + ax * 0.16 * sp, y: c0.y + ay * 0.16 * sp }, a = tr(c0), b = tr(c1);
+      cx.lineWidth = 2.5; cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(b.x, b.y); cx.stroke(); const ang = Math.atan2(b.y - a.y, b.x - a.x); cx.beginPath(); cx.moveTo(b.x, b.y); cx.lineTo(b.x - 10 * Math.cos(ang - 0.45), b.y - 10 * Math.sin(ang - 0.45)); cx.lineTo(b.x - 10 * Math.cos(ang + 0.45), b.y - 10 * Math.sin(ang + 0.45)); cx.closePath(); cx.fill();
+      cx.fillText(EC.strana(ax, ay, nn), b.x + ax * 14, b.y + ay * 14 + 4); }
+    cx.textAlign = 'start'; }
+}
 function draw() {
   const cv = $('enCanvas'); if (!cv || !S.open) return; const r = cv.getBoundingClientRect(), d = window.devicePixelRatio || 1;
   cv.width = Math.max(1, Math.round(r.width * d)); cv.height = Math.max(1, Math.round(r.height * d)); const cx = cv.getContext('2d'); cx.setTransform(d, 0, 0, d, 0, 0); cx.fillStyle = '#fff'; cx.fillRect(0, 0, r.width, r.height);
@@ -1182,6 +1212,7 @@ function draw() {
       const a = tr(sk.o === 'H' ? { x: x0, y: sk.c } : { x: sk.c, y: y0 }), q = tr(sk.o === 'H' ? { x: x1, y: sk.c } : { x: sk.c, y: y1 }); cx.strokeStyle = '#ea580c'; cx.lineWidth = 3; cx.setLineDash([8, 5]); cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(q.x, q.y); cx.stroke(); cx.setLineDash([]);
       cx.fillStyle = '#ea580c'; cx.font = 'bold 12px Arial'; const m = { x: (a.x + q.x) / 2, y: (a.y + q.y) / 2 }; if (sk.b != null) cx.fillText((sk.o === 'H' ? '↓' : '→') + ' pod ' + sk.b, m.x + (sk.o === 'V' ? 6 : 0), m.y + (sk.o === 'H' ? 16 : 0)); });
     for (const p0 of (S.stepPick && S.stepPick.pts) || []) { const p1 = tr(p0); cx.fillStyle = '#ea580c'; cx.beginPath(); cx.arc(p1.x, p1.y, 8, 0, 7); cx.fill(); } }
+  if (S.tab === 1) drawSljeme(cx, res); /* v3.30 */
   if (S.tab === 7) { const bb = { x0: xs[0], x1: xs[nx], y0: ys[0], y1: ys[ny] };
     (PP().presjeci || []).forEach((c, i) => { if (S.cutPick && S.cutPick.idx === i) return; const a = tr(c.o === 'H' ? { x: bb.x0 - 80, y: c.c } : { x: c.c, y: bb.y0 - 80 }), q = tr(c.o === 'H' ? { x: bb.x1 + 80, y: c.c } : { x: c.c, y: bb.y1 + 80 }); cx.strokeStyle = '#dc2626'; cx.lineWidth = 2.5; cx.setLineDash([12, 5, 3, 5]); cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(q.x, q.y); cx.stroke(); cx.setLineDash([]); cx.fillStyle = '#dc2626'; cx.font = 'bold 16px Arial'; cx.fillText(String.fromCharCode(65 + i), a.x - 6, a.y - 6); });
     for (const p0 of (S.cutPick && S.cutPick.pts) || []) { const p1 = tr(p0); cx.fillStyle = '#dc2626'; cx.beginPath(); cx.arc(p1.x, p1.y, 8, 0, 7); cx.fill(); }
