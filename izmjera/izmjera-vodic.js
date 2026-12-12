@@ -393,7 +393,10 @@ function addTyped(text, rawMid, dir, pin, layer) {
   if (pin) it.pin = pin; app.items().push(it); return it;
 }
 function answer(v, extra) {
-  const q = V.q; if (!q) return; const f = app.currentFloor(), S = TR.tl(f); app.snapshot();
+  const q = V.q; if (!q) return;
+  if (window.IzmjeraHFix) { /* v3.36: visina ili otvor upisan u metrima → pita odmah */
+    if (q.type === 'vis' && v > 0 && v < 10) v = IzmjeraHFix.ask(v, 'Svijetla visina');
+    if (q.type === 'blk' && extra) { const fx = IzmjeraHFix.text(String(extra)); if (fx !== String(extra)) { extra = fx; v = num(String(fx).split('/')[0]); } } } const f = app.currentFloor(), S = TR.tl(f); app.snapshot();
   try { V.prev = { key: q.key, room: V.room, items: JSON.stringify(app.items()), tl: JSON.stringify(S), text: qText(q).t }; } catch (e) { V.prev = null; } /* za „↺ Ponovi zadnju mjeru” */
   if (q.type === 'gap') { if (v === 0 || extra === 'same') S.answers[q.key] = { ax: q.ax, si: q.si, sj: q.sj, value: 0, same: true };
     else if (v < 10) S.answers[q.key] = { ax: q.ax, si: q.si, sj: q.sj, value: v }; /* mali razmak: samo odgovor (broj ispod 10 se ne čita kao kota) */
@@ -574,7 +577,7 @@ function bindPanel() {
     if (a === 'ign') { answer(null, 'ignore'); step(); return; }
     if (a === 'skok') { b.disabled = true; b.textContent = 'Tražim…'; setTimeout(() => { stepFix(q); }, 30); return; }
     if (a === 'sameH') { answer(V.lastH); step(); return; }
-    if (a === 'allH') { const v = V.val ? num(V.val) : V.lastH; if (v > 0) { allHeights(v); step(); } return; }
+    if (a === 'allH') { let v = V.val ? num(V.val) : V.lastH; if (v > 0 && v < 10 && window.IzmjeraHFix) v = IzmjeraHFix.ask(v, 'Svijetla visina'); if (v > 0) { allHeights(v); step(); } return; }
     if (a === 'blkm') { TR.blkMenu(q.id); return; }
     if (a === 'wtd') { V.force = wtDirectQ(q); step(true); return; }
     if (a === 'wta' || a === 'wtu') { const k = q.c ? q.c.k : q.wk, M = wtMode(); M[k] = { m: a === 'wta' ? 'auto' : 'ured', t: wtLabel(q) }; app.save(); T.sig = ''; toast(a === 'wta' ? '🧮 Debljina zida ' + M[k].t + ' – izračunat ću je iz ostalih mjera (ako ih nema dovoljno, uzima se zadana). Više je ne pitam.' : '🏢 Debljina zida ' + M[k].t + ' – ostavljeno za ured (alat 🧱 Debljina). Više je ne pitam; piše u Rezultatu pod „Za provjeru”.'); step(); return; }
@@ -1259,7 +1262,7 @@ function setupDialog() {
   let pend = null; const grab = () => { const lay = curLayer(), t = inp.value.trim(), h = num($('vdH').value); pend = lay === 'opisi' && t ? { t, h: h > 0 ? h : null, n: app.items().length } : null; };
   ok.addEventListener('pointerdown', grab, true); ok.addEventListener('click', () => { if (!pend) grab(); const P = pend; pend = null; $('vdH').value = ''; if (!P) return;
     const c = nameCounts(); c[P.t] = (c[P.t] || 0) + 1; store.set('izmjera-nazivi', JSON.stringify(c));
-    setTimeout(() => { const it = app.items(), o = it[it.length - 1]; if (!P.h || !o || o.type !== 'text' || o.text !== P.t) return; const cx = o.x + String(o.text).length * 5, cy = o.y - 7; addTyped('h=' + fmt(P.h), { x: cx, y: cy + 26 }, 'H'); store.set('izmjera-zadnja-visina', String(P.h)); app.save(); app.redraw(); }, 0); }, true);
+    setTimeout(() => { const it = app.items(), o = it[it.length - 1]; if (!P.h || !o || o.type !== 'text' || o.text !== P.t) return; if (P.h < 10 && window.IzmjeraHFix) P.h = IzmjeraHFix.ask(P.h, 'Svijetla visina'); const cx = o.x + String(o.text).length * 5, cy = o.y - 7; addTyped('h=' + fmt(P.h), { x: cx, y: cy + 26 }, 'H'); store.set('izmjera-zadnja-visina', String(P.h)); app.save(); app.redraw(); }, 0); }, true);
   const obs = new MutationObserver(() => { const vis = dlg.style.display !== 'none' && getComputedStyle(dlg).display !== 'none', op = curLayer() === 'opisi'; box.hidden = !op; hv.hidden = !op; if (vis && op && !box.dataset.f) { fill(); box.dataset.f = '1'; } if (!vis) box.dataset.f = ''; });
   obs.observe(dlg, { attributes: true, attributeFilter: ['style', 'class'] });
 }

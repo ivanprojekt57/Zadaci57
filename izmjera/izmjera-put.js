@@ -162,7 +162,10 @@
       if (cert.length) h += '<div class="po-sec">Za energetski certifikat · ' + cert.length + '</div><ul class="po-c">' + cert.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>';
       if (!tot && miss !== null) h += '<div class="po-ok">✓ Mjere i crtež su u redu' + (isEn() ? ', a fotografije i podaci za certifikat su na broju' : '') + '.</div>';
       if (fs.length > 1) h += '<div class="po-note">Popis je za odabranu etažu – provjeri i ostale.</div>';
+      { const K = window.IzmjeraKartice, st = K && K.izStep ? K.izStep('izm') : null; /* v3.36: izmjera gotova → projekt ide na izradu */
+        if (st) h += '<div class="po-sec">Projekt</div><div class="po-r"><div class="po-t"><b>' + esc(st.name) + '</b><small>sad: ' + esc(st.t) + (tot ? ' · ostalo možeš provjeriti i poslije' : '') + '</small></div><button type="button" class="po-b pri" id="poIzmGo">✓ Izmjera gotova</button></div>'; }
       P.innerHTML = h;
+      { const g = P.querySelector('#poIzmGo'); if (g) g.onclick = () => { const r = window.IzmjeraKartice.izStepGo('izm'); if (r) toast('✓ ' + r.name + ' → ' + r.next + ' (zadatak u Zadacima)'); draw(); }; }
       P.querySelector('.po-x').onclick = closeOdl;
       P.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { try { A().switchFloor(+b.dataset.f); } catch (e) { } setTimeout(draw, 250); });
       P.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { const I = window.projectInfo = window.projectInfo || {}; if (b.dataset.h === 'x') delete I.visine; else I.visine = b.dataset.h === '1'; try { A().save && A().save(); } catch (e) { } try { TR().T.sig = ''; TR().schedule && TR().schedule(); } catch (e) { } setTimeout(() => { draw(); hsig = ''; renderHeader(); }, 350); });
@@ -265,7 +268,10 @@
       if (!files.length) { alert('Nema ničega za spremiti – prvo izradi tlocrt.'); return; }
       pr('ZIP'); const z = EX().zip(files.map(f => ({ name: f.name, data: f.bytes instanceof Uint8Array ? f.bytes : new Uint8Array(f.bytes) }))), name = zipName(); EX().saveBytes(z, name, 'application/zip');
       try { window.projectInfo = window.projectInfo || {}; projectInfo.predaja = Date.now(); A().save && A().save(); } catch (e) { }
-      if (msg) msg.innerHTML = '<div class="pp-okbox">✓ Spremljeno: <b>' + esc(name) + '</b> – ' + files.length + ' datoteka: ' + esc(files.map(f => f.name).join(', ')) + '</div>' + (warn.length ? '<div class="pp-warn">' + warn.map(esc).join('<br>') + '</div>' : '');
+      const K = window.IzmjeraKartice, st = K && K.izStep ? K.izStep('izr') : null; /* v3.36: izrada gotova → projekt ide na slanje */
+      if (msg) msg.innerHTML = '<div class="pp-okbox">✓ Spremljeno: <b>' + esc(name) + '</b> – ' + files.length + ' datoteka: ' + esc(files.map(f => f.name).join(', ')) + '</div>' + (warn.length ? '<div class="pp-warn">' + warn.map(esc).join('<br>') + '</div>' : '') +
+        (st ? '<div class="pp-okbox" style="display:flex;gap:10px;align-items:center"><span style="flex:1">Projekt <b>' + esc(st.name) + '</b> je na koraku „' + esc(st.t) + '”. Je li izrada gotova?</span><button type="button" id="ppIzrGo" style="border:0;border-radius:6px;background:#e2c08a;color:#23292f;font:800 15px Arial;padding:10px 14px">✓ Izrada gotova</button></div>' : '');
+      { const g = msg && msg.querySelector('#ppIzrGo'); if (g) g.onclick = () => { const r = K.izStepGo('izr'); if (r) { g.parentNode.innerHTML = '✓ ' + esc(r.name) + ' → <b>' + esc(r.next) + '</b> – zadatak je u Zadacima.'; } }; }
       hsig = ''; renderHeader();
     } finally { btn.disabled = false; btn.innerHTML = t0; }
   }

@@ -116,7 +116,7 @@ function editLabel(l) {
     '<div class="tp-note">📌: dodirni dva mjesta na crtežu – zid (stranu koju mjeriš) i zid ili rub otvora.</div>');
   const inp = d.querySelector('#tpVal'); setTimeout(() => { try { inp.focus(); inp.select(); } catch (e) { } }, 50);
   const L = () => tl(app.currentFloor()).labels, done = () => { d.remove(); app.save(); schedule(); app.redraw(); };
-  const ok = () => { const t = inp.value.trim(), LL = L(); if (t.toLowerCase() === 'x') LL[l.sig] = Object.assign({}, LL[l.sig], { kind: 'zanemari' }); else if (t === '' || t === String(l.rec == null ? '' : l.rec)) { if (LL[l.sig]) { delete LL[l.sig].value; if (LL[l.sig].kind === 'zanemari') delete LL[l.sig].kind; } } else { LL[l.sig] = Object.assign({}, LL[l.sig], { value: t }); if (LL[l.sig].kind === 'zanemari') delete LL[l.sig].kind; delete tl(app.currentFloor()).decisions[l.sig]; } done(); };
+  const ok = () => { const t = window.IzmjeraHFix ? IzmjeraHFix.text(inp.value.trim()) : inp.value.trim(), LL = L(); /* v3.36: metri → cm */ if (t.toLowerCase() === 'x') LL[l.sig] = Object.assign({}, LL[l.sig], { kind: 'zanemari' }); else if (t === '' || t === String(l.rec == null ? '' : l.rec)) { if (LL[l.sig]) { delete LL[l.sig].value; if (LL[l.sig].kind === 'zanemari') delete LL[l.sig].kind; } } else { LL[l.sig] = Object.assign({}, LL[l.sig], { value: t }); if (LL[l.sig].kind === 'zanemari') delete LL[l.sig].kind; delete tl(app.currentFloor()).decisions[l.sig]; } done(); };
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') ok(); });
   d.querySelectorAll('button').forEach(b => b.onclick = () => { const a = b.dataset.a;
     if (a === 'x') { d.remove(); return; } if (a === 'ok') { ok(); return; }
@@ -266,6 +266,13 @@ function drawMissing(ctx, s) {
   ctx.restore();
 }
 
+/* v3.36: visina upisana u metrima (npr. h=2,5 ili prozor 1,10/1,30) – pita odmah „2,5 m = 250 cm?” (sve mjere su u cm) */
+window.IzmjeraHFix = {
+  num(v) { const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? n : NaN; },
+  ask(v, what) { const n = this.num(v); if (!(n > 0 && n < 10)) return n; const cm = Math.round(n * 1000) / 10; return confirm((what || 'Visina') + ' ' + String(v).replace('.', ',') + ' – je li to ' + String(n).replace('.', ',') + ' m = ' + String(cm).replace('.', ',') + ' cm?\n\nSve mjere upisuješ u cm.\nU redu = ' + String(cm).replace('.', ',') + ' cm · Odustani = ostavi ' + String(v).replace('.', ',')) ? cm : n; },
+  /* tekst kote: „h=2,5”, „H=2.53”, „hs=2,4” ili otvor „1,10/1,30” */
+  text(t) { const s = String(t || ''), m = /^(\s*h[a-z]*\s*=\s*)(\d+(?:[.,]\d+)?)(\s*(?:cm)?\s*)$/i.exec(s); if (m) { const n = this.num(m[2]); if (n > 0 && n < 10) { const v = this.ask(m[2], 'Visina'); if (v !== n) return m[1] + String(v).replace('.', ',') + m[3]; } return s; }
+    const o = /^(\d+(?:[.,]\d+)?)\s*\/\s*(\d+(?:[.,]\d+)?)(.*)$/.exec(s.trim()); if (o) { const a = this.num(o[1]), b = this.num(o[2]); if (a > 0 && a < 10 && b > 0 && b < 10) { const n1 = Math.round(a * 1000) / 10, n2 = Math.round(b * 1000) / 10; if (confirm('Otvor ' + o[1] + '/' + o[2] + ' – je li to u metrima, tj. ' + String(n1).replace('.', ',') + '/' + String(n2).replace('.', ',') + ' cm?\n\nU redu = pretvori u cm')) return String(n1).replace('.', ',') + '/' + String(n2).replace('.', ',') + o[3]; } } return s; } };
 /* ---------- fotografije ---------- */
 const FOTO_LS = 'izmjera-foto-';
 window.IzmjeraFoto = {
