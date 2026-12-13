@@ -76,7 +76,7 @@ function open(nb) { css(); if (E) close(); try { if (window.AndroidApp && Androi
   E = { nb, pi: 0, tool: 'pen', col: 'k', undo: [], redo: [], sel: null };
   const ov = document.createElement('div'); ov.id = 'bjOv'; document.body.appendChild(ov); ov.innerHTML = '<div class="tb" id="bjTb"></div><div id="bjSc"><canvas id="bjCv"></canvas></div>';
   bar(); size(); bindCanvas(); addEventListener('resize', size); }
-function close() { if (!E) return; save(E.nb); removeEventListener('resize', size); const ov = $('bjOv'); if (ov) ov.remove(); const m = $('bjMenu'); if (m) m.remove(); const cb = E.onClose; E = null; try { H().render && H().render(); } catch (e) { } if (cb) cb(); }
+function close() { if (!E) return; save(E.nb); { const nb0 = E.nb; setTimeout(() => { backup(nb0).catch(() => { }); }, 400); } removeEventListener('resize', size); const ov = $('bjOv'); if (ov) ov.remove(); const m = $('bjMenu'); if (m) m.remove(); const cb = E.onClose; E = null; try { H().render && H().render(); } catch (e) { } if (cb) cb(); }
 function linkName() { const r = R(), it = E.nb.rid && r && r.item(E.nb.rid); return it ? itName(it) : ''; }
 function bar() { const tb = $('bjTb'), nb = E.nb, T = (k, l, t) => '<button type="button" data-t="' + k + '" class="' + (E.tool === k && (k !== 'pen' || true) ? 'on' : '') + '" title="' + t + '">' + l + '</button>';
   const C = (k, t) => '<button type="button" data-c="' + k + '" class="' + (E.tool === 'pen' && E.col === k ? 'on' : '') + '" title="' + t + '"><span class="dot" style="background:' + COL[k] + '"></span></button>';
@@ -176,11 +176,20 @@ function foto() { const id = 'f' + Date.now().toString(36) + Math.random().toStr
     if (window.AndroidApp && AndroidApp.takePhoto && window.IzmjeraFoto) { IzmjeraFoto.pending = { id, cb: place }; AndroidApp.takePhoto(id, mode); return; }
     const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; if (mode === 'camera') inp.setAttribute('capture', 'environment');
     inp.onchange = async () => { const fl = inp.files && inp.files[0]; if (!fl) return; try { const dd = await window.IzmjeraPdf.imageToJpeg(fl); localStorage.setItem('izmjera-foto-' + id, dd); place(); } catch (e) { toast(e.message || String(e)); } }; inp.click(); }); }
-async function pdf(nb) { const P = window.IzmjeraPdf; if (!P) { toast('PDF nije dostupan'); return; } toast('📄 Slažem PDF…');
+async function pdf(nb) { const P = window.IzmjeraPdf; if (!P) { toast('PDF nije dostupan'); return; } toast('📄 Slažem PDF…'); const by = await pdfBytes(nb); P.save(by, P.fileName('Biljeznica ' + (nb.t || '') + ' ' + ((nb.head || {}).d || '')) + '.pdf'); }
+async function pdfBytes(nb) { const P = window.IzmjeraPdf;
   const ids = new Set(nb.pages.flatMap(p => (p.f || []).map(f => f.id))); await Promise.all([...ids].map(id => new Promise(res => { const im = img(id, res); if (im || !IMG[id]) res(); setTimeout(res, 3000); })));
   const doc = new P.Doc(), W = 595.28, Hh = 841.89, c = document.createElement('canvas'); c.width = 1240; c.height = Math.round(1240 * PH / PW); const g = c.getContext('2d');
   nb.pages.forEach((p, i) => { drawPage(g, nb, i, c.width / PW, null, null); const im = doc.jpeg(c.toDataURL('image/jpeg', 0.85)); if (!im) return; doc.page(W, Hh, 'q ' + P.f(W) + ' 0 0 ' + P.f(Hh) + ' 0 0 cm ' + im.name + ' Do Q\n'); });
-  P.save(doc.bytes(), P.fileName('Biljeznica ' + (nb.t || '') + ' ' + ((nb.head || {}).d || '')) + '.pdf'); }
+  return doc.bytes(); }
+/* v3.38: kopija bilježnice (PDF) pri zatvaranju – u mapu projekta na Disku (ako je povezana s projektom iz registra) i u stalnu mapu na tabletu; samo ako se nešto promijenilo */
+function hsh(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return String(h); }
+async function backup(nb) { const A = window.AndroidApp, S = window.IzmjeraSpremi, r = R(), it = nb.rid && r && r.item(nb.rid), loc = !!(A && A.saveToFolder && S && S.folder() && S.cfg().auto), broj = it && it.broj ? it.broj : '';
+  if (!loc && !broj) return; if (!(nb.pages || []).some(p => (p.s || []).length || (p.f || []).length || (p.tx || []).length)) return; const h = hsh(JSON.stringify([nb.t, nb.head, nb.pages, nb.rid])); if (h === nb.bkH) return;
+  const by = await pdfBytes(nb), b64 = S ? S.b64(by) : '', name = (S ? S.clean : (x => x))('Bilježnica ' + (nb.t || 'sastanak') + ' ' + ((nb.head || {}).d || '')) + '.pdf'; if (!b64) return;
+  if (broj) try { r.upload(name, 'application/pdf', b64, { broj, quiet: true }); } catch (e) { }
+  if (loc) { const lz = it && r.linkedIzm ? r.linkedIzm(it.id) : null, sub = S.cfg().sub === 'nema' ? '' : S.clean(lz ? lz.name : 'Bilježnice'); try { A.saveToFolder(sub, name, 'application/pdf', b64); } catch (e) { } }
+  nb.bkH = h; const m0 = nb.mod; save(nb); nb.mod = m0; }
 
 /* ---------- popis, okvir u projektu, otvaranje iz zadatka ---------- */
 function thumb(nb) { const c = document.createElement('canvas'); c.width = 120; c.height = Math.round(120 * PH / PW); drawPage(c.getContext('2d'), nb, 0, c.width / PW, null, null); return c.toDataURL('image/png'); }

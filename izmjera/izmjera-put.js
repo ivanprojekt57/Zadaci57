@@ -16,8 +16,9 @@
     /* v3.07: dvije skupine – Na terenu (Podaci EC, Skica, Mjere, Prije odlaska) i U uredu (Tlocrt, Energetika / Pročelja, Predaja) */
     const s = [['skica', '✏️', 'Skica'], ['mjere', '📏', 'Mjere'], ['odlazak', '🔎', 'Prije odlaska'], ['tlocrt', '📐', 'Tlocrt']]; if (isEn()) s.unshift(['ecpod', '⚡', 'Podaci EC']); /* v2.93 */
     if (isLeg() && isEn()) s.push(['racun', '🏠', 'Pročelja, GBP, energ.']); else if (isLeg()) s.push(['racun', '🏠', 'Pročelja i GBP']); else if (isEn()) s.push(['racun', '⚡', 'Energetika']);
-    s.push(['predaja', '📄', 'Predaja']); return s;
+    s.push(['predaja', '📄', 'Predaja']); return PC ? s.filter(x => !['skica', 'mjere', 'odlazak'].includes(x[0])) : s; /* v3.38: na računalu samo „U uredu” (skica i mjerenje su na tabletu) */
   }
+  const PC = !window.AndroidApp; let pcOpen = null;
   const modeKey = () => 'izmjera-put-mode:' + pname();
   let mode = null, open = null; /* mode: skica | mjere; open: predaja (ekran ispod zaglavlja) */
   const left = () => { try { const n = VD().left(); return n == null ? -1 : n; } catch (e) { return -1; } };
@@ -57,7 +58,7 @@
     const ec = isEn() ? ecN() : -1, sig = JSON.stringify([S, D, n, pv, act, okN, fsN, ec]); if (sig === hsig) return; hsig = sig;
     d.innerHTML = S.map(([k, ic, lb], i) => { const dn = D[k] && k !== act; let bd = '';
       if (k === 'ecpod' && ec < 9) bd = '<i>' + ec + '/9</i>'; else if (k === 'mjere' && n > 0) bd = '<i>još ' + n + '</i>'; else if (k === 'odlazak') bd = pv ? '<i>' + pv + '</i>' : ''; else if (k === 'tlocrt' && fsN && okN < fsN) bd = '<i class="g">' + okN + '/' + fsN + '</i>';
-      const grp = i === 0 ? '<span class="put-grp">' + sIc('teren') + '<span class="put-t">Na terenu</span></span>' : k === 'tlocrt' ? '<span class="put-grp g2">' + sIc('ured') + '<span class="put-t">U uredu</span></span>' : '<span class="put-sep">›</span>';
+      const grp = k === 'tlocrt' ? '<span class="put-grp' + (i ? ' g2' : '') + '">' + sIc('ured') + '<span class="put-t">U uredu</span></span>' : i === 0 ? '<span class="put-grp">' + sIc('teren') + '<span class="put-t">' + (PC ? 'Podaci' : 'Na terenu') + '</span></span>' : '<span class="put-sep">›</span>';
       return grp + '<button type="button" class="put-st' + (k === act ? ' on' : '') + (dn ? ' done' : '') + '" data-st="' + k + '" title="' + esc(lb) + '"><span class="put-n">' + (dn ? '✓' : i + 1) + '</span><span class="put-lb"><span class="put-ic">' + (SIC[k] ? sIc(k) : ic + ' ') + '</span><span class="put-t">' + esc(lb) + '</span></span>' + bd + '</button>'; }).join('') + '<button type="button" class="put-pdf" data-pdf="1" title="PDF skice ove etaže (slojevi, zaglavlje, fotografije)">' + sIc('dok') + '<span>PDF etaže</span></button>'; /* v3.26: PDF skice uvijek pri ruci */
     /* ime projekta umjesto „Izlaz” */
     const bh = $('backhome'); if (bh) { const t = [...bh.childNodes].reverse().find(x => x.nodeType === 3); const nm = ' ' + (pname() || 'Izlaz'); if (t && t.textContent !== nm) t.textContent = nm; bh.title = 'Natrag na popis projekata'; }
@@ -342,6 +343,7 @@ html body #putProvPop button{width:100%;text-align:left;min-height:44px;padding:
     if (!ui2()) return; if (!header()) return; buildBar(); menuTick(); sjSync();
     const p = pname(); if (p !== lastP) { lastP = p; closePredaja(); const fs = floors(); const m = store.get(modeKey(), '') || 'skica'; setMode(fs.length && !fs.some(hasNacrt) ? 'skica' : m, false); }
     else if (!mode) setMode('skica', false);
+    if (PC && p && pcOpen !== p && window.IzmjeraNacrti) { const w = $('work'); if (w && !w.classList.contains('hidden')) { pcOpen = p; setTimeout(() => go('tlocrt'), 200); } } /* v3.38: na računalu izmjera se otvara odmah u Tlocrtu */
     renderHeader();
     { const top = $('appTop'), d = $('putSteps'); if (top && d) { d.classList.remove('cmp'); if (top.scrollWidth > top.clientWidth + 2 || d.scrollWidth > d.clientWidth + 2 || [...d.querySelectorAll('.put-lb')].some(x => x.scrollWidth > x.clientWidth + 1)) d.classList.add('cmp'); } /* v3.11: i kad se nazivi u strelicama ne vide cijeli */ }
     /* zatvori Predaju kad se otvori drugi ekran (Nacrti, tlocrt, proračun) ili izađe iz projekta */

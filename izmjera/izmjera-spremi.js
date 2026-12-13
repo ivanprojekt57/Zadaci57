@@ -37,7 +37,7 @@ function showSettings() {
     (has ? '<p>Odabrana mapa: <b>' + (f ? f.replace(/</g, '&lt;') : '– nije odabrana –') + '</b></p><div style="display:flex;gap:8px;flex-wrap:wrap"><button id="svPick" style="background:#1e40af;color:#fff">📁 Odaberi mapu</button>' + (f ? '<button id="svClear">Ukloni</button>' : '') + '</div>' +
       '<label style="display:block;margin:14px 0 6px"><input type="checkbox" id="svAuto"' + (c.auto ? ' checked' : '') + ' style="width:22px;height:22px;vertical-align:-5px"> Spremaj automatski u ovu mapu (bez pitanja)</label>' +
       '<label style="display:block;margin:10px 0 4px;font-size:14px;color:#475569">Podmapa za svaki projekt</label><select id="svSub" style="font-size:16px;padding:8px;border-radius:8px;width:100%"><option value="naziv">Naziv projekta</option><option value="adresa">Adresa građevine (iz Podataka)</option><option value="kc">k.č. i k.o. (iz Podataka)</option><option value="nema">Bez podmape</option></select>' +
-      '<p style="font-size:13px;color:#475569;margin-top:14px">PDF, DXF, Excel i kopija projekta (JSON) spremaju se u <i>mapa / podmapa projekta / datoteka</i>. Ista datoteka se prepisuje novom. Uz njih je uvijek i svježa izmjera <i>„naziv (izmjera).json”</i> (sama se sprema svakih 5 min dok radiš) – nju otvaraš na računalu ili na drugom tabletu.<br><br><b>Google Disk:</b> instaliraj besplatnu aplikaciju <b>Autosync for Google Drive</b> i u njoj poveži ovu mapu s mapom na Disku. Ona sama šalje nove datoteke kad je tablet na internetu.</p>'
+      '<p style="font-size:13px;color:#475569;margin-top:14px">PDF, DXF, Excel i kopija projekta (JSON) spremaju se u <i>mapa / podmapa projekta / datoteka</i>. Ista datoteka se prepisuje novom. Fotke izmjere spremaju se kao JPG pri izlasku iz projekta, a bilježnice kao PDF kad ih zatvoriš. Uz njih je uvijek i svježa izmjera <i>„naziv (izmjera).json”</i> (sama se sprema svakih 5 min dok radiš) – nju otvaraš na računalu ili na drugom tabletu.<br><br><b>Google Disk:</b> instaliraj besplatnu aplikaciju <b>Autosync for Google Drive</b> i u njoj poveži ovu mapu s mapom na Disku. Ona sama šalje nove datoteke kad je tablet na internetu.</p>'
       : '<p>Ova mogućnost radi samo u aplikaciji na tabletu.</p>') + '</div>';
   d.hidden = false;
   const close = () => { d.hidden = true; };
@@ -50,6 +50,13 @@ function showSettings() {
     const cl = d.querySelector('#svClear'); if (cl) cl.onclick = () => { try { A().clearSaveFolder(); } catch (e) { } showSettings(); };
   }
 }
+/* v3.38: fotke svake izmjere (i bez registra) kao JPG u stalnu mapu projekta – pri izlasku iz projekta, svaka fotka jednom */
+function subFor(d) { const c = cfg(), i = (d && d.info) || {}; if (c.sub === 'nema') return ''; if (c.sub === 'adresa' && i.adresa) return clean(i.adresa); if (c.sub === 'kc' && i.kc) return clean('kč ' + i.kc + (i.ko ? ' ' + i.ko : '')); return clean(d && d.name) || 'Izmjera'; }
+function fotoLokal(id) { const a = A(); if (!a || !cfg().auto || !folder() || !a.loadPhoto) return 0; const H = root.IzmjeraApp && root.IzmjeraApp.home; if (!H) return 0;
+  let d; try { d = JSON.parse(H.getProjRaw(id) || 'null'); } catch (e) { return 0; } if (!d) return 0; const i = d.info || {}, sent = i.lokFoto || [], sub = subFor(d); let n = 0;
+  for (const f of d.floors || []) for (const o of f.items || []) if (o.type === 'photo' && o.id && !sent.includes(o.id)) { let b = ''; try { b = String(a.loadPhoto(o.id) || '').replace(/^data:image\/\w+;base64,/, ''); } catch (e) { } if (!b) continue;
+    let r = ''; try { r = a.saveToFolder(sub, clean('Foto ' + (o.n || (sent.length + 1)) + ' – ' + (f.name || '')) + '.jpg', 'image/jpeg', b); } catch (e) { r = 'x'; } if (r === 'ok') { sent.push(o.id); n++; } }
+  if (n) { i.lokFoto = sent; d.info = i; try { H.storeProject(id, JSON.stringify(d)); } catch (e) { } try { a.toast('📷 ' + n + (n % 10 === 1 && n % 100 !== 11 ? ' fotka spremljena' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? ' fotke spremljene' : ' fotki spremljeno') + ' u mapu: ' + (sub || folder())); } catch (e) { } } return n; }
 function folderChanged() { const d = document.getElementById('saveOverlay'); if (d && !d.hidden) showSettings(); }
-root.IzmjeraSpremi = { autoBytes, autoText, tryAuto, showSettings, folderChanged, folder, cfg, sub: subName };
+root.IzmjeraSpremi = { autoBytes, autoText, tryAuto, showSettings, folderChanged, folder, cfg, sub: subName, subFor, fotoLokal, b64: b64ofBytes, clean };
 })(typeof window !== 'undefined' ? window : globalThis);
