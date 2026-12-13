@@ -968,7 +968,7 @@ function northStart(p, e) { const cv = $('canvas'); NS.drag = { a: p, b: p }; co
   window.addEventListener('pointermove', mv, true); window.addEventListener('pointerup', up, true); window.addEventListener('pointercancel', up, true); }
 function northDraw(ctx, s) { const t = northTl(), th = (TR.geoM() || {}).theta || 0; let a = null, ang = null;
   if (NS.drag) { a = NS.drag.a; const dx = NS.drag.b.x - a.x, dy = NS.drag.b.y - a.y; if (Math.hypot(dx, dy) * s < 5) return; ang = Math.atan2(dx, -dy); }
-  else if (t && t.north != null) { if (!app.visible('nacrt')) return; a = t.northAt; if (!a) { const it = app.items().flatMap(o => o.pts || []); if (!it.length) return; a = { x: Math.max(...it.map(q => q.x)) + 40 / s, y: Math.min(...it.map(q => q.y)) + 40 / s }; } ang = t.north * Math.PI / 180 + th; }
+  else if (t && t.north != null) { if (!app.visible('nacrt')) return; const cv = $('canvas'), cw = cv ? cv.clientWidth : 0; if (!cw) return; ang = t.north * Math.PI / 180 + th; const c0 = app.world({ x: cw - 52, y: 100 }); a = { x: c0.x - Math.sin(ang) * 23 / s, y: c0.y + Math.cos(ang) * 23 / s }; } /* v3.39: strelica sjevera stoji u gornjem desnom kutu zaslona, ne na crtežu */
   else return;
   const L = 46 / s, ux = Math.sin(ang), uy = -Math.cos(ang), nx = -uy, ny = ux, tip = { x: a.x + ux * L, y: a.y + uy * L };
   ctx.save(); ctx.fillStyle = '#b91c1c'; ctx.strokeStyle = '#b91c1c'; ctx.lineWidth = 2 / s;
@@ -1385,7 +1385,9 @@ function addButtons() {
   const sun = mk('terenSunce', '☀ Jaki kontrast (sunce)', 'Jači kontrast za rad na suncu', () => setSun(!document.body.classList.contains('sun')));
   const ob = mk('terenObris', '📋 Kopiraj s druge etaže', 'Obris, svi zidovi ili ista etaža s kotama – na ovu etažu', outlineDialog);
   const ex = mk('terenIzvoz', '📦 Izvezi sve', 'Sve etaže: DXF, PDF, skica, fotografije i projekt u jednoj ZIP datoteci', exportAsk);
-  const fzOn = () => store.get('izmjera-fs-zum', '1') !== '0', fz = mk('terenFsZum', '', 'Novi upisani brojevi kota: veličina prema zumu (zumirano = manji broj)', () => { store.set('izmjera-fs-zum', fzOn() ? '0' : '1'); fzP(); toast(fzOn() ? '🔍 Novi brojevi: veličina prema zumu (na zaslonu uvijek iste veličine).' : '🔍 Novi brojevi: uvijek ista veličina na crtežu.'); }), fzP = () => { fz.textContent = '🔍 Broj prema zumu: ' + (fzOn() ? 'uključeno' : 'isključeno'); fz.classList.toggle('active', fzOn()); }; fzP();
+  /* v3.39: veličina brojeva ista na cijeloj etaži (više ne ovisi o zumu) – dodir: veći, dugo držanje / ✕: manji */
+  const fz = mk('terenFsZum', '', 'Veličina brojeva i natpisa na ovoj etaži (svi isti). Dodir = veći, dugi dodir = manji.', () => { try { app.kfsStep(2); } catch (e) { } fzP(); }), fzP = () => { let k = 18; try { k = app.kfs(); } catch (e) { } fz.textContent = '🔢 Brojevi: ' + k + ' (dodir +, držanje −)'; };
+  { let lt = 0; fz.addEventListener('pointerdown', () => { lt = setTimeout(() => { lt = -1; try { app.kfsStep(-2); } catch (e) { } fzP(); }, 550); }); const cl = () => { if (lt > 0) clearTimeout(lt); }; fz.addEventListener('pointerup', cl); fz.addEventListener('pointerleave', cl); const oc = fz.onclick; fz.onclick = e => { if (lt === -1) { lt = 0; return; } oc(e); }; } fzP(); setInterval(() => { if (fz.isConnected && fz.offsetParent) fzP(); }, 1500);
   const nb = mk('terenSjever', '🧭 Sjever (strane svijeta)', 'Povuci strelicu prema sjeveru – za energetski certifikat (strane pročelja i prozora)', () => northSet(!NS.mode));
   const kp = mk('terenKopija', '💾 Sigurnosna kopija', 'Spremi kopiju projekta u mapu „Sigurnosne kopije” (radi se i sama svakih 5 minuta)', () => backup(true));
   for (const b of [sun, ob, ex, kp, nb, fz]) host.appendChild(b);
