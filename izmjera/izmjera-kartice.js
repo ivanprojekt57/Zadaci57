@@ -1,7 +1,7 @@
 /* Izmjera 57 — v2.15: početni zaslon u tri kartice
    📐 Izmjere – projekti s tlocrtom / napravljeni na tabletu (kao prije registra)
    📋 Registar – svi poslovi, zbijeni popis po statusu
-   ✅ Zadaci – danas / sutra / tjedan…, prijedlozi iz registra, ponavljanje; usklađuje se s Google Tasks preko registra */
+   ✅ Zadaci – danas / sutra / tjedan…, prijedlozi iz registra, ponavljanje; usklađuje se preko registra sa Zadacima 57 (mobitel, računalo) */
 (function () {
 'use strict';
 const $ = id => document.getElementById(id);
@@ -1012,7 +1012,7 @@ function renderZad(v) { { const W = v.clientWidth || ((($('homeMain') || {}).cli
   const dn = all.filter(x => x.done && (x.doneAt || 0) > Date.now() - 7 * 864e5).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
   if (dn.length) h += '<div class="hk-g"><div class="hk-gh" data-dn="1">✓ GOTOVO (7 DANA) <span>' + dn.length + '</span> <em style="font-style:normal;font-weight:600">' + (openDone.v ? '▾' : '▸ prikaži') + '</em></div>' + (openDone.v ? dn.map(x => zRow(x, byB, 'done')).join('') : '') + '</div>';
   if (!open.length && !pr.length && !q) h += '<p style="color:#64748b;margin:20px 4px">Nema otvorenih zadataka. 🎉</p>';
-  if (!(window.IzmjeraRegistar && IzmjeraRegistar.on())) h += '<p style="color:#94a3b8;font-size:13px;margin:10px 4px">Poveži registar da se zadaci vide i na mobitelu (Google Tasks).</p>';
+  if (!(window.IzmjeraRegistar && IzmjeraRegistar.on())) h += '<p style="color:#94a3b8;font-size:13px;margin:10px 4px">Poveži registar da se zadaci vide i na mobitelu i računalu (Zadaci 57).</p>';
   v.innerHTML = h; zDrag(v); zAskWire(v); fzWire(v);
   zQuickWire(v, t0);
   v.querySelectorAll('.hk-pr').forEach(e => e.onclick = ev => { const b = ev.target.closest('button'); if (!b) return; const p = pr[+e.dataset.i];
