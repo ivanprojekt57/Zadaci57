@@ -622,7 +622,7 @@ function laserFeed(cm) {
 function goBack() { const P0 = V.prev; if (!P0) return; try { const it = app.items(); it.splice(0, it.length, ...JSON.parse(P0.items)); const t = TR.tl(app.currentFloor()); Object.keys(t).forEach(k => delete t[k]); Object.assign(t, JSON.parse(P0.tl)); } catch (e) { toast('Vraćanje nije uspjelo.'); return; }
   V.skip.delete(P0.key); V.room = P0.room; V.prev = null; T.sig = ''; app.save(); app.redraw(); toast('↺ Ponovi: ' + (P0.text || 'zadnja mjera')); step(); }
 function start() { V.on = true; V.prev = null; V.skip.clear(); V.room = null; V.lastDone = null; V.bodEnd = {}; V.wtDirect = new Set(); document.body.classList.add('vd-on'); $('terenMjeri') && $('terenMjeri').classList.add('active'); TR.analyzeNow(true); if (!T.m) { toast('📏 Prvo nacrtaj zidove prostorija (Nacrt), pa onda mjeri.'); stop(); return; } step(); }
-function stop() { V.on = false; V.q = null; V.target = null; V.pick = false; V.room = null; document.body.classList.remove('vd-on'); const p = $('vdPanel'); if (p) p.remove(); $('terenMjeri') && $('terenMjeri').classList.remove('active'); app.redraw(); }
+function stop() { V.on = false; V.q = null; V.target = null; V.pick = false; V.room = null; document.body.classList.remove('vd-on'); const p = $('vdPanel'); if (p) p.remove(); $('terenMjeri') && $('terenMjeri').classList.remove('active'); try { if (app.ovFix) app.ovFix(); } catch (e) { } app.redraw(); }
 
 /* ---------- provjera uživo: broj na gumbu i crveni prsten oko kota koje se ne slažu ---------- */
 function liveCheck() {
