@@ -1188,7 +1188,7 @@ function buildConstraints(m, st) {
   }
   m._opRel = []; m._izbWait = [];
   m.labels.forEach((l, k) => {
-    const I = infos[k]; l.info = I; l.span = null;
+    const I = infos[k]; l.info = I; l.span = null; l.spanQ = null;
     if (I.kind === 'zanemari' || (st.decisions && st.decisions[l.sig] === 'ignore')) return;
     if (I.kind === 'stube') { let S = l.stairIn != null ? stairs[l.stairIn] : null; if (!S) { let bd = 0.15 * m.D; for (const s2 of stairs) { const cx = s2.o === 'H' ? (s2.a0 + s2.a1) / 2 : (s2.c0 + s2.c1) / 2, cy = s2.o === 'H' ? (s2.c0 + s2.c1) / 2 : (s2.a0 + s2.a1) / 2, d = hyp(cx - l.cx, cy - l.cy); if (d < bd) { bd = d; S = s2; } } }
       if (S && I.parsed.n > 1) { S.n = I.parsed.n; l.span = { stair: S.id, part: 'n' }; } else notes.push({ kind: 'kota', label: l, text: 'Broj visina #' + l.n + ' nije pridružen stubištu.' }); return; }
@@ -1241,15 +1241,15 @@ function buildConstraints(m, st) {
         if (forceOff) { notes.push({ kind: 'kota', label: l, text: 'Kota #' + l.n + ' (' + fmt(v) + '): uz taj zid nema otvora ni zuba do kojeg bi bila udaljenost.' }); return; }
         if (wa && wa.kind === 'len') { l.span = wa.span; cons.push({ ax: wa.span.ax, i: wa.span.i, j: wa.span.j, target: v + wa.span.add, value: v, add: wa.span.add, kind: 'measure', label: l, span: wa.span, accepted: st.decisions && st.decisions[l.sig] === 'accept' }); return; }
       }
-      let best = null, bc = Infinity;
+      let best = null, bc = Infinity, bc2 = Infinity;
       for (const dir of ['H', 'V']) {
         if (I.orient && I.orient !== dir) continue; if (l.chev && l.chev !== 'auto' && !I.orient && l.chev !== dir) continue; const s = spanFor(m, l, dir, st); if (!s) continue;
         let cost = Math.abs(Math.log(Math.max(1, v + s.add) / Math.max(1e-6, s.sketch * scale)));
         const aspDir = l.typed ? (l.tdir || null) : (l.aspect >= 0.9 ? 'H' : 'V'); if (aspDir && aspDir !== dir) cost += 0.25;
-        if (cost < bc) { bc = cost; best = s; }
+        if (cost < bc) { bc2 = bc; bc = cost; best = s; } else if (cost < bc2) bc2 = cost;
       }
       if (!best) { notes.push({ kind: 'kota', label: l, text: 'Kota #' + l.n + ' (' + fmt(v) + ') nije pridružena nijednom zidu – u Kotama promijeni smjer (↔/↕) ili je zanemari.' }); return; }
-      l.span = best;
+      l.span = best; l.spanQ = { c: Math.round(bc * 1000) / 1000, c2: bc2 < Infinity ? Math.round(bc2 * 1000) / 1000 : null, fix: !!(I.orient || (l.chev && l.chev !== 'auto')) }; /* v3.42: koliko je program siguran (za narančasti prikaz kote) */
       cons.push({ ax: best.ax, i: best.i, j: best.j, target: v + best.add, value: v, add: best.add, kind: 'measure', label: l, span: best, accepted: st.decisions && st.decisions[l.sig] === 'accept' });
     } else if (I.kind === 'prostorija') { // 380x420 u prostoriji: obje svijetle mjere
       const a = I.parsed.a, b = I.parsed.b, sH = spanFor(m, l, 'H', st), sV = spanFor(m, l, 'V', st);

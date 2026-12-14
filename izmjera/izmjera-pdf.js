@@ -3,7 +3,7 @@
 'use strict';
 const LOGO_KEY = 'izmjera-pdf-logo', FIRMA_KEY = 'izmjera-pdf-firma';
 // Helvetica: WinAnsi + č ć đ na slobodnim mjestima 128–133
-const MAP = { 'č': 128, 'Č': 129, 'ć': 130, 'Ć': 131, 'đ': 132, 'Đ': 133, 'š': 0x9a, 'Š': 0x8a, 'ž': 0x9e, 'Ž': 0x8e, '–': 0x96, '—': 0x97, '‘': 0x91, '’': 0x92, '“': 0x93, '”': 0x94, '„': 0x84, '•': 0x95, '…': 0x85, '™': 0x99, '€': 0x8d };
+const MAP = { 'č': 128, 'Č': 129, 'ć': 130, 'Ć': 131, 'đ': 132, 'Đ': 133, 'š': 0x9a, 'Š': 0x8a, 'ž': 0x9e, 'Ž': 0x8e, '–': 0x96, '—': 0x97, '‘': 0x91, '’': 0x92, '“': 0x93, '”': 0x94, '„': 0x84, '•': 0x95, '…': 0x85, '™': 0x99, '€': 0x8d, '‹': 0x8b, '›': 0x9b }; /* v3.42: ‹puna mjera› */
 const DIFF = '[128 /ccaron /Ccaron /cacute /Cacute /dcroat /Dcroat 141 /Euro]'; /* v2.88: € na slobodnom mjestu 141 */
 function str(t) { let o = ''; for (const ch of String(t == null ? '' : t)) { let n = MAP[ch] != null ? MAP[ch] : ch.codePointAt(0); if (n === 10 || n === 13 || n === 9) n = 32; if (n > 255 || (n >= 127 && n < 160 && MAP[ch] == null)) { o += '?'; continue; } if (n === 40 || n === 41 || n === 92) o += '\\' + ch; else if (n >= 32 && n <= 126) o += ch; else o += '\\' + n.toString(8).padStart(3, '0'); } return '(' + o + ')'; }
 function f(n) { const v = Number(n); if (!Number.isFinite(v)) return '0'; const s = v.toFixed(3); return s.replace(/\.?0+$/, '') || '0'; }
