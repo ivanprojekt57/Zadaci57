@@ -131,7 +131,15 @@ function result(F, A) {
     const rf = p => { const t = (p.x - B.c.x) * B.nv.x + (p.y - B.c.y) * B.nv.y; return { x: p.x - 2 * t * B.nv.x, y: p.y - 2 * t * B.nv.y }; };
     const a0 = rf({ x: o.arch.x0, y: o.arch.y0 }), a1 = rf({ x: o.arch.x1, y: o.arch.y1 }), c1 = rf({ x: cx, y: cy });
     flip.set(o, { arch: { x0: a0.x, y0: a0.y, x1: a1.x, y1: a1.y }, cx: c1.x, cy: c1.y }); }
-  r = { F, n: (F.items || []).length, B: A.B, m, R, map, obst, flip, cache: new Map(), lay: new Map(), toAn }; RES.set(m, r); VER++; return r;
+  /* v3.43: udaljenost otvora od ugla – na strani s koje je mjereno, blizu zida */
+  const odm = new Map(), archB = new Map();
+  for (const o of F.items || []) { if (!(o.type === 'text' && o.layer === 'kote' && o.blk && o.blk.id)) continue;
+    if (o.arch) { const fl = flip.get(o), k = (o.fs || 18) / 18, L = String(o.text).length; archB.set(o.blk.id, { A: fl ? fl.arch : o.arch, C: fl ? { x: fl.cx, y: fl.cy } : { x: o.x + L * 5 * k, y: o.y - 7 * k }, text: String(o.text) }); continue; }
+    if (!o.pin || o.frac || o.two) continue; const B = mains.get(o.blk.id); if (!B || !(B.od > 0) || !B.c || !B.nv || !B.dv) continue;
+    const k0 = (o.fs || 18) / 18, L0 = String(o.text).length, c0 = { x: o.x + L0 * 5 * k0, y: o.y - 7 * k0 }, t = (c0.x - B.c.x) * B.nv.x + (c0.y - B.c.y) * B.nv.y, u = (c0.x - B.c.x) * B.dv.x + (c0.y - B.c.y) * B.dv.y;
+    let sg = t < 0 ? -1 : 1; if (B.odWs) { const q = toAn(B.dv), n = toRaw(Math.abs(q.x) > 0.7 ? { x: 0, y: B.odWs } : { x: B.odWs, y: 0 }), d = n.x * B.nv.x + n.y * B.nv.y; if (Math.abs(d) > 0.3) sg = d > 0 ? 1 : -1; }
+    odm.set(o, { B, sg, u }); }
+  r = { F, n: (F.items || []).length, B: A.B, m, R, map, obst, flip, odm, archB, cache: new Map(), lay: new Map(), toAn }; RES.set(m, r); VER++; return r;
 }
 
 /* mjesto broja i strelice za lom (u koordinatama skice): broj odmah iza strelice; ako smeta drugi natpis – dulja strelica, tek onda pomak u stranu */
@@ -176,6 +184,7 @@ function disp(o, F, fs) {
   if (!o || o.type !== 'text' || o.layer !== 'kote' || !F) return null;
   const fz = FORCE.get(F), A = fz && Date.now() - fz.t < 8000 ? fz.A : mOf(F, false); if (!A) return null; const r = result(F, A);
   const fl = r.flip.get(o); if (fl) { const k = (o.fs || 18) / 18, L = String(o.text).length; return { o: { arch: fl.arch, x: fl.cx - L * 5 * k, y: fl.cy + 7 * k }, boxes: null }; }
+  const od = r.odm.get(o); if (od) return dispOd(r, o, od, fs);
   const K = r.map.get(o); if (!K) return null;
   const key = fs + '|' + o.text + '|' + o.x + ',' + o.y + '|' + (o.color || ''), c0 = r.cache.get(o); if (c0 && c0.key === key) return c0.v;
   const core = strip(o.text), k1 = fs / 18; let text = String(o.text), dir = K.dir || o.dir || 'H', color = o.color, c, lom = null, boxes;
@@ -190,6 +199,27 @@ function disp(o, F, fs) {
   const L = text.length, v = { o: { text, dir, fs, x: c.x - L * 5 * k1, y: c.y + 7 * k1, color, _k: { mode: K.mode, c, lom } }, boxes };
   r.cache.set(o, { key, v }); return v;
 }
+
+/* udaljenost od ugla: uz zid, malo odmaknuta (ne lijepi se); ako smeta natpis prozora – pomakne se uzduž zida prema uglu */
+function dispOd(r, o, od, fs) {
+  const key = 'od|' + fs + '|' + o.text + '|' + o.x + ',' + o.y, c0 = r.cache.get(o); if (c0 && c0.key === key) return c0.v;
+  const B = od.B, E = r.m.E || 10, tl = txtW(o.text, fs), half = B.t === 'prozor' || B.bk || B.gar ? 0.62 * E : 0, hw = (B.dW || 0) / 2, dir = o.dir || 'H';
+  const near = Math.abs(od.u) - tl / 2 < hw + 0.15 * fs, base = (near ? half : 0) + 0.56 * fs + 1.2;
+  const at = u => ({ x: B.c.x + B.dv.x * u + B.nv.x * od.sg * base, y: B.c.y + B.dv.y * u + B.nv.y * od.sg * base }), bx = c => boxAt(c, dir, tl, fs * 0.9);
+  let c = at(od.u); const ag = r.archB.get(B.id), ab = ag ? archBoxes(ag, fs) : [], hit = cc => ab.some(b => bOv(b, bx(cc)));
+  if (hit(c)) { const su = Math.sign(od.u) || 1; for (const k of [0.4, 0.8, 1.2, 1.6, 2, 2.5, 3]) { const c2 = at(od.u + su * k * fs); if (!hit(c2)) { c = c2; break; } } }
+  const L = String(o.text).length, k1 = fs / 18, v = { o: { fs, x: c.x - L * 5 * k1, y: c.y + 7 * k1 }, boxes: [boxAt(c, dir, tl + 4 * k1, fs * 1.1)] };
+  r.cache.set(o, { key, v }); return v;
+}
+
+/* okvir natpisa otvora (crta + š/v + p=), kako je prikazan – da mu se natpis prostorije makne s puta */
+function archBoxes(g, fs) { const k = fs / 18, A = g.A, dx = A.x1 - A.x0, dy = A.y1 - A.y0, L = Math.hypot(dx, dy) || 1, a = { x: dx / L, y: dy / L }, up = { x: a.y, y: -a.x }, mt = /^(\S+?)(?:\/(\S+))?(?:\s+(p=.*))?$/.exec(g.text.trim()), out = [];
+  const rb = (c, u, hl, hw) => { const ex = Math.abs(u.x) * hl + Math.abs(u.y) * hw, ey = Math.abs(u.y) * hl + Math.abs(u.x) * hw; return { x0: c.x - ex, x1: c.x + ex, y0: c.y - ey, y1: c.y + ey }; }; /* zakrenuti pravokutnik → okvir */
+  out.push({ x0: Math.min(A.x0, A.x1) - 2 * k, x1: Math.max(A.x0, A.x1) + 2 * k, y0: Math.min(A.y0, A.y1) - 2 * k, y1: Math.max(A.y0, A.y1) + 2 * k });
+  if (mt) { const w = Math.max(mt[1].length, (mt[2] || '').length) * 5 * k + 2 * k; out.push(rb(g.C, a, w, (mt[2] ? 18 : 11) * k + (mt[2] ? 0 : 7 * k)));
+    if (mt[3]) { const q = { x: A.x0 - a.x * 13 * k, y: A.y0 - a.y * 13 * k }; out.push(rb(q, up, mt[3].length * 5 * k + 2 * k, 7 * k)); } }
+  return out; }
+function archBox(o, F, fs) { try { const fz = FORCE.get(F), A = fz && Date.now() - fz.t < 8000 ? fz.A : mOf(F, false); if (A && o.blk) { const g = result(F, A).archB.get(o.blk.id); if (g) return archBoxes(g, fs || o.fs || 18); } } catch (e) { } return [textBox(o)]; }
 
 /* prije PDF-a: svježa analiza svake etaže */
 function prep(list) { for (const F of [].concat(list || [])) { try { if (!hasKote(F)) continue; const A = ownAnalysis(F); if (A && A.m) { FORCE.set(F, { A, t: Date.now() }); RES.delete(A.m); result(F, A); } } catch (e) { } } }
@@ -215,5 +245,5 @@ function drawPdf(lom, fs, f) {
   return s;
 }
 
-window.IzmjeraKote = { disp, prep, ver, drawCanvas, drawPdf, _classify: classify, _rooms: roomsOf, _mOf: mOf };
+window.IzmjeraKote = { disp, prep, ver, archBox, drawCanvas, drawPdf, _classify: classify, _rooms: roomsOf, _mOf: mOf };
 })();
