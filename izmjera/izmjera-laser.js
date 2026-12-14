@@ -12,6 +12,7 @@
   /* očitanje stiže u metrima */
   function value(m) {
     const cm = Math.round(Math.round(m * 1000) / 10); /* v2.83: laser zaokružuje na cijele cm (bez milimetara) */ L.last = cm;
+    try { if (window.IzmjeraFotoK && IzmjeraFotoK.isOpen() && IzmjeraFotoK.laser(cm)) return; } catch (e) { } /* v3.45: kote na fotki */
     { /* Tipkaj: otvoreno polje za broj → očitanje se upiše i potvrdi */ const ti = $('typedIn'), bx = $('typedBox');
       if (ti && bx) { const t = fmt(cm), v = ti.value; ti.value = /\d\s*$/.test(v) ? t : v + t; const okb = bx.querySelector('[data-k="ok"]'); if (okb) okb.click(); toast('📡 ' + t + ' upisano'); return; } }
     try { if (window.IzmjeraVodic && IzmjeraVodic.laserFeed(cm)) return; } catch (e) { }

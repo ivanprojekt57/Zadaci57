@@ -56,7 +56,15 @@ function fotoLokal(id) { const a = A(); if (!a || !cfg().auto || !folder() || !a
   let d; try { d = JSON.parse(H.getProjRaw(id) || 'null'); } catch (e) { return 0; } if (!d) return 0; const i = d.info || {}, sent = i.lokFoto || [], sub = subFor(d); let n = 0;
   for (const f of d.floors || []) for (const o of f.items || []) if (o.type === 'photo' && o.id && !sent.includes(o.id)) { let b = ''; try { b = String(a.loadPhoto(o.id) || '').replace(/^data:image\/\w+;base64,/, ''); } catch (e) { } if (!b) continue;
     let r = ''; try { r = a.saveToFolder(sub, clean('Foto ' + (o.n || (sent.length + 1)) + ' – ' + (f.name || '')) + '.jpg', 'image/jpeg', b); } catch (e) { r = 'x'; } if (r === 'ok') { sent.push(o.id); n++; } }
-  if (n) { i.lokFoto = sent; d.info = i; try { H.storeProject(id, JSON.stringify(d)); } catch (e) { } try { a.toast('📷 ' + n + (n % 10 === 1 && n % 100 !== 11 ? ' fotka spremljena' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? ' fotke spremljene' : ' fotki spremljeno') + ' u mapu: ' + (sub || folder())); } catch (e) { } } return n; }
+  if (n) { i.lokFoto = sent; d.info = i; try { H.storeProject(id, JSON.stringify(d)); } catch (e) { } try { a.toast('📷 ' + n + (n % 10 === 1 && n % 100 !== 11 ? ' fotka spremljena' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? ' fotke spremljene' : ' fotki spremljeno') + ' u mapu: ' + (sub || folder())); } catch (e) { } } try { fotoLokalK(id, d, sub, H); } catch (e) { } return n; }
+/* v3.45: fotke s kotama – još jedan JPG s nacrtanim crtama i mjerama (ponovno kad se kote promijene) */
+function fotoLokalK(id, d, sub, H) { const a = A(), K = root.IzmjeraFotoK; if (!a || !K || !K.render || !a.loadPhoto) return; const done = Object.assign({}, (d.info || {}).lokFotoK || {}), jobs = [];
+  for (const f of d.floors || []) for (const o of f.items || []) if (o.type === 'photo' && o.id && o.kote && o.kote.length) { const sg = K.sig(o); if (done[o.id] !== sg) jobs.push({ o, f, sg }); }
+  if (!jobs.length) return; (async () => { let n = 0;
+    for (const j of jobs) { let src = ''; try { src = String(a.loadPhoto(j.o.id) || ''); } catch (e) { } if (!src) continue; if (!/^data:/.test(src)) src = 'data:image/jpeg;base64,' + src;
+      try { const out = await K.render(src, j.o.kote), b = out.replace(/^data:image\/\w+;base64,/, ''), r = a.saveToFolder(sub, clean('Foto ' + (j.o.n || '') + ' – ' + (j.f.name || '') + ' – kote') + '.jpg', 'image/jpeg', b); if (r === 'ok') { done[j.o.id] = j.sg; n++; } } catch (e) { } }
+    if (!n) return; try { const d2 = JSON.parse(H.getProjRaw(id) || 'null'); if (d2) { d2.info = d2.info || {}; d2.info.lokFotoK = done; H.storeProject(id, JSON.stringify(d2)); } } catch (e) { }
+    try { a.toast('📏 ' + n + (n === 1 ? ' fotka s kotama spremljena' : ' fotke s kotama spremljene') + ' u mapu: ' + (sub || folder())); } catch (e) { } })(); }
 function folderChanged() { const d = document.getElementById('saveOverlay'); if (d && !d.hidden) showSettings(); }
 root.IzmjeraSpremi = { autoBytes, autoText, tryAuto, showSettings, folderChanged, folder, cfg, sub: subName, subFor, fotoLokal, b64: b64ofBytes, clean };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -334,10 +334,11 @@ function drawPins(ctx, s) {
 }
 function viewPhoto(o) {
   const data = window.IzmjeraFoto.get(o.id);
-  const d = sheet('<div class="tp-head"><b>Foto ' + (o.n || '') + '</b><button data-a="x">✕</button></div>' + (data ? '<img class="tp-img" src="' + data + '">' : '<p>Slika nije pronađena na ovom uređaju.</p>') +
-    fotoTagHtml(o) + '<label class="tp-lab">Napomena<input id="tpNote" value="' + esc(o.note || '') + '" placeholder="npr. brojilo, vlaga, detalj prozora"></label><div class="tp-row"><button data-a="save">Spremi</button><button data-a="move">Premjesti</button><button data-a="del">Izbriši</button></div>');
+  const d = sheet('<div class="tp-head"><b>Foto ' + (o.n || '') + '</b><button data-a="x">✕</button></div>' + (data ? '<div class="tp-imgw" style="position:relative;width:fit-content;max-width:100%;margin:8px auto"><img class="tp-img" style="margin:0" src="' + data + '">' + (window.IzmjeraFotoK ? IzmjeraFotoK.svg(o) : '') + '</div>' : '<p>Slika nije pronađena na ovom uređaju.</p>') +
+    fotoTagHtml(o) + '<label class="tp-lab">Napomena<input id="tpNote" value="' + esc(o.note || '') + '" placeholder="npr. brojilo, vlaga, detalj prozora"></label><div class="tp-row">' + (data && window.IzmjeraFotoK ? '<button data-a="kote" title="Povuci crtu po slici i upiši mjeru (ili laserom)">📏 Kote na fotki' + (o.kote && o.kote.length ? ' (' + o.kote.length + ')' : '') + '</button>' : '') + '<button data-a="save">Spremi</button><button data-a="move">Premjesti</button><button data-a="del">Izbriši</button></div>');
   bindFotoTags(d, o);
   d.querySelectorAll('button[data-a]').forEach(b => b.onclick = () => { const a = b.dataset.a;
+    if (a === 'kote') { const nt = $('tpNote') ? $('tpNote').value.trim() : o.note; if (nt !== (o.note || '')) { o.note = nt; app.save(); } d.remove(); IzmjeraFotoK.open(o, () => { app.redraw(); viewPhoto(o); }); return; } /* v3.45 */
     if (a === 'save') { o.note = $('tpNote').value.trim(); app.save(); }
     if (a === 'move') { T.moving = o; app.redraw(); if (window.IzmjeraApp) setTimeout(() => alert('Dodirni novo mjesto na skici.'), 50); }
     if (a === 'del') { if (!confirm('Izbrisati fotografiju ' + (o.n || '') + ' sa skice?')) return; app.snapshot(); const it = app.items(), i = it.indexOf(o); if (i >= 0) it.splice(i, 1); app.save(); app.redraw(); }
@@ -871,7 +872,7 @@ addButtons(); document.addEventListener('DOMContentLoaded', addButtons);
   if (T.blkMode === 'prozor') { const L = getL('prozor'), cur = L.pv || '', lp = lastOf('prozor');
     return { t: '🪟 Prozor:', items: [['Prozor', ''], ['Fiksno ostakljenje', 'fix'], ['Staklena opeka', 'opeka']].map(([l, k]) => ({ l, on: cur === k, fn: () => { setL('prozor', { pv: k }); if (lp && (lp.pv || '') !== k && Date.now() - parseInt(String(lp.id).slice(1), 36) < 15000) { lp.pv = k; blkBuild(lp, true); } } })) }; }
 } catch (e) { } return null; });
-window.IzmjeraTeren = { tapMenu, tapLay, blkWall, blkIz, blkSides, blkWideWarn, blkPlaceOd, blkEndWord, blkCorner, blkNb, blkWd, T, tl, stateOf, analyzeNow, schedule, collectMissing, certMissing, hRule, gapPoint, labelState, toast, sheet, esc, geoM, blkScale, blkMain, blkBuild, blkText, blkMenu, blkMissing, fingerTap, signature, toRaw };
+window.IzmjeraTeren = { tapMenu, tapLay, viewPhoto, blkWall, blkIz, blkSides, blkWideWarn, blkPlaceOd, blkEndWord, blkCorner, blkNb, blkWd, T, tl, stateOf, analyzeNow, schedule, collectMissing, certMissing, hRule, gapPoint, labelState, toast, sheet, esc, geoM, blkScale, blkMain, blkBuild, blkText, blkMenu, blkMissing, fingerTap, signature, toRaw };
 const css = document.createElement('style'); css.textContent =
   '#terenPanel{position:fixed;right:10px;top:56px;width:340px;max-width:calc(100vw - 20px);max-height:calc(100vh - 80px);overflow:auto;z-index:40;background:#fff;border:2px solid #dc2626;border-radius:12px;padding:10px 12px;box-shadow:0 8px 24px #0003;font:14px Arial;color:#102b52}' +
   '#terenPanel[hidden]{display:none}.tp-head{display:flex;gap:8px;align-items:center;justify-content:space-between}.tp-head b{flex:1}.tp-head button,.tp-row button{min-height:40px;padding:6px 12px;border-radius:9px;border:1px solid #b8cde5;background:#fff;color:#17457f;font-weight:700;font-size:14px}' +
