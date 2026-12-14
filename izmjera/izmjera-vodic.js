@@ -6,7 +6,12 @@ const app = window.IzmjeraApp, C = window.IzmjeraTlocrtCore, TR = window.Izmjera
 const $ = id => document.getElementById(id);
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { } } };
 const esc = TR.esc, toast = TR.toast, sheet = TR.sheet, T = TR.T;
-const num = v => { const x = parseFloat(String(v == null ? '' : v).replace(',', '.')); return Number.isFinite(x) ? x : NaN; };
+/* v3.44: mjera iz dijelova – „120+85+210”, držanjem „+” oduzimanje „−”; upisuje se samo zbroj */
+const isEx = s => /\d\s*[+−]/.test(String(s == null ? '' : s));
+function exParts(s) { const out = []; let sg = 1, cur = ''; for (const ch of String(s || '')) { if (ch === '+' || ch === '−') { out.push({ sg, t: cur.trim() }); cur = ''; sg = ch === '+' ? 1 : -1; } else cur += ch; } out.push({ sg, t: cur.trim() }); return out; }
+function exVal(s) { let v = 0, any = false; for (const p of exParts(s)) { if (p.t === '') continue; const x = parseFloat(p.t.replace(',', '.')); if (!Number.isFinite(x)) return NaN; v += p.sg * x; any = true; } return any ? Math.round(v * 10) / 10 : NaN; }
+const exBase = () => { const m = /^(.*[+−])[^+−]*$/.exec(V.val || ''); return m ? m[1] : ''; };
+const num = v => { if (isEx(v)) return exVal(v); const x = parseFloat(String(v == null ? '' : v).replace(',', '.')); return Number.isFinite(x) ? x : NaN; };
 const fmt = (v, d) => C.fmt(v, d);
 const GREEN = '#15803d';
 const projVrsta = () => { const v = (window.projectInfo && window.projectInfo.vrsta) || []; return Array.isArray(v) ? v : []; };
@@ -545,12 +550,12 @@ function step(noCenter) {
   const list = V.room ? (V.room.key === 'rest' ? P.rest : (P.per.get(V.room.key) || [])) : null;
   if (V.room && !list.length) { V.lastDone = V.room; V.room = null; if (V.lastDone.key !== 'rest' && store.get('izmjera-provjera-sobe', '1') === '1' && roomCheck(V.lastDone, P)) return; }
   if (!V.room) { if (!P.rooms.length && P.rest.length && !V.lastDone) { V.room = REST; return step(noCenter); } pickPanel(P); return; }
-  V.pick = false; const fq = V.force; V.force = null; const q = V.q = fq || list[0], Q = qText(q); V.target = targetOf(q); V.fresh = false; if (Q.pre) { V.val = Q.pre; V.fresh = true; } if (q.type === 'vis' && V.lastH == null) { const lh = num(store.get('izmjera-zadnja-visina', '')); if (lh > 0) V.lastH = lh; }
+  V.pick = false; const fq = V.force; V.force = null; if (!(V.q && (fq || list[0]) && V.q.key === (fq || list[0]).key)) V.sumOn = false; const q = V.q = fq || list[0], Q = qText(q); V.target = targetOf(q); V.fresh = false; if (Q.pre) { V.val = Q.pre; V.fresh = true; } if (q.type === 'vis' && V.lastH == null) { const lh = num(store.get('izmjera-zadnja-visina', '')); if (lh > 0) V.lastH = lh; }
   const pad = !Q.btns;
   p.innerHTML = '<div class="vd-head"><b>📏 ' + esc(rTxt(V.room)) + '</b><span class="vd-left">još ' + list.length + '</span>' + laserBtn() + (V.prev ? '<button data-a="back" title="Ponovi zadnju mjeru: ' + esc(V.prev.text || '') + '">↺</button>' : '') + '<button data-a="rooms" title="Druga prostorija">🏠</button><button data-a="x">✕</button></div>' +
     '<div class="vd-q">' + esc(Q.t) + '</div><div class="vd-h">' + esc(Q.h) + '</div>' +
     (Q.corner ? '<div class="vd-row" style="flex-wrap:wrap">' + Q.corner.map(([k, n]) => '<button data-c="' + k + '"' + (k === Q.cur ? ' class="pri"' : '') + '>' + esc(n) + '</button>').join('') + (Q.flip ? (Q.sides ? '</div><div class="vd-row vd-sd">' + (b => Q.sidesFl ? b[1] + b[0] : b[0] + b[1])(['<button class="pri" data-sd="1" title="Ovdje mjeriš">' + esc(Q.sides[0]) + '</button>', '<button data-flip="1" title="Mjerio sam s druge strane zida">' + esc(Q.sides[1]) + '</button>']) : '<button data-flip="1" title="Mjerio sam s druge strane zida">⇄ Druga strana zida</button>') : '') + '</div>' : '') +
-    (pad ? '<div class="vd-val" id="vdVal">' + esc(V.val || ' ') + '</div>' + (Q.zero ? '<div class="vd-row vd-quick"><button data-q="0" style="flex:1">⌐ Uz ugao (0)</button>' + ((Q.keys || []).some(k => k.trim() === '0') ? '<button data-k="0" style="flex:1">Isti zid (0)</button>' : '') + '</div>' : '') + (Q.quick ? '<div class="vd-row vd-quick">' + Q.quick.map(k => '<button data-q="' + k + '">' + k + '</button>').join('') + '</div>' : '') + (inkOk() ? '<div class="vd-row vd-mode"><button data-a="inkm" class="' + (inkOn() ? '' : 'on') + '">⌨ Brojčanik</button><button data-a="inkm" class="' + (inkOn() ? 'on' : '') + '">✍ Olovkom</button></div>' : '') + (inkOk() && inkOn() ? '<div class="vd-ink"><canvas id="vdInk"></canvas><span id="vdInkH">napiši broj olovkom (cm)</span><button data-a="inkclr" title="Obriši">✕</button></div><div class="vd-row vd-cands" id="vdCands"></div>' : '<div class="vd-pad">' + ['7', '8', '9', '4', '5', '6', '1', '2', '3', ',', '0', '⌫'].map(k => '<button data-k="' + k + '">' + k + '</button>').join('') + '</div>') +
+    (pad ? (q.type !== 'blk' ? '<div class="vd-valr"><div class="vd-val" id="vdVal">' + valHtml() + '</div><button data-a="plus" class="vd-plus" title="Dodaj još jedan dio (držanjem: oduzmi)">+</button></div><div class="vd-parts" id="vdParts">' + partsHtml() + '</div>' : '<div class="vd-val" id="vdVal">' + esc(V.val || ' ') + '</div>') + (Q.zero ? '<div class="vd-row vd-quick"><button data-q="0" style="flex:1">⌐ Uz ugao (0)</button>' + ((Q.keys || []).some(k => k.trim() === '0') ? '<button data-k="0" style="flex:1">Isti zid (0)</button>' : '') + '</div>' : '') + (Q.quick ? '<div class="vd-row vd-quick">' + Q.quick.map(k => '<button data-q="' + k + '">' + k + '</button>').join('') + '</div>' : '') + (inkOk() ? '<div class="vd-row vd-mode"><button data-a="inkm" class="' + (inkOn() ? '' : 'on') + '">⌨ Brojčanik</button><button data-a="inkm" class="' + (inkOn() ? 'on' : '') + '">✍ Olovkom</button></div>' : '') + (inkOk() && inkOn() ? '<div class="vd-ink"><canvas id="vdInk"></canvas><span id="vdInkH">napiši broj olovkom (cm)</span><button data-a="inkclr" title="Obriši">✕</button></div><div class="vd-row vd-cands" id="vdCands"></div>' : '<div class="vd-pad">' + ['7', '8', '9', '4', '5', '6', '1', '2', '3', ',', '0', '⌫'].map(k => '<button data-k="' + k + '">' + k + '</button>').join('') + '</div>') +
       ((Q.keys || []).filter(k => !(Q.zero && k.trim() === '0')).length ? '<div class="vd-row">' + Q.keys.filter(k => !(Q.zero && k.trim() === '0')).map(k => '<button data-k="' + k + '">' + k.trim() + '</button>').join('') + '</div>' : '') : '') +
     (Q.btns ? '<div class="vd-row' + (Q.names ? ' vd-names' : '') + '">' + Q.btns.map(([k, n]) => '<button data-b="' + esc(k) + '"' + (Q.names ? '' : ' class="pri"') + '>' + esc(n) + '</button>').join('') + '</div>' : '') +
     '<div class="vd-row">' + (pad ? '<button data-a="ok" class="pri">✓ Upiši</button>' : '') + (pad && laserOn() && laserTrig() ? '<button data-a="lzr" class="pri" style="background:#dc2626;border-color:#dc2626">🔴 Izmjeri</button>' : '') +
@@ -578,9 +583,11 @@ function inkBind(upd) { const c = $('vdInk'); INKV.st = []; INKV.cur = null; if 
   c.onpointerup = c.onpointercancel = () => { if (!INKV.cur) return; if (INKV.cur.length >= 2) INKV.st.push(INKV.cur.length === 2 ? INKV.cur.concat(INKV.cur[0] + 0.5, INKV.cur[1] + 0.5) : INKV.cur); INKV.cur = null; clearTimeout(INKV.t);
     INKV.t = setTimeout(async () => { const st = INKV.st.slice(); if (!st.length) return; const cd = $('vdCands'); if (cd) cd.innerHTML = '<span style="color:#4a6584;font-size:13px">čitam…</span>'; const res = await inkRun(st); if (INKV.st.length !== st.length) return;
       const nums = [...new Set(res.map(inkNum).filter(Boolean))]; if (cd) cd.innerHTML = nums.length ? nums.slice(1, 5).map(n => '<button data-cn="' + n + '">' + n + '</button>').join('') : '<span style="color:#b42318;font-size:13px">Nisam pročitao broj – napiši ponovno (✕) ili uzmi brojčanik.</span>';
-      if (nums.length) { V.val = nums[0]; V.fresh = false; upd(); } if (cd) cd.querySelectorAll('[data-cn]').forEach(b => b.onclick = () => { V.val = b.dataset.cn; V.fresh = false; upd(); }); }, 650); }; }
+      if (nums.length) { V.val = exBase() + nums[0]; V.fresh = false; upd(); } if (cd) cd.querySelectorAll('[data-cn]').forEach(b => b.onclick = () => { V.val = exBase() + b.dataset.cn; V.fresh = false; upd(); }); }, 650); }; }
 function bindPanel() {
-  const p = panelEl(), q = V.q, upd = () => { const e = $('vdVal'); if (e) e.textContent = V.val || ' '; }; inkBind(upd);
+  const p = panelEl(), q = V.q, upd = () => showVal(); inkBind(upd);
+  { const pb = p.querySelector('.vd-plus'); if (pb) { let tm = null; pb.onpointerdown = () => { pb.dataset.lg = ''; clearTimeout(tm); tm = setTimeout(() => { pb.dataset.lg = '1'; addOp('−'); try { navigator.vibrate && navigator.vibrate(30); } catch (e) { } }, 480); }; pb.onpointerup = pb.onpointerleave = pb.onpointercancel = () => clearTimeout(tm); pb.oncontextmenu = e => e.preventDefault(); } }
+  showVal();
   p.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { const k = b.dataset.k; if (k === '⌫') V.val = V.fresh ? '' : V.val.slice(0, -1); else if (k === '0' && b.textContent.startsWith('Isti')) { answer(0, 'same'); step(); return; } else V.val = (V.fresh ? '' : V.val) + k; V.fresh = false; upd(); });
   p.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { answer(num(b.dataset.q)); step(); });
   p.querySelectorAll('[data-flip]').forEach(b => b.onclick = () => { const v = V.fresh ? '' : V.val; V.oodFlip = V.oodFlip || {}; V.oodFlip[q.key] = !V.oodFlip[q.key]; delete V.bodEnd[q.key]; if (q.id) delete V.bodEnd[q.id]; step(true); V.val = v; upd(); });
@@ -589,8 +596,9 @@ function bindPanel() {
   p.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { if (b.dataset.b === '__upis') { const v = prompt('Naziv prostorije:', ''); if (!v || !v.trim()) return; answer(null, v.trim().slice(0, 60)); step(); return; } answer(null, b.dataset.b); step(); }); /* v2.65: i vlastiti naziv */
   p.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { const a = b.dataset.a;
     if (a === 'x') { stop(); return; }
-    if (a === 'inkm') { store.set('izmjera-vd-ink', inkOn() ? '0' : '1'); const v = V.val, f = V.fresh; step(true); V.val = v; V.fresh = f; const e = $('vdVal'); if (e) e.textContent = V.val || ' '; return; }
-    if (a === 'inkclr') { inkClear(); V.val = ''; V.fresh = false; upd(); return; }
+    if (a === 'inkm') { store.set('izmjera-vd-ink', inkOn() ? '0' : '1'); const v = V.val, f = V.fresh; step(true); V.val = v; V.fresh = f; showVal(); return; }
+    if (a === 'inkclr') { inkClear(); V.val = exBase(); V.fresh = false; upd(); return; }
+    if (a === 'plus') { if (b.dataset.lg === '1') { b.dataset.lg = ''; return; } addOp('+'); return; }
     if (a === 'rooms') { V.room = null; V.lastDone = null; step(); return; }
     if (a === 'laser') { window.IzmjeraLaser && IzmjeraLaser.toggle(); return; }
     if (a === 'lzr') { window.IzmjeraLaser && IzmjeraLaser.trigger(); return; }
@@ -606,11 +614,14 @@ function bindPanel() {
     if (a === 'blkm') { TR.blkMenu(q.id); return; }
     if (a === 'wtd') { V.force = wtDirectQ(q); step(true); return; }
     if (a === 'wta' || a === 'wtu') { const k = q.c ? q.c.k : q.wk, M = wtMode(); M[k] = { m: a === 'wta' ? 'auto' : 'ured', t: wtLabel(q) }; app.save(); T.sig = ''; toast(a === 'wta' ? '🧮 Debljina zida ' + M[k].t + ' – izračunat ću je iz ostalih mjera (ako ih nema dovoljno, uzima se zadana). Više je ne pitam.' : '🏢 Debljina zida ' + M[k].t + ' – ostavljeno za ured (alat 🧱 Debljina). Više je ne pitam; piše u Rezultatu pod „Za provjeru”.'); step(); return; }
-    if (a === 'ok') { if (q.type === 'blk') { if (answer(null, V.val) !== false) step(); return; } const v = num(V.val); if (!(v > 0) && !(v === 0 && (q.type === 'gap' || q.type === 'bod' || q.type === 'ood'))) { toast('Upiši broj.'); return; } answer(v); step(); } });
+    if (a === 'ok') { if (q.type === 'blk') { if (answer(null, V.val) !== false) step(); return; } const v = num(V.val); if (!(v > 0) && !(v === 0 && (q.type === 'gap' || q.type === 'bod' || q.type === 'ood'))) { toast(isEx(V.val) ? 'Zbroj dijelova mora biti veći od nule.' : 'Upiši broj.'); return; }
+      const ex = isEx(V.val) ? V.val.replace(/[+−]\s*$/, '') : null, old = ex ? new Set(app.items()) : null; answer(v); if (ex) for (const o of app.items()) if (!old.has(o) && o.type === 'text' && o.layer === 'kote' && Math.abs(num(o.text) - v) < 0.05) o.zb = ex; /* dijelovi ostaju zapisani uz kotu */
+      step(); } });
 }
 function keyH(e) { if (!V.on || !V.q || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) return; const k = e.key;
-  if (/^[0-9]$/.test(k) || k === ',' || k === '.' || k === '/') { V.val = (V.fresh ? '' : V.val) + (k === '.' ? ',' : k); V.fresh = false; const el = $('vdVal'); if (el) el.textContent = V.val; e.preventDefault(); }
-  else if (k === 'Backspace') { V.val = V.val.slice(0, -1); const el = $('vdVal'); if (el) el.textContent = V.val || ' '; e.preventDefault(); }
+  if (/^[0-9]$/.test(k) || k === ',' || k === '.' || k === '/') { V.val = (V.fresh ? '' : V.val) + (k === '.' ? ',' : k); V.fresh = false; showVal(); e.preventDefault(); }
+  else if ((k === '+' || k === '-') && V.q.type !== 'blk') { addOp(k === '+' ? '+' : '−'); e.preventDefault(); }
+  else if (k === 'Backspace') { V.val = V.val.slice(0, -1); showVal(); e.preventDefault(); }
   else if (k === 'Enter') { const ok = panelEl().querySelector('[data-a="ok"]'); if (ok) ok.click(); e.preventDefault(); } }
 document.addEventListener('keydown', keyH);
 /* ---------- 📡 laserski metar (DISTO) ---------- */
@@ -619,13 +630,24 @@ function laserBtn() { if (!window.AndroidApp || !window.AndroidApp.laserConnect)
 function submitPanel() { const ok = panelEl().querySelector('[data-a="ok"]'); if (ok) ok.click(); }
 function laserFeed(cm) {
   if (!V.on || !V.q) return false; const q = V.q, Q = qText(q); if (Q.btns) { toast('📡 ' + fmt(cm) + ' cm – ovdje se bira, ne mjeri.'); return true; }
-  const f = fmt(cm), upd = () => { const e = $('vdVal'); if (e) e.textContent = V.val || ' '; };
+  const f = fmt(cm), upd = () => showVal();
   if (q.type === 'blk') { const M = TR.blkMain(q.id), B = M && M.blk; /* prozor: širina → visina → parapet; vrata: širina → visina */
     if (!V.val || V.fresh || /p=\S/.test(V.val) && V.val.includes('/')) { V.val = f; V.fresh = false; upd(); toast('📡 širina ' + f + ' – sada visina'); return true; }
     if (!V.val.includes('/')) { V.val += '/' + f; upd(); if (B && B.t === 'vrata') { submitPanel(); return true; } toast('📡 visina ' + f + ' – sada parapet'); return true; }
     V.val += ' p=' + f; upd(); submitPanel(); return true; }
+  if (V.sumOn) { const s0 = V.fresh ? '' : (V.val || ''); V.val = (s0 && !/[+−]$/.test(s0) ? s0 + '+' : s0) + f; V.fresh = false; upd(); const tv = exVal(V.val); toast('📡 ' + f + ' dodano' + (isEx(V.val) && Number.isFinite(tv) ? ' – zbroj ' + fmt(tv) : '') + '. Još dio ili ✓ Upiši'); return true; } /* v3.44: zbrajanje – laser dodaje dio, ne upisuje odmah */
   V.val = f; V.fresh = false; upd(); submitPanel(); return true;
 }
+/* v3.44: polje s dijelovima i zbrojem */
+function valHtml() { const s = V.val || ''; if (!isEx(s) && !V.sumOn) return esc(s || ' '); const ps = exParts(s), n = ps.filter(x => x.t !== '').length, v = exVal(s);
+  return ps.map((x, i) => (i ? '<i>' + (x.sg > 0 ? ' + ' : ' − ') + '</i>' : '') + (x.t === '' && i ? '<i>…</i>' : esc(x.t))).join('') + (n > 1 && Number.isFinite(v) ? '<i> = </i><b>' + esc(fmt(v)) + '</b>' : '') + (!s ? '<i>prvi dio…</i>' : ''); }
+function partsHtml() { const ps = exParts(V.val || '').filter(x => x.t !== ''); if (!(ps.length > 1 || (V.sumOn && ps.length))) return ''; return ps.map((x, i) => '<span>' + (i + 1) + '. ' + (x.sg < 0 ? '− ' : '') + esc(x.t) + (i === ps.length - 1 ? '<button data-pd="1" aria-label="Obriši zadnji dio">✕</button>' : '') + '</span>').join(''); }
+function showVal() { const e = $('vdVal'); if (e) { e.innerHTML = valHtml(); e.classList.toggle('ex', isEx(V.val) || !!V.sumOn); } const P = $('vdParts'); if (P) { P.innerHTML = partsHtml(); P.querySelectorAll('[data-pd]').forEach(b => b.onclick = ev => { ev.stopPropagation(); partDel(); }); }
+  const ok = $('vdPanel') && $('vdPanel').querySelector('[data-a="ok"]'); if (ok) { const v = exVal(V.val || ''); ok.textContent = isEx(V.val) && Number.isFinite(v) ? '✓ Upiši ' + fmt(v) : '✓ Upiši'; } }
+function addOp(op) { if (!V.q) return; const s = V.fresh ? (V.val || '') : (V.val || ''); V.fresh = false; V.sumOn = true;
+  if (!s || /^[+−]+$/.test(s)) { V.val = ''; if (op === '−') toast('Najprije upiši ili izmjeri prvi dio.'); else toast('➕ Zbrajanje: upiši ili izmjeri prvi dio, pa opet „+”.'); showVal(); return; }
+  V.val = /[+−]$/.test(s) ? s.slice(0, -1) + op : s + op; if (inkOk() && inkOn()) inkClear(); showVal(); }
+function partDel() { let s = V.val || ''; if (/[+−]$/.test(s)) s = s.slice(0, -1); V.val = s.replace(/[^+−]*$/, ''); V.fresh = false; /* briše zadnji dio, znak ostaje za novi dio */ if (inkOk() && inkOn()) inkClear(); showVal(); }
 function goBack() { const P0 = V.prev; if (!P0) return; try { const it = app.items(); it.splice(0, it.length, ...JSON.parse(P0.items)); const t = TR.tl(app.currentFloor()); Object.keys(t).forEach(k => delete t[k]); Object.assign(t, JSON.parse(P0.tl)); } catch (e) { toast('Vraćanje nije uspjelo.'); return; }
   V.skip.delete(P0.key); V.room = P0.room; V.prev = null; T.sig = ''; app.save(); app.redraw(); toast('↺ Ponovi: ' + (P0.text || 'zadnja mjera')); step(); }
 function start() { V.on = true; V.prev = null; V.skip.clear(); V.room = null; V.lastDone = null; V.bodEnd = {}; V.wtDirect = new Set(); document.body.classList.add('vd-on'); $('terenMjeri') && $('terenMjeri').classList.add('active'); TR.analyzeNow(true); if (!T.m) { toast('📏 Prvo nacrtaj zidove prostorija (Nacrt), pa onda mjeri.'); stop(); return; } step(); }
@@ -1419,7 +1441,7 @@ const css = document.createElement('style'); css.textContent = 'html body #ui2Mo
   '#vdPanel{position:fixed;right:10px;top:120px;width:330px;max-width:calc(100vw - 20px);max-height:calc(100dvh - 140px);overflow:auto;z-index:45;background:#fff;border:3px solid #f97316;border-radius:16px;padding:10px 12px;box-shadow:0 10px 30px #0004;font:15px Arial;color:#102b52;-webkit-user-select:none;user-select:none}' +
   '@media (orientation:portrait){#vdPanel{left:10px;right:10px;top:auto;bottom:10px;width:auto;max-height:52dvh}}' +
   '.vd-head{display:flex;align-items:center;gap:8px}.vd-head b{flex:1;font-size:16px}.vd-left{font-size:13px;color:#9a3412;font-weight:700}.vd-head button{min-height:40px;min-width:44px;border-radius:10px;border:1px solid #b8cde5;background:#fff;font-weight:700}' +
-  '.vd-q{font-weight:800;font-size:18px;margin:8px 0 2px}.vd-h{font-size:13px;color:#4a6584}.vd-val{font:800 30px Arial;text-align:right;border:2px solid #f97316;border-radius:12px;padding:6px 12px;margin:8px 0;min-height:44px;color:#102b52}' +
+  '.vd-q{font-weight:800;font-size:18px;margin:8px 0 2px}.vd-h{font-size:13px;color:#4a6584}.vd-val{font:800 30px Arial;text-align:right;border:2px solid #f97316;border-radius:12px;padding:6px 12px;margin:8px 0;min-height:44px;color:#102b52}.vd-valr{display:flex;gap:8px;align-items:stretch;margin:8px 0}.vd-valr .vd-val{flex:1;margin:0}.vd-val.ex{font-size:21px;line-height:30px}.vd-val i{font-style:normal;color:#64748b;font-weight:700}.vd-val b{color:#c2410c}.vd-plus{flex:0 0 64px;border-radius:12px;border:0;background:#102b52;color:#fff;font:800 32px Arial;touch-action:manipulation;user-select:none;-webkit-user-select:none}.vd-parts{display:flex;flex-wrap:wrap;gap:6px;margin:-2px 0 6px}.vd-parts:empty{display:none}.vd-parts span{display:inline-flex;align-items:center;gap:6px;background:#ffedd5;color:#9a3412;border-radius:999px;padding:3px 6px 3px 10px;font:700 13px Arial}.vd-parts button{border:0;background:#fed7aa;color:#9a3412;border-radius:999px;width:24px;height:24px;font:800 13px Arial;padding:0}' +
   '.vd-mode button{flex:1;min-height:36px}.vd-mode button.on{background:#102b52;color:#fff;border-color:#102b52}.vd-ink{position:relative;height:150px;border:2px dashed #b8cde5;border-radius:12px;background:#fff;margin-bottom:6px;touch-action:none}.vd-ink canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}.vd-ink span{position:absolute;left:0;right:0;top:58px;text-align:center;color:#94a3b8;font-size:14px;pointer-events:none}.vd-ink button{position:absolute;right:6px;top:6px;min-height:0;padding:4px 10px}.vd-cands{min-height:8px;flex-wrap:wrap}.vd-cands button{min-height:34px;font:700 16px Arial}.vd-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.vd-pad button{min-height:52px;font:800 22px Arial;border-radius:12px;border:1px solid #b8cde5;background:#f8fafc;color:#102b52}' +
   '.vd-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.vd-row button{flex:1 1 auto;min-height:46px;padding:6px 10px;border-radius:12px;border:1px solid #b8cde5;background:#fff;color:#17457f;font:700 14px Arial}.vd-row button.pri{background:#17457f;color:#fff;border-color:#17457f}' +
   '.vd-done{font-weight:800;color:#15803d;font-size:17px;margin:12px 0}' +

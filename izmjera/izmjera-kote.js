@@ -15,6 +15,9 @@ let VER = 0; const FORCE = new Map(); /* PDF: svježa analiza svake etaže na ne
 const COL_UNSURE = '#ea580c', COL_NOLINK = '#dc2626';
 
 const strip = t => String(t == null ? '' : t).trim().replace(/^[<>‹›«»\s]+|[<>‹›«»\s]+$/g, '');
+/* v3.44: zbroj dijelova (346+15+167, 120+85−30) – na skici samo ukupno */
+const sumOf = t => { const s = String(t == null ? '' : t).replace(/\s+/g, ''); if (!/^\d[\d.,]*([+−]\d[\d.,]*)+$/.test(s)) return null; let v = 0; for (const m of s.matchAll(/([+−]?)(\d[\d.,]*)/g)) v += (m[1] === '−' ? -1 : 1) * parseFloat(m[2].replace(',', '.')); v = Math.round(v * 10) / 10; return v > 0 ? String(v).replace('.', ',') : null; };
+const dcore = t => { const c = strip(t); return sumOf(c) || c; };
 const numLike = t => /\d/.test(String(t || '')) && !/^\s*[a-zA-Z]/.test(String(t || ''));
 const isKota = o => o && o.type === 'text' && o.layer === 'kote' && !o.arch && !o.frac && !o.two && !o.pin && !o.dg && !o.blk && !o.kosi && !o.kdg && numLike(o.text);
 const sigOf = o => 't:' + Math.round(o.x) + ',' + Math.round(o.y) + ':' + o.text;
@@ -119,7 +122,7 @@ function result(F, A) {
     if (!isKota(o)) continue; const l = bySig.get(sigOf(o)); if (!l) continue;
     let K = null; try { K = classify(m, st, R, l); } catch (e) { K = null; } if (!K) continue;
     if (K.mode === 'lom') { K.Pr = toRaw(K.P); K.Ur = toRaw(K.U); K.Nr = toRaw(K.N); }
-    else { const k0 = (o.fs || 18) / 18, L0 = String(o.text).length; K.oc = { x: o.x + L0 * 5 * k0, y: o.y - 7 * k0 }; K.dt = K.mode === 'full' ? '‹' + strip(o.text) + '›' : K.mode === 'nolink' ? '? ' + strip(o.text) : String(o.text); }
+    else { const k0 = (o.fs || 18) / 18, L0 = String(o.text).length; K.oc = { x: o.x + L0 * 5 * k0, y: o.y - 7 * k0 }; K.dt = K.mode === 'full' ? '‹' + dcore(o.text) + '›' : K.mode === 'nolink' ? '? ' + dcore(o.text) : (sumOf(strip(o.text)) || String(o.text)); }
     map.set(o, K);
   }
   /* prozor: mjere s vanjske strane zida */
@@ -167,7 +170,7 @@ function placeLom(r, K, fs, txt, Lay) {
 /* raspored za jednu veličinu brojeva: strelice lomova, pa pune mjere malo odmaknute ako ih strelica prekriva */
 function layout(r, fs) {
   let L = r.lay.get(fs); if (L) return L; L = { pl: new Map(), nud: new Map() }; r.lay.set(fs, L);
-  for (const [o, K] of r.map) if (K.mode === 'lom') L.pl.set(o, placeLom(r, K, fs, strip(o.text), L));
+  for (const [o, K] of r.map) if (K.mode === 'lom') L.pl.set(o, placeLom(r, K, fs, dcore(o.text), L));
   const lb = []; for (const p of L.pl.values()) lb.push(...p.boxes);
   const fb = new Map(); for (const [o, K] of r.map) if (K.mode !== 'lom' && K.oc) fb.set(o, boxAt(K.oc, K.dir || o.dir || 'H', txtW(K.dt || '000', fs), fs));
   const fOv = (o, b) => { for (const [o2, b2] of fb) if (o2 !== o && bOv(b2, b)) return true; return false; };
@@ -185,9 +188,9 @@ function disp(o, F, fs) {
   const fz = FORCE.get(F), A = fz && Date.now() - fz.t < 8000 ? fz.A : mOf(F, false); if (!A) return null; const r = result(F, A);
   const fl = r.flip.get(o); if (fl) { const k = (o.fs || 18) / 18, L = String(o.text).length; return { o: { arch: fl.arch, x: fl.cx - L * 5 * k, y: fl.cy + 7 * k }, boxes: null }; }
   const od = r.odm.get(o); if (od) return dispOd(r, o, od, fs);
-  const K = r.map.get(o); if (!K) return null;
+  const K = r.map.get(o); if (!K) { const sm = isKota(o) && sumOf(strip(o.text)); if (!sm) return null; const k0 = (o.fs || 18) / 18, L0 = String(o.text).length, cx = o.x + L0 * 5 * k0, cy = o.y - 7 * k0, k1 = fs / 18; return { o: { text: sm, fs, x: cx - sm.length * 5 * k1, y: cy + 7 * k1 }, boxes: null }; }
   const key = fs + '|' + o.text + '|' + o.x + ',' + o.y + '|' + (o.color || ''), c0 = r.cache.get(o); if (c0 && c0.key === key) return c0.v;
-  const core = strip(o.text), k1 = fs / 18; let text = String(o.text), dir = K.dir || o.dir || 'H', color = o.color, c, lom = null, boxes;
+  const core = dcore(o.text), k1 = fs / 18; let text = sumOf(strip(o.text)) || String(o.text), dir = K.dir || o.dir || 'H', color = o.color, c, lom = null, boxes;
   const k0 = (o.fs || 18) / 18, L0 = String(o.text).length, oc = { x: o.x + L0 * 5 * k0, y: o.y - 7 * k0 };
   if (K.mode === 'full') text = '‹' + core + '›';
   else if (K.mode === 'lom') text = core;
