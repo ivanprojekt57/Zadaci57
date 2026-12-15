@@ -16,8 +16,8 @@ const DANI = ['ned', 'pon', 'uto', 'sri', 'čet', 'pet', 'sub'], dTxt = s => { i
 const ZV = { nazvati: ['📞', 'Nazvati'], mail: ['✉', 'Mail'], ponuda: ['📄', 'Ponuda'], sastanak: ['📅', 'Sastanak'], izmjera: ['📐', 'Izmjera'], izrada: ['💻', 'Izrada'], predaja: ['📦', 'Predaja'], naplata: ['💶', 'Naplata'], ostalo: ['✏', 'Ostalo'] };
 const RP = [['', 'ne ponavlja se'], ['dnevno', 'svaki dan'], ['radni dani', 'radnim danom'], ['pon i čet', 'pon i čet'], ['tjedno', 'svaki tjedan'], ['svaka 2 tjedna', 'svaka 2 tjedna'], ['mjesečno', 'svaki mjesec']];
 /* ---------- kartica ---------- */
-const tab = () => { const v = ls.get(TK, 'dan'); return ['dan', 'izm', 'pro', 'zad', 'ec'].includes(v) || (v === 'bj' && window.IzmjeraBilj && IzmjeraBilj.on()) ? v : 'dan'; }; /* v3.14: Danas je prva kartica */
-ls.set(TK, 'dan'); /* v3.14: pri otvaranju aplikacije – Danas */ /* v2.39: Izmjere | Projekti | Zadaci */
+const tab = () => { const v = ls.get(TK, 'zad'); return ['izm', 'pro', 'zad', 'ec'].includes(v) || (v === 'bj' && window.IzmjeraBilj && IzmjeraBilj.on()) ? v : 'zad'; }; /* v3.49: bez kartice Danas – početno su Zadaci */
+ls.set(TK, 'zad'); /* v3.49: pri otvaranju aplikacije – Zadaci */ /* v2.39: Izmjere | Projekti | Zadaci */
 const isIzm = p => !p.hidden3 && (!!p.thumb || (!/^r/.test(String(p.id)) && !p.mt && !['podloge', 'savjet'].includes(p.izvor)));
 const RG = () => window.IzmjeraRegistar || null;
 /* projekt iz tablice → oblik kao lokalni projekt (isti prikaz redaka, filtri i zadaci) */
@@ -493,7 +493,7 @@ function css() { if ($('hkCss')) return; const c = document.createElement('style
 function tabsBar() { const main = $('homeMain'); if (!main) return null; let bar = $('hkTabs'); if (!bar) { bar = document.createElement('div'); bar.id = 'hkTabs'; } const head = main.querySelector('.home-head'); const anchor = $('homeMeet') || $('homeContinue');
   if (anchor && bar.nextElementSibling !== anchor) anchor.before(bar);
   const ps = getPs(), z = getZ().filter(x => !x.del && !x.done), t0 = today(), nZ = z.filter(x => x.d && x.d <= t0).length, late = z.some(x => x.d && x.d < t0), t = tab();
-  bar.innerHTML = [['dan', '☀ Danas', danCount()], ['izm', '📐 Izmjere', ps.filter(isIzm).length], ['pro', '📁 Projekti', regPs().filter(p => fZiv(p.f)).length], ['ec', '⚡ Certifikati', ecLive().length], ['zad', '✅ Zadaci', nZ + fLive(getZ()).filter(F => !F.has && F.nud).length + (ednList().some(o => o.due) ? 1 : 0)], ...(window.IzmjeraBilj && IzmjeraBilj.on() ? [['bj', '📓 Bilježnice', IzmjeraBilj.ix().length]] : [])].map(([k, n, c]) => '<button type="button" data-k="' + k + '" class="' + (t === k ? 'on' : '') + '">' + n + (c ? '<span class="' + (k === 'zad' && late ? 'red' : '') + '">' + c + '</span>' : '') + '</button>').join('');
+  bar.innerHTML = [['izm', '📐 Izmjere', ps.filter(isIzm).length], ['pro', '📁 Projekti', regPs().filter(p => fZiv(p.f)).length], ['ec', '⚡ Certifikati', ecLive().length], ['zad', '✅ Zadaci', nZ + fLive(getZ()).filter(F => !F.has && F.nud).length + (ednList().some(o => o.due) ? 1 : 0)], ...(window.IzmjeraBilj && IzmjeraBilj.on() ? [['bj', '📓 Bilježnice', IzmjeraBilj.ix().length]] : [])].map(([k, n, c]) => '<button type="button" data-k="' + k + '" class="' + (t === k ? 'on' : '') + '">' + n + (c ? '<span class="' + (k === 'zad' && late ? 'red' : '') + '">' + c + '</span>' : '') + '</button>').join('');
   bar.querySelectorAll('[data-k]').forEach(b => b.onclick = () => setTab(b.dataset.k)); return bar; }
 /* v3.34: ⚡ Certifikati – kratki popis (izmjera/podaci → izrada → poslati s računom), isto kao Zadaci 57 na računalu;
    zadatak s „ec / certifikat / energetski / encert” u nazivu (mobitel, tablet, računalo) registar sam pretvori u certifikat */
@@ -693,6 +693,13 @@ function newProj() { const old = $('npOv'); if (old) old.remove(); const ov = do
       const g2 = k => { const e = ov.querySelector('[data-k=' + k + ']'); return e ? (e.value || '').trim() : ''; }, leg = st.v.includes('legalizacija');
       ov.remove(); startIzm(null, { name: [inv, opis].filter(Boolean).join(' – '), inv, adr, vrsta: st.v, floors: st.fl, kc: leg ? g2('kc') : '', ko: leg ? g2('ko') : '', td: leg ? g2('td') : '', gradjevina: leg ? opis : '' }); } }); }
 /* v2.39: PROJEKT IZ TABLICE – pregled i uređivanje (sprema se u tablicu), izmjera, zadaci, mapa */
+/* v3.49: na računalu bez ikonica u boji – kartice gore, Zadaci, kartica projekta (tekst ostaje, samo emoji van) */
+const EMJ = /(?:[\u{1F300}-\u{1FAFF}]|[\u{2600}-\u{26FF}]|[\u231A\u231B\u23E9-\u23F3\u23F8-\u23FA]|\u2705|\u2B50)\uFE0F?\s?/gu, CALM = '#hkTabs,#home .pz,.ip-w';
+function calm(root) { if (!root) return; const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), L = []; while (tw.nextNode()) L.push(tw.currentNode);
+  L.forEach(n => { const p = n.parentElement, s0 = n.nodeValue; if (!p || p.closest('textarea,[contenteditable]')) return; let s = s0.replace(EMJ, ''); if (/^✓\s/.test(s) && p.closest('.ip-box .h')) s = s.replace(/^✓\s/, ''); if (s === s0) return; if (!s.trim() && p.matches('button')) s = /^tel:/.test(p.dataset.u || '') ? 'Nazovi' : ''; n.nodeValue = s; }); }
+if (!window.AndroidApp) new MutationObserver(R => { const S = new Set(); R.forEach(r => { const t = r.target.nodeType === 1 ? r.target : r.target.parentElement, c = t && t.closest(CALM); if (c) S.add(c); r.addedNodes.forEach(n => { if (n.nodeType !== 1) return; if (n.matches(CALM)) S.add(n); else n.querySelectorAll(CALM).forEach(q => S.add(q)); }); }); S.forEach(calm); }).observe(document.documentElement, { childList: true, subtree: true });
+/* v3.49: na računalu (širok prozor) – Za zahtjev, Zadaci i Tijek svaki u svom stupcu */
+const ipW = () => !window.AndroidApp && window.innerWidth >= 1200;
 function itEdit(id) { const R = RG(); if (!R) return; danCss(); let it0 = id ? R.item(id) : null; if (id && !it0) return; const x = Object.assign({ id: R.newId(), inv: '', opis: '', nar: '', ntel: '', nmail: '', ul: '', vrsta: [], status: id ? '' : 'Treba ponuda', fod: id ? '' : today(), cek: '', prov: '', adresa: '', kc: '', ko: '', tel: '', mail: '', sastanak: '', sent: '', iznos: '', rok: '', placeno: false, napomena: '' }, it0 || {}); x.vrsta = (x.vrsta || []).slice(); x.status = fN(x.status); const isNew = !it0;
   const old = $('itOv'); if (old) old.remove(); const ov = document.createElement('div'); ov.id = 'itOv'; ov.style.cssText = 'position:fixed;inset:0;z-index:91;background:rgba(35,41,47,.6);overflow:auto;padding:16px';
   const L = (t, h) => '<label style="display:block;margin-bottom:10px"><span style="font:700 12px Arial;color:#64748b">' + t + '</span>' + h + '</label>', I = (k, ph, ty, ex) => '<input data-k="' + k + '"' + (ty ? ' type="' + ty + '"' : '') + (ex || '') + ' style="' + IN0 + ';font-size:16px;padding:10px" placeholder="' + (ph || '') + '" value="' + esc(x[k] == null ? '' : String(x[k]).slice(0, ty === 'date' ? 10 : 999)) + '">';
@@ -766,13 +773,16 @@ function itEdit(id) { const R = RG(); if (!R) return; danCss(); let it0 = id ? R
       const LG = Tq.s.filter(z => z.d && !z.sk).map(z => [z.d, '✓ ' + z.t]).concat((Tq.lg || []).map(q => [q[0], q[1]])).sort((a, b) => a[0].localeCompare(b[0])), lg = LG.filter((q, i) => !LG.slice(0, i).some(r => r[0] === q[0] && r[1] === q[1])).slice(-10);
       const logB = lg.length ? '<div class="ip-box"><div class="h">Zapis</div><div class="ip-log">' + lg.map(q => '<span><b>' + esc(dTxt(q[0]).split(' ')[1] || q[0]) + '</b> ' + esc(q[1]) + '</span>').join('') + '</div></div>' : '';
       const arw = live ? arrH(x, true) : '';
+      const tjB = '<div class="ip-box ip-tj">' + tijekH() + '</div>', podB = '<details class="it-d" data-d="pod"' + (opD.pod ? ' open' : '') + '><summary><span class="k">Podaci</span><span class="v">' + sum + '</span><span class="u">' + (opD.pod ? 'zatvori' : 'uredi') + '</span></summary><div class="it-pod">' + podH + '</div></details>';
+      if (ipW()) { const C = [papB, (window.IzmjeraBilj ? IzmjeraBilj.boxHtml(x.id) : '') + zadB, tjB].filter(Boolean), fr = C.map((c, i) => i === C.length - 1 ? '1.2fr' : '1fr').map(f => 'minmax(0,' + f + ')').join(' ');
+        body = (arw ? '<div class="ip-ar">' + arw + '</div>' : '') + '<div class="ip-top"><div class="ip-c">' + now + '</div><div class="ip-c">' + (qa ? '<div class="ip-qa">' + qa + '</div>' : '') + izmB + '</div></div><div class="ip-3" style="grid-template-columns:' + fr + '">' + C.map(c => '<div class="ip-c">' + c + '</div>').join('') + '</div><div class="ip-bt"><div class="ip-c">' + podB + '</div><div class="ip-c">' + logB + '</div></div>'; } else
       body = (arw ? '<div class="ip-ar">' + arw + '</div>' : '') + '<div class="ip-g"><div class="ip-c">' + now + (qa ? '<div class="ip-qa">' + qa + '</div>' : '') + izmB + logB + '</div><div class="ip-c">' + papB + (window.IzmjeraBilj ? IzmjeraBilj.boxHtml(x.id) : '') + zadB +
         '<details class="it-d" data-d="tj"' + (tjO ? ' open' : '') + '><summary><span class="k">Tijek</span><span class="v">' + (chain || 'odaberi korak') + '</span><span class="u">' + (tjO ? 'zatvori' : 'uredi') + '</span></summary>' + tijekH() + '</details>' +
         '<details class="it-d" data-d="pod"' + (opD.pod ? ' open' : '') + '><summary><span class="k">Podaci</span><span class="v">' + sum + '</span><span class="u">' + (opD.pod ? 'zatvori' : 'uredi') + '</span></summary><div class="it-pod">' + podH + '</div></details>' + '</div></div>';
       foot = (isNew ? '' : '<button type="button" data-a="del" style="' + BT0 + ';margin-right:auto;color:#b91c1c">🗑 Obriši iz tablice</button>') + '<button type="button" data-a="rac" style="' + BT0 + '" title="Kopira kupca, OIB, uslugu i iznos za Parru">🧾 Za račun</button><button type="button" data-a="x" style="' + BT0 + '">Zatvori</button><button type="button" data-a="ok" style="' + BT0 + ';background:#17457f;color:#fff;border:0">Spremi</button>';
     }
     ov.innerHTML = shell((isNew ? '＋ Novi upit' : '📁 ' + esc(x.broj ? x.broj + ' ' : '') + esc([x.inv, x.opis].filter(Boolean).join(' – ') || 'Projekt')), 'linear-gradient(135deg,#0f2a4a,#17457f)', body, foot);
-    if (!isNew && ov.firstElementChild) { ov.firstElementChild.style.maxWidth = '1100px'; ov.firstElementChild.classList.add('ip-w'); const hd = ov.firstElementChild.firstElementChild; if (hd) hd.innerHTML += (x.vrsta || []).slice(0, 1).map(k => ' <span class="hd-tag" style="vertical-align:3px;background:' + (VC[k] || '#94a3b8') + '33;color:#fff">' + (VN[k] || k) + '</span>').join('') + (x.ul ? ' <span class="hd-tag" style="vertical-align:3px;background:#3a424a;color:#e1e4e7">' + esc(x.ul === 'Nositelj' ? '★ nositelj' : x.ul === 'Za drugoga' ? '↳ za drugoga' : '🤝 preko partnera') + '</span>' : ''); } /* v3.14 */
+    if (!isNew && ov.firstElementChild) { ov.firstElementChild.style.maxWidth = ipW() ? 'min(1600px, 97vw)' : '1100px'; ov.firstElementChild.classList.add('ip-w'); const hd = ov.firstElementChild.firstElementChild; if (hd) hd.innerHTML += (x.vrsta || []).slice(0, 1).map(k => ' <span class="hd-tag" style="vertical-align:3px;background:' + (VC[k] || '#94a3b8') + '33;color:#fff">' + (VN[k] || k) + '</span>').join('') + (x.ul ? ' <span class="hd-tag" style="vertical-align:3px;background:#3a424a;color:#e1e4e7">' + esc(x.ul === 'Nositelj' ? '★ nositelj' : x.ul === 'Za drugoga' ? '↳ za drugoga' : '🤝 preko partnera') + '</span>' : ''); } /* v3.14 */
     try { if (window.IzmjeraBilj && !isNew) IzmjeraBilj.bind(ov, x.id); } catch (e) { } /* v3.35 */
     ov.querySelectorAll('details[data-d]').forEach(d => d.addEventListener('toggle', () => { const u = d.querySelector('summary .u'); if (u) u.textContent = d.open ? 'zatvori' : 'uredi'; }));
     const tk = ov.querySelector('[data-tk]'); if (tk) tk.onchange = () => { read(); const T = tNew(x, tk.value); x.tj = T; x.korak = tTxt(T); if (!isNew) { R.saveItem(Object.assign({}, x)); it0 = JSON.parse(JSON.stringify(x)); } draw(); };
@@ -1383,6 +1393,73 @@ html body #homeSide #hkSoon button i{font-style:normal;color:#e2c08a!important;f
 .ip-izm{display:flex;gap:12px;align-items:center;padding:10px 12px;flex-wrap:wrap}.ip-izm .th{width:150px;height:96px;border:1.5px solid #dfe2e5;border-radius:6px;background:#fff center/contain no-repeat;flex:none}.ip-izm b{display:block;font:700 16px Barlow,Arial}.ip-izm small{display:block;color:#69727b;font:500 13px Barlow,Arial;margin:2px 0 8px}
 .ip-log{padding:8px 12px;font:500 13px Barlow,Arial;color:#69727b;line-height:1.7;display:flex;flex-wrap:wrap;gap:0 12px}.ip-log b{color:#23292f;font-weight:600}
 .ip-w .it-d{margin:0}
+.ip-top{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:12px;align-items:start;margin-bottom:12px}.ip-3{display:grid;gap:12px;align-items:start}.ip-bt{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:12px;align-items:start;margin-top:12px}
+.ip-tj .fz-ed{margin:0;padding:10px;border:0}.ip-3 .ip-c{gap:12px}.ip-3 .ip-seg{width:auto;flex-wrap:wrap}.ip-3 .ip-seg .hd-b{white-space:normal;text-align:left}
+/* v3.49: računalo – mirnije: kartica projekta sivo, Zadaci kao popis bez kartica (gumbi kad prijeđeš mišem) */
+html.iz-pc body .ip-w :is(.ip-ar .hd-ar i){background:#383f46!important;color:#a3abb3!important}
+html.iz-pc body .ip-w .ip-ar .hd-ar i.d{background:#30373d!important;color:#d5d9dc!important}
+html.iz-pc body .ip-w .ip-ar .hd-ar i.on{background:#f1f2f0!important;color:#23292f!important}
+html.iz-pc body .ip-w .it-now{background:#fff!important;border:1.5px solid #dfe2e5!important;border-left:5px solid #23292f!important;border-radius:6px!important}
+html.iz-pc body .ip-w .it-now small{color:#69727b!important}
+html.iz-pc body .ip-w .it-now .b button{background:#fff!important;border:1.5px solid #c9ced3!important;color:#23292f!important;border-radius:6px!important}
+html.iz-pc body .ip-w .it-now .b button.p{background:#e2c08a!important;border-color:#e2c08a!important;color:#23292f!important}
+html.iz-pc body .ip-w .tj-alt button{background:#fff!important;border:1px solid #c9ced3!important;color:#4b545c!important;border-radius:5px!important}
+html.iz-pc body .ip-w .tj-alt button.on{background:#e9ebed!important;border-color:#9aa3ab!important;color:#23292f!important}
+html.iz-pc body .ip-w .hd-b{border-color:#c9ced3!important;color:#23292f!important}
+html.iz-pc body .ip-w .hd-b.s{background:#fff!important}
+html.iz-pc body .ip-w .hd-b.q{color:#69727b!important}
+html.iz-pc body .ip-w .ip-sq{border-color:#b4bbc1!important}
+html.iz-pc body .ip-w .ip-sq.y{background:#69727b!important;border-color:#69727b!important;color:#fff!important}
+html.iz-pc body .ip-w .ip-sq.w{border-color:#b4bbc1!important}
+html.iz-pc body .ip-w .ip-seg .hd-b{color:#69727b!important}
+html.iz-pc body .ip-w .ip-seg .hd-b.on{background:#e9ebed!important;color:#23292f!important;border-color:#9aa3ab!important}
+html.iz-pc body .ip-w .ip-box .r .t small.w,html.iz-pc body .ip-w .ip-box .r .t small.r{color:#69727b!important;font-weight:500!important}
+html.iz-pc body .ip-w .tj-s>i{--fc:#b4bbc1!important}
+html.iz-pc body .ip-w .tj-s.dn>i{background:#e9ebed!important;border-color:#e9ebed!important;color:#69727b!important}
+html.iz-pc body .ip-w .tj-s.cur>i{--fc:#23292f!important;box-shadow:none!important}
+html.iz-pc body .ip-w .tj-s.cur{background:#f4f5f6!important}
+html.iz-pc body .ip-w .tj-op button{background:#e2c08a!important;color:#23292f!important;border-radius:6px!important}
+html.iz-pc body .ip-w .tj-s .ab button{border-color:transparent!important;background:transparent!important;color:#b4bbc1!important}
+html.iz-pc body .ip-w .tj-ft button{border:1px solid #e2e5e8!important;color:#4b545c!important;background:#fff!important}
+html.iz-pc body .ip-w .tj-ft button.e{color:#4b545c!important}
+html.iz-pc body .ip-w .tj-h .tj-st .fzc{background:#69727b!important}
+html.iz-pc body .ip-w .ip-box .h{font-weight:700!important;color:#23292f}
+html.iz-pc #home .pz .pz-col,html.iz-pc #home .pz .pz-col.td,html.iz-pc #home .pz .pz-col.td+.pz-col,html.iz-pc #home .pz .pz-ut{background:transparent!important;border-left:1.5px solid #dfe2e5!important}
+html.iz-pc #home .pz .pz-col.we{background:repeating-linear-gradient(135deg,rgba(35,41,47,.03) 0 2px,transparent 2px 11px)!important}
+html.iz-pc #home .pz .pz-ax,html.iz-pc #home .pz .pz-col.td .pz-ax,html.iz-pc #home .pz .pz-ut .pz-ax{border-bottom:1.5px solid #dfe2e5!important}
+html.iz-pc #home .pz .pz-ax .b{border:1.5px solid #c9ced3!important;background:#fff!important;color:#23292f!important}
+html.iz-pc #home .pz .pz-col.td .pz-ax .b{background:#23292f!important;border-color:#23292f!important;color:#fff!important}
+html.iz-pc #home .pz .pz-ut .pz-ax .b{background:#fff!important;border-color:#c9ced3!important;color:#23292f!important}
+html.iz-pc #home .pz .pz-ut .pz-ax .n{color:#23292f!important}
+html.iz-pc #home .pz .pz-card,html.iz-pc #home .pz .pz-card.fz,html.iz-pc #home .pz .pz-card.fz.nud,html.iz-pc #home .pz .pz-card.edn,html.iz-pc #home .pz .pz-card.od{border:1px solid #e2e5e8!important;border-left-width:1px!important;background:#fff!important;border-radius:6px!important;padding-left:42px!important}
+html.iz-pc #home .pz .pz-card .ck{border-color:#9aa3ab!important;left:10px!important}
+html.iz-pc #home .pz .pz-card.edn{padding-left:12px!important}
+html.iz-pc #home .pz .pz-card .izgo{background:#fff!important;color:#23292f!important;border:1px solid #c9ced3!important;font:700 14px Barlow,Arial!important}
+html.iz-pc #home .pz .z-ans button,html.iz-pc #home .pz .z-ans button.g,html.iz-pc #home .pz .z-ans button.e{background:#fff!important;color:#23292f!important;border:1px solid #c9ced3!important;font-weight:600!important}
+html.iz-pc #home .pz .pz-card .m .wt,html.iz-pc #home .pz .pz-card .m .hk-vp{background:transparent!important;border:0!important;color:#69727b!important;padding:0!important;font:600 12.5px Barlow,Arial!important}
+html.iz-pc #home .pz .pz-card .m .pr,html.iz-pc #home .pz .pz-card .m .h,html.iz-pc #home .pz .pz-card .m a,html.iz-pc #home .pz .pz-kon{color:#4b545c!important}
+html.iz-pc #home .pz .pz-card .m .fzd.r,html.iz-pc #home .pz .pz-card.od .m .d{color:#b42318!important;font-weight:600!important}
+html.iz-pc #home .pz .fzc{background:#e9ebed!important;color:#4b545c!important}
+html.iz-pc #home .pz .pz-l.od{border-bottom:1px solid #e5e7ea!important}
+html.iz-pc #home .pz .pz-od{color:#b42318!important;font-weight:600!important}
+html.iz-pc #home .pz .pz-sub,html.iz-pc #home .pz .pz-sub.fzs{color:#69727b!important;border-top:1px solid #e5e7ea!important}
+html.iz-pc #home .pz .pz-emp{border:1px dashed #c9ced3!important;color:#69727b!important}
+html.iz-pc #home .pz .pz-card .ac button{border:1px solid #e2e5e8!important;color:#69727b!important}
+html.iz-pc #home .pz .ednp.ok i{background:#69727b!important}
+html.iz-pc #home .pz .pz-card .eds,html.iz-pc #home .pz .isto{color:#69727b!important}
+html.iz-pc #home .pz .pz-sc{padding:6px 12px!important}
+html.iz-pc #home .pz .pz-card,html.iz-pc #home .pz .pz-card.fz,html.iz-pc #home .pz .pz-card.fz.nud,html.iz-pc #home .pz .pz-card.edn,html.iz-pc #home .pz .pz-card.od{border:0!important;border-bottom:1px solid #eceef0!important;border-radius:0!important;background:transparent!important;margin:0!important;padding-top:10px!important;padding-bottom:10px!important}
+html.iz-pc #home .pz .pz-card .ac{visibility:hidden}html.iz-pc #home .pz .pz-card:hover .ac{visibility:visible}
+html.iz-pc #home .pz .pz-card:hover{background:#f7f8f9!important}
+html.iz-pc #home .pz .pz-card .izgo{border:0!important;background:none!important;text-align:left!important;padding:4px 0 0!important;text-decoration:underline;text-underline-offset:3px;width:auto!important}
+html.iz-pc #home .pz .z-ans{gap:4px 12px!important}html.iz-pc #home .pz .z-ans button,html.iz-pc #home .pz .z-ans button.g,html.iz-pc #home .pz .z-ans button.e{border:0!important;background:none!important;padding:2px 0!important;flex:none!important;text-decoration:underline;text-underline-offset:3px;font-size:13.5px!important}
+html.iz-pc #home .pz .pz-col{background:#fff!important}
+html.iz-pc #home .pz .pz-sub{margin:14px 0 2px!important}
+html.iz-pc #home .pz .pz-ut .pz-ax .b{display:none!important}
+html.iz-pc #home .pz .pz-card .m [data-u],html.iz-pc #home .pz .pz-card .m button{color:#4b545c!important}
+html.iz-pc #home .pz .pz-card .ednp i{border-color:#9aa3ab!important}
+html.iz-pc #home .pz .pz-card button[data-u]{color:#4b545c!important}html.iz-pc #home .pz .pz-col.td,html.iz-pc #home .pz .pz-ut{background:#fff!important}
+html.iz-pc .pz-ghost{border:1px solid #c9ced3!important;border-left-width:1px!important;background:#fff!important;border-radius:6px!important}
 html body #appTop #hkProj{height:32px;display:inline-flex;align-items:center;gap:6px;margin-left:10px;padding:0 12px;border:1.5px solid #e2c08a!important;border-radius:6px!important;background:rgba(226,192,138,.14)!important;color:#f1e3c6!important;font:700 14.5px "Barlow Semi Condensed",Barlow,Arial!important;white-space:nowrap;max-width:min(440px,42vw);overflow:hidden;text-overflow:ellipsis;box-shadow:none!important}
 html body #appTop #hkProj em{font-style:normal;color:#e2c08a}html body.sun #appTop #hkProj{color:#5c4718!important;background:#fbf6ec!important}
 .hd-day{font:700 19px "Barlow Semi Condensed",Barlow,Arial;color:#23292f;margin:2px 2px 0}
