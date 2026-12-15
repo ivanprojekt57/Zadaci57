@@ -347,7 +347,7 @@ html body #putProvPop button{width:100%;text-align:left;min-height:44px;padding:
     if (!ui2()) return; if (!header()) return; buildBar(); menuTick(); sjSync();
     const p = pname(); if (p !== lastP) { lastP = p; closePredaja(); const fs = floors(); const m = store.get(modeKey(), '') || 'skica'; setMode(fs.length && !fs.some(hasNacrt) ? 'skica' : m, false); }
     else if (!mode) setMode('skica', false);
-    if (PC && p && pcOpen !== p && window.IzmjeraNacrti) { const w = $('work'); if (w && !w.classList.contains('hidden')) { pcOpen = p; setTimeout(() => go('tlocrt'), 200); } } /* v3.38: na računalu izmjera se otvara odmah u Tlocrtu */
+    if (PC && p && pcOpen !== p && window.IzmjeraNacrti) { const w = $('work'), hm = $('home'); if (w && !w.classList.contains('hidden') && (!hm || hm.classList.contains('hidden'))) { pcOpen = p; setTimeout(() => go('tlocrt'), 200); } } /* v3.38: na računalu izmjera se otvara odmah u Tlocrtu; v3.49: ne pri pokretanju dok je početni zaslon */
     renderHeader();
     { const top = $('appTop'), d = $('putSteps'); if (top && d) { d.classList.remove('cmp'); if (top.scrollWidth > top.clientWidth + 2 || d.scrollWidth > d.clientWidth + 2 || [...d.querySelectorAll('.put-lb')].some(x => x.scrollWidth > x.clientWidth + 1)) d.classList.add('cmp'); } /* v3.11: i kad se nazivi u strelicama ne vide cijeli */ }
     /* zatvori Predaju kad se otvori drugi ekran (Nacrti, tlocrt, proračun) ili izađe iz projekta */
