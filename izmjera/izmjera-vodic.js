@@ -644,19 +644,26 @@ function ttsSpeak(text) { const t = String(text || '').trim(); if (!t) return; t
   try { const S = window.speechSynthesis; S.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'hr-HR'; const vs = S.getVoices ? S.getVoices() : []; const v = vs.find(x => /^hr/i.test(x.lang)) || vs.find(x => /^(sr|bs)/i.test(x.lang)); if (v) u.voice = v; u.rate = 1.05; S.speak(u); } catch (e) { } }
 const ttsClean = t => String(t || '').replace(/[\u{1F000}-\u{1FFFF}\u2190-\u21FF\u2300-\u23FF\u2460-\u27BF\u2B00-\u2BFF\uFE0F\u2022·]/gu, ' ').replace(/(\d)\s*\/\s*(\d)/g, '$1 sa $2').replace(/\bp=\s*/g, 'parapet ').replace(/\bh=\s*/g, 'visina ').replace(/[–—]/g, ', ').replace(/[()„”"]/g, ' ').replace(/\s+,/g, ',').replace(/\s+/g, ' ').trim();
 /* kratko – samo što treba izmjeriti (npr. „Lijevo desno”, „Prozor, od gornjeg ugla”), naziv prostorije samo kad uđeš u novu */
-function ttsShort(q, Q) { const t = ttsClean(Q.t || ''), seg = t.split(',').map(x => x.trim()).filter(Boolean), nm = x => String(x || '').replace(/\s+\d.*$/, '').trim();
+function ttsShort(q, Q) { const t = ttsClean(Q.t || ''), seg = t.split(',').map(x => x.trim()).filter(Boolean), nm = x => String(x || '').replace(/\s+\d.*$/, '').trim(), smjer = /lijevo/i.test(t) ? 'lijevo desno' : /gore/i.test(t) ? 'gore dolje' : '';
   const cor = () => { const c = Q.corner && Q.corner.find(x => x[0] === Q.cur); return c ? ttsClean(c[1]).toLowerCase() : 'od ugla'; }, out = Q.sides && /^Izvana/.test(Q.sides[0]) ? ', izvana' : '';
+  const GEN = { gornji: 'gornjeg', donji: 'donjeg', lijevi: 'lijevog', desni: 'desnog', vanjski: 'vanjskog', unutarnji: 'unutarnjeg', kosi: 'kosog' }; /* padeži: „Debljina desnog zida” */
+  const otv = x => /Garažn/i.test(x) ? 'garažnih vrata' : /Krovn/i.test(x) ? 'krovnog prozora' : /Otvor/i.test(x) ? 'otvora' : /Vrata/i.test(x) ? 'vrata' : /Prozor/i.test(x) ? 'prozora' : /Niša/i.test(x) ? 'niše' : /Izbočenje/i.test(x) ? 'izbočenja' : 'otvora';
   switch (q.type) {
-    case 'rdim': return (/Još/.test(t) ? 'Još, ' : '') + (/lijevo/i.test(t) ? 'lijevo desno' : 'gore dolje');
-    case 'gap': return /Balkon/.test(t) ? 'Balkon, ' + (/udaljenost/.test(t) ? 'od zida' : 'duljina') : 'Razmak, ' + (q.ax === 'X' ? 'lijevo desno' : 'gore dolje');
-    case 'bod': case 'ood': return (nm(seg[0]) || 'Otvor') + ', ' + cor() + out;
-    case 'wt': return 'Debljina, ' + (seg.slice(1).join(' ') || 'zid');
+    case 'rdim': return (/Još/.test(t) ? 'Još jednom, ' : '') + (smjer || 'lijevo desno');
+    case 'gap': return /Balkon/.test(t) ? (/udaljenost/.test(t) ? 'Balkon od zida' : 'Duljina balkona') : 'Razmak, ' + (q.ax === 'X' ? 'lijevo desno' : 'gore dolje');
+    case 'bod': return (nm(seg[0]) || 'Otvor') + ', ' + cor() + out;
+    case 'ood': return /razmak između otvora/i.test(t) ? 'Razmak između otvora' : /do zida/i.test(t) ? (nm(seg[0]) || 'Otvor') + ' do zida' : (nm(seg[0]) || 'Otvor') + ', ' + cor() + out;
+    case 'wt': { const w = (seg[1] || '').split(' ').filter(Boolean), d = /dio\s*(\d+)/.exec(t); return 'Debljina ' + w.map(x => GEN[x] || x).join(' ') + (w.length ? ' ' : '') + 'zida' + (d ? ', dio ' + d[1] : ''); }
     case 'vis': return 'Visina';
-    case 'blk': return 'Mjere, ' + nm(seg[0]).replace(/\s*bez mjera.*$/i, '').toLowerCase();
-    case 'kosi': return 'Kosi zid, duljina';
+    case 'blk': return 'Mjere ' + otv(seg[0] || '');
+    case 'kosi': return 'Duljina kosog zida';
     case 'kdg': return 'Dijagonala do kosog zida';
+    case 'cs': return 'Širina stupa, ' + (smjer || '');
+    case 'cp': return 'Stup od zida';
+    case 'nw': return /širina uz zid/.test(t) ? 'Širina ' + otv(t) : 'Izbočenje, ' + smjer;
+    case 'nd': return /dubina/i.test(t) ? 'Dubina niše' : 'Izbočenje, ' + smjer;
     case 'nm': return 'Naziv prostorije';
-    default: return seg[0] + (seg[1] && seg[1].length < 22 ? ', ' + seg[1] : '');
+    default: return seg[0] || '';
   } }
 function ttsPhrase(q, Q) { let pre = ''; if (V.room && V.room.key !== 'rest' && V.lastSaidRoom !== V.room.key) { pre = rTxt(V.room) + '. '; V.lastSaidRoom = V.room.key; } const sh = ttsShort(q, Q); return ttsClean(pre + sh.charAt(0).toUpperCase() + sh.slice(1)); }
 /* stanje govora na tabletu: 1 hrvatski, 2 srpski/bosanski glas, 3 zadani jezik, -1 nema govora */
