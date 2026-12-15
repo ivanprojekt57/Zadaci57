@@ -610,7 +610,7 @@ function bindPanel() {
     if (a === 'plus') { if (b.dataset.lg === '1') { b.dataset.lg = ''; return; } addOp('+'); return; }
     if (a === 'rooms') { V.room = null; V.lastDone = null; step(); return; }
     if (a === 'laser') { window.IzmjeraLaser && IzmjeraLaser.toggle(); return; }
-    if (a === 'tts') { const on = !ttsOn(); store.set('izmjera-vd-tts', on ? '1' : '0'); b.outerHTML = ttsBtn(); bindPanel(); toast(on ? '🔊 Tablet će naglas reći sljedeću mjeru.' : '🔇 Bez govora.'); if (on) { V.lastSaidRoom = null; ttsSay(q, qText(q), true); } else { try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) { } try { AndroidApp.speak && AndroidApp.speak(''); } catch (e) { } } return; }
+    if (a === 'tts') { const on = !ttsOn(); store.set('izmjera-vd-tts', on ? '1' : '0'); b.outerHTML = ttsBtn(); bindPanel(); toast(on ? '🔊 Tablet će kratko reći što mjeriš.' : '🔇 Bez govora.'); if (on) { ttsCheck(); V.lastSaidRoom = null; setTimeout(() => ttsSay(q, qText(q), true), 250); } else { try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) { } try { AndroidApp.speak && AndroidApp.speak(''); } catch (e) { } } return; }
     if (a === 'lzr') { window.IzmjeraLaser && IzmjeraLaser.trigger(); return; }
     if (a === 'back') { goBack(); return; }
     if (a === 'unskip') { V.skip.clear(); { const M = wtMode(); Object.keys(M).forEach(k => delete M[k]); app.save(); } step(); return; }
@@ -643,8 +643,25 @@ function ttsBtn() { if (!ttsCan()) return ''; return '<button data-a="tts" title
 function ttsSpeak(text) { const t = String(text || '').trim(); if (!t) return; try { if (window.AndroidApp && typeof AndroidApp.speak === 'function') { AndroidApp.speak(t); return; } } catch (e) { }
   try { const S = window.speechSynthesis; S.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'hr-HR'; const vs = S.getVoices ? S.getVoices() : []; const v = vs.find(x => /^hr/i.test(x.lang)) || vs.find(x => /^(sr|bs)/i.test(x.lang)); if (v) u.voice = v; u.rate = 1.05; S.speak(u); } catch (e) { } }
 const ttsClean = t => String(t || '').replace(/[\u{1F000}-\u{1FFFF}\u2190-\u21FF\u2300-\u23FF\u2460-\u27BF\u2B00-\u2BFF\uFE0F\u2022·]/gu, ' ').replace(/(\d)\s*\/\s*(\d)/g, '$1 sa $2').replace(/\bp=\s*/g, 'parapet ').replace(/\bh=\s*/g, 'visina ').replace(/[–—]/g, ', ').replace(/[()„”"]/g, ' ').replace(/\s+,/g, ',').replace(/\s+/g, ' ').trim();
-function ttsPhrase(q, Q) { const parts = []; if (V.room && V.room.key !== 'rest' && V.lastSaidRoom !== V.room.key) { parts.push(rTxt(V.room)); V.lastSaidRoom = V.room.key; }
-  parts.push(Q.t); if (Q.corner) { const c = Q.corner.find(x => x[0] === Q.cur); if (c) parts.push(c[1]); } if (Q.sides) parts.push(Q.sides[0]); return ttsClean(parts.join('. ')); }
+/* kratko – samo što treba izmjeriti (npr. „Lijevo desno”, „Prozor, od gornjeg ugla”), naziv prostorije samo kad uđeš u novu */
+function ttsShort(q, Q) { const t = ttsClean(Q.t || ''), seg = t.split(',').map(x => x.trim()).filter(Boolean), nm = x => String(x || '').replace(/\s+\d.*$/, '').trim();
+  const cor = () => { const c = Q.corner && Q.corner.find(x => x[0] === Q.cur); return c ? ttsClean(c[1]).toLowerCase() : 'od ugla'; }, out = Q.sides && /^Izvana/.test(Q.sides[0]) ? ', izvana' : '';
+  switch (q.type) {
+    case 'rdim': return (/Još/.test(t) ? 'Još, ' : '') + (/lijevo/i.test(t) ? 'lijevo desno' : 'gore dolje');
+    case 'gap': return /Balkon/.test(t) ? 'Balkon, ' + (/udaljenost/.test(t) ? 'od zida' : 'duljina') : 'Razmak, ' + (q.ax === 'X' ? 'lijevo desno' : 'gore dolje');
+    case 'bod': case 'ood': return (nm(seg[0]) || 'Otvor') + ', ' + cor() + out;
+    case 'wt': return 'Debljina, ' + (seg.slice(1).join(' ') || 'zid');
+    case 'vis': return 'Visina';
+    case 'blk': return 'Mjere, ' + nm(seg[0]).replace(/\s*bez mjera.*$/i, '').toLowerCase();
+    case 'kosi': return 'Kosi zid, duljina';
+    case 'kdg': return 'Dijagonala do kosog zida';
+    case 'nm': return 'Naziv prostorije';
+    default: return seg[0] + (seg[1] && seg[1].length < 22 ? ', ' + seg[1] : '');
+  } }
+function ttsPhrase(q, Q) { let pre = ''; if (V.room && V.room.key !== 'rest' && V.lastSaidRoom !== V.room.key) { pre = rTxt(V.room) + '. '; V.lastSaidRoom = V.room.key; } const sh = ttsShort(q, Q); return ttsClean(pre + sh.charAt(0).toUpperCase() + sh.slice(1)); }
+/* stanje govora na tabletu: 1 hrvatski, 2 srpski/bosanski glas, 3 zadani jezik, -1 nema govora */
+function ttsCheck() { try { if (!(window.AndroidApp && typeof AndroidApp.speakState === 'function')) return; AndroidApp.speak(''); setTimeout(() => { let st = 0; try { st = AndroidApp.speakState(); } catch (e) { }
+  if (st === -1) toast('🔇 Na tabletu nije uključen govor (Postavke → Pristupačnost → Pretvaranje teksta u govor).'); else if (st === 3) toast('🔇 Nema hrvatskog glasa – u Postavkama (Pretvaranje teksta u govor) preuzmi hrvatski jezik.'); else if (st === 2) toast('🔊 Hrvatski glas nije preuzet – zasad govori srpski/bosanski.'); }, 1800); } catch (e) { } }
 function ttsSay(q, Q, force) { if (!ttsCan() || !ttsOn() || !q || !Q || !Q.t) return; const k = q.key + '|' + (Q.cur || '') + '|' + (Q.sides ? Q.sides[0] : ''); if (!force && V.ttsKey === k) return; V.ttsKey = k; ttsSpeak(ttsPhrase(q, Q)); }
 function laserBtn() { if (!window.AndroidApp || !window.AndroidApp.laserConnect) return ''; const L = window.IzmjeraLaser ? IzmjeraLaser.L : { s: 'off' }, c = L.s === 'on' ? 'background:#16a34a;color:#fff;border-color:#16a34a' : /scan|connecting/.test(L.s) ? 'background:#fef3c7;border-color:#f59e0b' : ''; return '<button data-a="laser" title="Laserski metar: ' + (L.s === 'on' ? 'spojen' : 'nije spojen – dodirni za spajanje') + '" style="' + c + '">📡</button>'; }
 function submitPanel() { const ok = panelEl().querySelector('[data-a="ok"]'); if (ok) ok.click(); }
