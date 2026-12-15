@@ -1075,47 +1075,74 @@ function pzCard(x, byB, sd, od) { const p = x.b && byB[x.b], tel = p && p.tel, p
     x.b ? '<span class="pr" data-b="' + esc(x.b) + '">' + (/^r/.test(x.b) ? '' : esc(x.b) + ' ') + (p ? esc(p.name.length > 30 ? p.name.slice(0, 30).replace(/\s+\S*$/, '') + '…' : p.name) : '') + '</span>' : '', x.rp ? '<span>🔁 ' + (RP.find(r => r[0] === x.rp) || ['', x.rp])[1] + '</span>' : '', x.n ? '<span>' + esc(x.n).slice(0, 50) + '</span>' : ''].filter(Boolean).join('');
   return '<div class="pz-card' + (x.vs ? ' vs' : '') + (od ? ' od' : '') + (ac.length ? ' a' + Math.min(3, ac.length) : '') + '" data-id="' + esc(x.vs ? x.pid : x.id) + '"' + (x.vs ? ' data-ki="' + x.ki + '"' : '') + ' data-dt="' + (x.d || '') + '" data-key="' + x._k + '"' + (pv0 ? ' data-v="' + pv0 + '"' : '') + '><button type="button" class="ck" title="Gotovo"></button>' +
     (x.vs ? '<span class="par">' + esc(x.par).slice(0, 34) + ' › korak ' + (x.ki + 1) + '/' + x.kn + '</span>' + zPre(x) : '') + '<b>' + esc(x.t) + '</b>' + (!x.vs && (x.ime || x.adr) ? '<span class="pz-kon">' + (x.ime ? '👤 ' + esc(x.ime) : '') + (x.ime && x.adr ? ' · ' : '') + (x.adr ? '<button type="button" data-u="' + esc(konMap(x.adr)) + '">📍 ' + esc(x.adr) + '</button>' : '') + '</span>' : '') + (m ? '<div class="m">' + m + '</div>' : '') + (K.length && !x.vs ? (kList(x) ? kChk(x) : '<div class="k">koraci<i></i>' + kd + '/' + K.length + '</div>') : '') + (x.vs ? '' : eds + zAskH(x) + zAnsH(x)) + (!x.vs && !x.done && x.v === 'izmjera' ? '<button type="button" class="izgo" data-izm="1">▶ Kreni izmjeru</button>' : '') + (ac.length ? '<div class="ac">' + ac.slice(-3).join('') + '</div>' : '') + '</div>'; }
-function renderZadB(v, W) { const H = $('home'), M = $('homeMain'); H.classList.add('hk-pz'); v.classList.add('pz');
+/* v3.53: nova ploča Zadataka – stupci kao paneli, boje po vrsti posla (kao u aplikaciji), desno „U tijeku” s grupama */
+const PVC = { etazni: '#2f6fd0', legalizacija: '#c4610e', energetski: '#2f8f5b', idejni: '#7a9a2e', projekt: '#0d9488', statika: '#69727b', procjena: '#c8331f', savjetovanje: '#0f7c8c', nadzor: '#d9822b', tlocrt: '#4b5d70', troskovnik: '#c2577f', ostalo: '#a3aab1' };
+const PVN = { etazni: 'Etažni', legalizacija: 'Legalizacija', energetski: 'Certifikat', idejni: 'Idejni', projekt: 'Projekt', statika: 'Statika', procjena: 'Procjena', savjetovanje: 'Savjetovanje', nadzor: 'Nadzor', tlocrt: 'Tlocrt', troskovnik: 'Troškovnik', ostalo: 'Ostalo' };
+const MJG = ['siječnja', 'veljače', 'ožujka', 'travnja', 'svibnja', 'lipnja', 'srpnja', 'kolovoza', 'rujna', 'listopada', 'studenoga', 'prosinca'];
+let zRowO = '';
+function zGrpO() { const d = { nr: 1, zp: 1, ck: 0, pd: 0, np: 0, ut: 0 }; try { return Object.assign(d, JSON.parse(ls.get('izmjera-zad-grp', '{}'))); } catch (e) { return d; } }
+const zAgH = n => n == null ? '' : '<span class="ag ' + (n >= 14 ? 'r' : n >= 7 ? 'o' : 'g') + '">' + n + ' d</span>';
+function renderZadB(v, W) { const H = $('home'), M = $('homeMain'); H.classList.add('hk-pz'); v.classList.add('pz', 'zb');
   const q = (($('projectSearch') || {}).value || '').trim().toLocaleLowerCase('hr'), t0 = today(), last = addD(t0, 6), ps = regPs(), byB = {}; ps.forEach(p => { byB[pKey(p)] = p; });
   const all = getZ().filter(x => !x.del && (!q || (x.t + ' ' + (x.b || '') + ' ' + (x.n || '')).toLocaleLowerCase('hr').includes(q))), vsx = [];
   zVs(all, vsx);
-  const open = all.filter(x => !x.done).concat(vsx), cnt = {}; open.forEach(x => { const k = ZV[x.v] ? x.v : 'ostalo'; cnt[k] = (cnt[k] || 0) + 1; }); if (zFv && !cnt[zFv]) zFv = '';
-  let vis = zFv ? open.filter(x => (ZV[x.v] ? x.v : 'ostalo') === zFv) : open; const srt = L => { zKeyL(L); return L.sort((a, b) => (a.d || '').localeCompare(b.d || '') || a._k - b._k); };
-  const FL = fLive(getZ(), q).filter(F => !F.has), FD = FL.filter(F => F.nud && (!zFv || F.st.v === zFv)).sort((a, b) => String(a.due).localeCompare(String(b.due))), FU = FL.filter(F => !F.nud).sort((a, b) => String(a.due).localeCompare(String(b.due))), FA = FU.filter(F => !F.wait), FW = FU.filter(F => F.wait); FD.forEach((F, i) => F._k = 200000 + i); /* v2.90: projekti u tijeku */
-  /* v3.52: čekanja i koraci projekata bez tvog datuma – desno (Čekam / Projekti), ne po danima */
-  const wOld = (a, b) => String(a.w || a.d || '9').localeCompare(String(b.w || b.d || '9')), CK = vis.filter(zCk), NR = vis.filter(zNr), FDw = FD.filter(F => F.wait), FDn = FD.filter(F => !F.wait), sat = satD(t0);
-  const CKn = CK.filter(x => !x.d || x.d <= t0).sort(wOld), CKl = CK.filter(x => x.d && x.d > t0).sort((a, b) => a.d.localeCompare(b.d)), NRn = NR.filter(x => !x.d || x.d <= t0), NRl = NR.filter(x => x.d && x.d > t0).sort((a, b) => a.d.localeCompare(b.d));
-  const nCk = CK.length + FDw.length + FW.length, nPr = NR.length + FDn.length + FA.length, nSat = CK.filter(x => !x.d || x.d <= sat).length + FDw.length + FW.filter(F => F.due && F.due <= sat).length, rt = ls.get('izmjera-zad-rt', 'ck') === 'ut' ? 'ut' : 'ck';
-  vis = vis.filter(zDay);
+  const pvX = x => zPos(x, x.b && byB[x.b])[0] || 'ostalo', pvF = F => (F.it.vrsta || [])[0] || 'ostalo';
+  const open = all.filter(x => !x.done).concat(vsx), FL0 = fLive(getZ(), q).filter(F => !F.has), cnt = {}; open.forEach(x => { const k = pvX(x); cnt[k] = (cnt[k] || 0) + 1; }); FL0.forEach(F => { const k = pvF(F); cnt[k] = (cnt[k] || 0) + 1; }); if (zFv && !cnt[zFv]) zFv = '';
+  let vis = zFv ? open.filter(x => pvX(x) === zFv) : open; const srt = L => { zKeyL(L); return L.sort((a, b) => (a.d || '').localeCompare(b.d || '') || a._k - b._k); };
+  const FL = FL0.filter(F => !zFv || pvF(F) === zFv), FD = FL.filter(F => F.nud).sort((a, b) => String(a.due).localeCompare(String(b.due))), FU = FL.filter(F => !F.nud).sort((a, b) => String(a.due).localeCompare(String(b.due))), FA = FU.filter(F => !F.wait), FW = FU.filter(F => F.wait); FD.forEach((F, i) => F._k = 200000 + i);
   const EDN = ednList(), EDT = EDN.filter(o => o.due);
-  const utO = ls.get('izmjera-zad-ut', '1') === '1', lw = utO ? Math.max(230, Math.min(330, Math.floor(W / 4.6))) : 48, Wd = W - lw - 4;
-  const nv = Math.max(2, Math.min(8, Math.floor(Wd / 230))), cw = Math.floor((Wd - 6) / nv), days = [0, 1, 2, 3, 4, 5, 6].map(i => addD(t0, i)), dn0 = s => new Date(s + 'T12:00:00');
+  /* čekanja i koraci projekata bez tvog datuma – desno, ne po danima (v3.52) */
+  const CK = vis.filter(zCk), NR = vis.filter(zNr), FDw = FD.filter(F => F.wait), FDn = FD.filter(F => !F.wait), sat = satD(t0);
+  const nSat = CK.filter(x => !x.d || x.d <= sat).length + FDw.length + FW.filter(F => F.due && F.due <= sat).length;
+  vis = vis.filter(zDay);
+  /* raspored širina: prazan vikend uzak, ostali dani jednaki; desno U tijeku */
+  const utO = ls.get('izmjera-zad-ut', '1') === '1', lw = utO ? Math.max(270, Math.min(340, Math.floor(W / 4.4))) : 44, Wd = W - lw - 10;
+  const days = [0, 1, 2, 3, 4, 5, 6].map(i => addD(t0, i)), dn0 = s => new Date(s + 'T12:00:00');
+  const DI = days.map((d, i) => { const D = dn0(d), g = D.getDay(), we = g === 0 || g === 6, L = srt(vis.filter(x => x.d === d)), OD = i === 0 ? srt(vis.filter(x => x.d && x.d < t0)) : [], ec = i === 0 ? ednCard(d, EDT) : ednCard(d, EDN.map(o => Object.assign({}, o, { on: o.dy.includes(D.getDay()) }))), sl = d === sat && nSat ? '<button type="button" class="pz-sat" data-cek="1"><span>Provjeri čekanja</span><b>' + nSat + '</b></button>' : '';
+    const n = L.length + OD.length + (sl ? 1 : 0) + (ec ? 1 : 0); return { d, D, g, we, L, OD, ec, sl, n, i, nar: we && i > 0 && !n }; });
+  const LT = srt(vis.filter(x => x.d && x.d > last)), ND = srt(vis.filter(x => !x.d)), nN = DI.filter(o => !o.nar).length + 1, nNar = DI.length + 1 - nN, GAP = 8, NW = 46;
+  const CO = DI.map(o => o.nar).concat([false]); let cw = 0; for (let k = nN; k >= 2 && !cw; k--) { let nn = 0, seen = 0; for (const nar of CO) { if (seen >= k) break; if (nar) nn++; else seen++; } const c = Math.floor((Wd - nn * (NW + GAP)) / k) - GAP; if (c >= 212) cw = c; } if (!cw) cw = Math.max(200, Math.floor(Wd / 2) - GAP); /* prvi pogled završava na rubu stupca */
   const sx = v.querySelector('.pz-bd') ? v.querySelector('.pz-bd').scrollLeft : 0, sc = {}; v.querySelectorAll('.pz-sc').forEach(e => sc[e.dataset.c] = e.scrollTop);
-  let h = '<div class="pz-add"><input id="hkQ" enterkeyhint="done" autocomplete="off" placeholder="Novi zadatak… npr. sutra 12:30 Decathlon"><button type="button" id="hkGo" class="go" hidden>✓ Dodaj</button><button type="button" id="hkNew">＋ Zadatak</button></div>' + zSrchBar();
+  const d6 = dn0(last), wk = dn0(t0).getDate() + '.' + (dn0(t0).getMonth() !== d6.getMonth() ? ' ' + MJG[dn0(t0).getMonth()] : '') + ' – ' + d6.getDate() + '. ' + MJG[d6.getMonth()] + ' ' + d6.getFullYear() + '.';
+  const dnN = all.filter(x => x.done && (x.doneAt || 0) > Date.now() - 7 * 864e5).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
+  let h = '<div class="zb-hd"><div class="zb-wk"><b>' + wk + '</b><span>' + isoW(t0) + '. tjedan</span></div><div class="zb-ch"><button type="button" data-fv="" class="' + (zFv ? '' : 'on') + '">Sve<span>' + (open.length + FL0.length) + '</span></button>' + Object.keys(PVC).filter(k => cnt[k]).map(k => '<button type="button" data-fv="' + k + '" class="' + (zFv === k ? 'on' : '') + '"><i style="background:' + PVC[k] + '"></i>' + PVN[k] + '<span>' + cnt[k] + '</span></button>').join('') + '</div>' +
+    '<div class="pz-add"><input id="hkQ" enterkeyhint="done" autocomplete="off" placeholder="Dodaj zadatak… npr. sutra 12:30 Decathlon"><button type="button" id="hkGo" class="go" hidden>✓ Dodaj</button><button type="button" id="hkNew" title="Novi zadatak">＋</button></div></div>' + zSrchBar();
   if (!(window.IzmjeraRegistar && IzmjeraRegistar.on())) h += '<p class="pz-note">Poveži registar da se zadaci vide i na mobitelu i računalu.</p>';
-  h += '<div class="pz-wr"><div class="pz-bd"><div class="pz-tr" style="width:' + (8 * cw + 2) + 'px"><div class="pz-dim" style="width:' + (7 * cw) + 'px">' + [0, 1, 2, 3, 4, 5, 6, 7].map(i => '<i style="left:' + (i * cw) + 'px"></i>').join('') + '<em style="left:' + (Math.min(7, nv) * cw / 2) + 'px">tjedan ' + isoW(t0) + ' · 7 dana · ' + vis.filter(x => x.d && x.d >= t0 && x.d <= last).length + ' zadataka' + (nv < 7 ? ' · povuci ulijevo za ostale dane' : '') + '</em></div><div class="pz-cols">';
-  days.forEach((d, i) => { const D = dn0(d), g = D.getDay(), we = g === 0 || g === 6, L = srt(vis.filter(x => x.d === d)), OD = i === 0 ? srt(vis.filter(x => x.d && x.d < t0)) : [], ec = i === 0 ? ednCard(d, EDT) : ednCard(d, EDN.map(o => Object.assign({}, o, { on: o.dy.includes(new Date(d + 'T12:00:00').getDay()) }))), sl = d === sat && nSat ? '<button type="button" class="pz-sat" data-cek="1"><span>Provjeri čekanja</span><b>' + nSat + '</b></button>' : '', n = L.length + OD.length + (sl ? 1 : 0) + (ec ? 1 : 0);
-    h += '<div class="pz-col' + (i === 0 ? ' td' : '') + (we ? ' we' : '') + '" style="width:' + cw + 'px"><div class="pz-ax"><span class="b">' + D.getDate() + '</span><span class="n">' + (i === 0 ? 'Danas' : i === 1 ? 'Sutra' : DANF[g]) + '<small>' + (i < 2 ? DANF[g].toLowerCase() : D.getDate() + '.' + (D.getMonth() + 1) + '.') + '</small></span><span class="c">' + n + '</span></div><div class="pz-sc" data-c="' + i + '">' +
-      (OD.length ? '<div class="pz-od">Zakašnjelo · ' + OD.length + '</div><div class="pz-l od" data-dt="' + d + '">' + OD.map(x => pzCard(x, byB, true, true)).join('') + '</div>' : '') +
-      '<div class="pz-l" data-dt="' + d + '">' + sl + ec + L.map(x => pzCard(x, byB)).join('') + (i === 0 && !n ? '<div class="pz-emp">Danas je čisto.<br>Zadrži prst na zadatku<br>i povuci ga ovamo.</div>' : '') + '</div></div></div>'; });
-  const LT = srt(vis.filter(x => x.d && x.d > last)), ND = srt(vis.filter(x => !x.d));
-  h += '<div class="pz-col" style="width:' + cw + 'px"><div class="pz-ax"><span class="b">…</span><span class="n">Kasnije<small>od ' + dTxt(addD(t0, 7)) + '</small></span><span class="c">' + (LT.length + ND.length) + '</span></div><div class="pz-sc" data-c="7"><div class="pz-l" data-dt="later">' + LT.map(x => pzCard(x, byB, true)).join('') + '</div><div class="pz-sub">Bez datuma <span>' + ND.length + '</span></div><div class="pz-l" data-dt="">' + ND.map(x => pzCard(x, byB)).join('') + '</div></div></div></div></div></div>' +
-    (utO ? '<div class="pz-col pz-ut" style="width:' + lw + 'px"><div class="pz-ax pz-tb"><button type="button" data-rt="ck" class="' + (rt === 'ck' ? 'on' : '') + '">Čekam<b>' + nCk + '</b></button><button type="button" data-rt="ut" class="' + (rt === 'ut' ? 'on' : '') + '">Projekti<b>' + nPr + '</b></button><button type="button" class="c utx" data-utc="1" title="Sakrij stupac">⟩</button></div><div class="pz-sc" data-c="ut' + rt + '">' +
-      (rt === 'ck' ? '<div class="pz-sub zp">Za provjeru <span>' + (CKn.length + FDw.length) + '</span></div><div class="pz-l" data-dt="ck">' + CKn.map(x => pzCard(x, byB, true)).join('') + FDw.map(F => fzCard(F, true)).join('') + (CKn.length + FDw.length ? '' : '<div class="pz-emp">Ništa za provjeru.<br>Povuci zadatak ovamo kad čekaš druge.</div>') + '</div>' + (CKl.length + FW.length ? '<div class="pz-sub">Čekam <span>' + (CKl.length + FW.length) + '</span></div><div class="pz-l" data-dt="ck">' + CKl.map(x => pzCard(x, byB, true)).join('') + FW.map(F => fzCard(F)).join('') + '</div>' : '')
-        : '<div class="pz-sub zp">Na redu <span>' + (NRn.length + FDn.length) + '</span></div><div class="pz-l" data-dt="fz">' + NRn.map(x => pzCard(x, byB)).join('') + FDn.map(F => fzCard(F, true)).join('') + '</div><div class="pz-sub">U tijeku – bez roka <span>' + (NRl.length + FA.length) + '</span></div><div class="pz-l" data-dt="fz">' + NRl.map(x => pzCard(x, byB, true)).join('') + FA.map(F => fzCard(F)).join('') + (NRl.length + FA.length ? '' : '<div class="pz-emp">Nema živih projekata bez roka.</div>') + '</div>') + '</div></div>' : '<button type="button" class="pz-utc" data-utc="1" title="Prikaži Čekam i Projekte">⏳<span>Čekam · Projekti</span><b>' + nCk + '</b></button>') + '</div>';
-  const dn = all.filter(x => x.done && (x.doneAt || 0) > Date.now() - 7 * 864e5).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0)), odn = open.filter(x => x.d && x.d < t0 && zDay(x)).length;
-  h += '<div class="pz-ft"><div class="pz-lg"><b>Legenda</b><button type="button" data-fv="" class="' + (zFv ? '' : 'on') + '">Sve<span>' + open.length + '</span></button>' + Object.keys(ZV).filter(k => cnt[k]).map(k => '<button type="button" data-fv="' + k + '" class="' + (zFv === k ? 'on' : '') + '">' + ZV[k][0] + ' ' + ZV[k][1] + '<span>' + cnt[k] + '</span></button>').join('') + '</div><div class="pz-sas"><div>Otvoreno<b>' + all.filter(x => !x.done).length + '</b></div>' + (odn ? '<div class="r">Zakašnjelo<b>' + odn + '</b></div>' : '') + '<button type="button" data-dn="1">Gotovo, 7 dana<b>' + dn.length + (openDone.v ? ' ▾' : ' ▸') + '</b></button></div></div>';
-  if (openDone.v && dn.length) h += '<div class="pz-dn">' + dn.map(x => zRow(x, byB, 'done')).join('') + '</div>';
+  const tw = DI.reduce((a, o) => a + (o.nar ? NW : cw) + GAP, 0) + cw;
+  h += '<div class="pz-wr"><div class="pz-bd"><div class="pz-tr" style="width:' + tw + 'px"><div class="pz-cols">';
+  DI.forEach(o => { const { d, D, g, i } = o;
+    if (o.nar) { h += '<div class="pz-col we zn" style="width:' + NW + 'px"><div class="zn-in"><span class="b">' + D.getDate() + '</span><span class="v">' + DANF[g] + '</span></div><div class="pz-l" data-dt="' + d + '"></div></div>'; return; }
+    h += '<div class="pz-col' + (i === 0 ? ' td' : '') + (o.we ? ' we' : '') + '" style="width:' + cw + 'px"><div class="pz-ax"><span class="b">' + D.getDate() + '</span><span class="n">' + (i === 0 ? 'Danas' : i === 1 ? 'Sutra' : DANF[g]) + '<small>' + (i < 2 ? DANF[g].toLowerCase() : D.getDate() + '. ' + MJG[D.getMonth()]) + '</small></span>' + (o.n ? '<span class="c">' + o.n + '</span>' : '') + '</div><div class="pz-sc" data-c="' + i + '">' +
+      (o.OD.length ? '<div class="pz-od">Zakašnjelo<span>' + o.OD.length + '</span></div><div class="pz-l od" data-dt="' + d + '">' + o.OD.map(x => pzCard(x, byB, true, true)).join('') + '</div>' : '') +
+      '<div class="pz-l" data-dt="' + d + '">' + o.sl + o.ec + o.L.map(x => pzCard(x, byB)).join('') + (i === 0 && !o.n ? '<div class="pz-emp">Danas je čisto.<br>Povuci zadatak ovamo ili ga dodaj gore.</div>' : '') + '</div></div></div>'; });
+  h += '<div class="pz-col zk" style="width:' + cw + 'px"><div class="pz-ax"><span class="b">…</span><span class="n">Kasnije<small>od ' + dTxt(addD(t0, 7)) + '</small></span>' + (LT.length + ND.length ? '<span class="c">' + (LT.length + ND.length) + '</span>' : '') + '</div><div class="pz-sc" data-c="7"><div class="pz-l" data-dt="later">' + LT.map(x => pzCard(x, byB, true)).join('') + '</div><div class="pz-sub">Bez datuma<span>' + ND.length + '</span></div><div class="pz-l" data-dt="">' + ND.map(x => pzCard(x, byB)).join('') + '</div></div></div></div></div></div>';
+  /* desno: U tijeku – grupe */
+  if (utO) { const GO = zGrpO(), stv = o => o.F ? o.F.st.v : o.x.v, isP = o => stv(o) === 'predaja', isN = o => stv(o) === 'naplata';
+    const rF = F => ({ F, k: F.dn == null ? -1 : F.dn }), rX = x => ({ x, k: x.w ? Math.max(0, Math.round((dn0(t0) - dn0(x.w)) / 864e5)) : (() => { const it = RG() && RG().item(fPid(x.id)); return it ? fDays(it) : null; })() });
+    const rowH = o => { if (o.F) { const F = o.F, it = F.it, pv = pvF(F); return '<div class="pz-card zr" data-fz="' + esc(it.id) + '" data-dt="fz" data-key="200000"><i style="background:' + PVC[pv] + '"></i><div class="t"><b>' + esc(fNm(it)) + '</b><small>' + esc((F.wait ? (F.st.w || F.st.t) : F.st.t)) + ' · ' + esc(PVN[pv] || fzT(F)) + (it.nar ? ' · ' + esc(it.nar) : '') + '</small></div>' + zAgH(o.k < 0 ? null : o.k) + '<span class="cv">›</span></div>'; }
+      const x = o.x, p = x.b && byB[x.b], pv = pvX(x), on = zRowO === x.id && x.w, sub = [p ? p.name : (ZV[x.v] || ['', ''])[1], x.w && x.d && x.d > t0 ? 'provjera ' + dTxt(x.d) : ''].filter(Boolean).join(' · ');
+      return '<div class="pz-card zr' + (on ? ' on' : '') + '" data-id="' + esc(x.id) + '" data-dt="' + (x.d || '') + '" data-key="' + (x._k || 0) + '"><i style="background:' + PVC[pv] + '"></i><div class="t"><b>' + esc(x.t.replace(/^⏳\s*/, '')) + '</b><small>' + esc(sub) + '</small>' + (on ? zAnsH(x) : '') + '</div>' + zAgH(o.k) + '<span class="cv">' + (x.w ? (on ? '▾' : '›') : '›') + '</span></div>'; };
+    const byAge = A => A.sort((a, b) => (b.k == null ? -1 : b.k) - (a.k == null ? -1 : a.k));
+    const NRn = NR.filter(x => !x.d || x.d <= t0), NRl = NR.filter(x => x.d && x.d > t0), CKn = CK.filter(x => !x.d || x.d <= t0), CKl = CK.filter(x => x.d && x.d > t0);
+    const naR = NRn.map(rX).concat(FDn.map(rF)), utR = NRl.map(rX).concat(FA.map(rF)), allP = naR.concat(utR);
+    const G = [['nr', 'Na redu', byAge(naR.filter(o => !isP(o) && !isN(o))), 'fz'], ['zp', 'Za provjeru', byAge(CKn.map(rX).concat(FDw.map(rF))), 'ck'], ['ck', 'Čekam', byAge(CKl.map(rX).concat(FW.map(rF))), 'ck'], ['pd', 'Za predaju', byAge(allP.filter(isP)), 'fz'], ['np', 'Za naplatu', byAge(allP.filter(isN)), 'fz'], ['ut', 'U tijeku – bez roka', byAge(utR.filter(o => !isP(o) && !isN(o))), 'fz']];
+    const tot = G.reduce((a, g) => a + g[2].length, 0);
+    h += '<div class="pz-col pz-ut" style="width:' + lw + 'px"><div class="pz-ax"><span class="n">U tijeku</span><span class="c">' + tot + '</span><button type="button" class="utx" data-utc="1" title="Sakrij stupac">⟩</button></div><div class="pz-sc" data-c="ut">' +
+      G.map(([k, ti, R, dt]) => R.length ? '<div class="zg' + (GO[k] ? ' on' : '') + '"><button type="button" class="zg-h" data-zg="' + k + '"><i>' + (GO[k] ? '▾' : '▸') + '</i>' + ti + '<span>' + R.length + '</span></button>' + (GO[k] ? '<div class="pz-l" data-dt="' + dt + '">' + R.map(rowH).join('') + '</div>' : '') + '</div>' : '').join('') +
+      (tot ? '' : '<div class="pz-emp">Nema projekata u tijeku ni čekanja.</div>') + '<div class="pz-l zdrop" data-dt="ck"><span>Povuci ovamo – čekam</span></div></div></div>';
+  } else h += '<button type="button" class="pz-utc" data-utc="1" title="Prikaži U tijeku"><span>U tijeku</span><b>' + (CK.length + NR.length + FL.length) + '</b></button>';
+  h += '</div>';
+  if (dnN.length) h += '<div class="zb-ft"><button type="button" data-dn="1">Gotovo zadnjih 7 dana<b>' + dnN.length + '</b>' + (openDone.v ? ' ▾' : ' ▸') + '</button></div>';
+  if (openDone.v && dnN.length) h += '<div class="pz-dn">' + dnN.map(x => zRow(x, byB, 'done')).join('') + '</div>';
   v.innerHTML = h; const bd = v.querySelector('.pz-bd'); bd.scrollLeft = sx; v.querySelectorAll('.pz-sc').forEach(e => { if (sc[e.dataset.c]) e.scrollTop = sc[e.dataset.c]; });
-  const grid = () => { if (!M) return; const r = bd.getBoundingClientRect(), m = M.getBoundingClientRect(), c = cw / Math.max(6, Math.round(cw / 24)); M.style.setProperty('--pzc', c + 'px'); M.style.setProperty('--pzm', cw + 'px'); M.style.setProperty('--pzx', (r.left - m.left - (bd.scrollLeft % cw)) + 'px'); M.style.setProperty('--pzy', (r.top - m.top + 28) + 'px'); };
-  grid(); bd.addEventListener('scroll', grid, { passive: true });
   zQuickWire(v, t0);
   v.querySelectorAll('[data-fv]').forEach(b => b.onclick = () => { zFv = b.dataset.fv; try { localStorage.setItem('izmjera-zad-fv', zFv); } catch (e) { } render(); });
   v.querySelectorAll('[data-dn]').forEach(b => b.onclick = () => { openDone.v = !openDone.v; render(); });
   v.querySelectorAll('[data-utc]').forEach(b => b.onclick = () => { ls.set('izmjera-zad-ut', utO ? '0' : '1'); render(); });
-  v.querySelectorAll('[data-rt]').forEach(b => b.onclick = () => { ls.set('izmjera-zad-rt', b.dataset.rt); render(); });
-  v.querySelectorAll('[data-cek]').forEach(b => b.onclick = () => { ls.set('izmjera-zad-rt', 'ck'); ls.set('izmjera-zad-ut', '1'); render(); const c = v.querySelector('.pz-ut .pz-sc'); if (c) { c.scrollTop = 0; c.classList.add('fl'); setTimeout(() => c.classList.remove('fl'), 1200); } });
-  v.querySelectorAll('.pz-card').forEach(e => { if (e.dataset.fz || e.classList.contains('edn')) return; const id = e.dataset.id, x = () => getZ().find(q => q.id === id);
+  v.querySelectorAll('[data-zg]').forEach(b => b.onclick = () => { const o = zGrpO(); o[b.dataset.zg] = o[b.dataset.zg] ? 0 : 1; ls.set('izmjera-zad-grp', JSON.stringify(o)); render(); });
+  v.querySelectorAll('[data-cek]').forEach(b => b.onclick = () => { const o = zGrpO(); o.zp = 1; o.ck = 1; ls.set('izmjera-zad-grp', JSON.stringify(o)); ls.set('izmjera-zad-ut', '1'); render(); const c = v.querySelector('.pz-ut .pz-sc'); if (c) { c.scrollTop = 0; c.classList.add('fl'); setTimeout(() => c.classList.remove('fl'), 1200); } });
+  v.querySelectorAll('.pz-card.zr[data-id]').forEach(e => e.onclick = ev => { if (ev.target.closest('button')) return; const x = getZ().find(q => q.id === e.dataset.id); if (!x) return; if (x.w) { zRowO = zRowO === x.id ? '' : x.id; render(); return; } const iid = fPid(x.id); if (iid && RG() && RG().item(iid)) itEdit(iid); else zDialog(x); });
+  v.querySelectorAll('.pz-card').forEach(e => { if (e.dataset.fz || e.classList.contains('edn') || e.classList.contains('zr')) return; const id = e.dataset.id, x = () => getZ().find(q => q.id === id);
     if (e.dataset.ki != null) { e.querySelector('.ck').onclick = () => zStep(id, +e.dataset.ki); e.onclick = ev => { if (!ev.target.closest('button')) zDialog(x()); }; return; }
     e.querySelector('.ck').onclick = () => zTick(id);
     e.onclick = ev => { if (ev.target.closest('button')) return; const pr = ev.target.closest('.pr'); if (pr) { const p = regPs().find(z => pKey(z) === pr.dataset.b); if (p) { itEdit(p.id); return; } } zDialog(x()); };
@@ -1137,7 +1164,7 @@ function pzDrag(v) { if (v._pzd) return; v._pzd = 1; let st = null, D = null, sw
     const cs = [...z.querySelectorAll('.pz-card:not(.src)')]; let bf = null; for (const q of cs) { const r = q.getBoundingClientRect(); if (y < r.top + r.height / 2) { bf = q; break; } }
     v.querySelectorAll('.pz-emp').forEach(e => e.style.display = z.contains(e) ? 'none' : '');
     if (bf) { if (D.ph.nextElementSibling !== bf) z.insertBefore(D.ph, bf); } else if (D.ph.parentNode !== z || (D.ph.nextElementSibling && D.ph.nextElementSibling.classList.contains('pz-card'))) z.appendChild(D.ph);
-    const s = col.querySelector('.pz-sc'), r = s.getBoundingClientRect(); if (y > r.bottom - 40) s.scrollTop += 10; else if (y < r.top + 40) s.scrollTop -= 10; }
+    const s = col.querySelector('.pz-sc'); if (s) { const r = s.getBoundingClientRect(); if (y > r.bottom - 40) s.scrollTop += 10; else if (y < r.top + 40) s.scrollTop -= 10; } }
   function up() { clearTimeout(tmr); st = null; const d = D; D = null; if (!d) return; d.g.remove(); d.c.classList.remove('src'); document.body.classList.remove('zdragging'); setTimeout(() => sw = false, 400);
     const z = d.ph.parentNode, Z = getZ(), t0 = today(), last = addD(t0, 6);
     const sbl = (nd, ki) => dir => { let e = dir < 0 ? d.ph.previousElementSibling : d.ph.nextElementSibling; while (e) { if (e.classList.contains('pz-card') && !e.classList.contains('src') && e.dataset.dt === nd) return e; e = dir < 0 ? e.previousElementSibling : e.nextElementSibling; } return null; };
@@ -1415,6 +1442,91 @@ html body #homeSide #hkSoon button i{font-style:normal;color:#e2c08a!important;f
 .ip-w .it-d{margin:0}
 .ip-top{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:12px;align-items:start;margin-bottom:12px}.ip-3{display:grid;gap:12px;align-items:start}.ip-bt{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:12px;align-items:start;margin-top:12px}
 .ip-tj .fz-ed{margin:0;padding:10px;border:0}.ip-3 .ip-c{gap:12px}.ip-3 .ip-seg{width:auto;flex-wrap:wrap}.ip-3 .ip-seg .hd-b{white-space:normal;text-align:left}
+/* v3.53: nova ploča Zadataka – paneli, boje po vrsti posla, mirno */
+#home.hk-pz #homeMain{background:#eef0f2!important;background-image:none!important}
+html #home .pz.zb .pz-dim{display:none}
+html #home .pz.zb .zb-hd{display:flex;align-items:center;gap:14px;margin:0 0 12px;flex:none;min-width:0}
+html #home .pz.zb .zb-wk{flex:none;display:flex;align-items:baseline;gap:10px;white-space:nowrap}
+html #home .pz.zb .zb-wk b{font:700 21px Barlow,Arial;color:#23292f;letter-spacing:-.2px}
+html #home .pz.zb .zb-wk span{font:500 14px Barlow,Arial;color:#7a838c}
+html #home .pz.zb .zb-ch{flex:1;min-width:0;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 0}
+html #home .pz.zb .zb-ch button{flex:none;display:flex;align-items:center;gap:7px;border:1px solid #dde1e5;background:#fff;border-radius:999px;padding:5px 12px 5px 11px;font:600 13.5px Barlow,Arial;color:#23292f;white-space:nowrap;cursor:pointer}
+html #home .pz.zb .zb-ch button i{width:8px;height:8px;border-radius:50%;flex:none}
+html #home .pz.zb .zb-ch button span{color:#8a929b;font-weight:600;margin-left:1px}
+html #home .pz.zb .zb-ch button.on{background:#23292f;border-color:#23292f;color:#fff}html #home .pz.zb .zb-ch button.on span{color:#b9c0c6}
+html #home .pz.zb .pz-add{flex:none;width:min(320px,28%);margin:0;gap:0;position:relative}
+html #home .pz.zb .pz-add input{border:1px solid #dde1e5;border-radius:8px;background:#fff;padding:9px 46px 9px 12px;font:500 15px Barlow,Arial}
+html #home .pz.zb .pz-add input:focus{border-color:#9aa3ab}
+html #home .pz.zb .pz-add #hkNew{position:absolute;right:4px;top:4px;bottom:4px;width:34px;padding:0;border-radius:6px;background:#e2c08a;color:#23292f;font:700 18px Barlow,Arial}
+html #home .pz.zb .pz-add #hkGo{position:absolute;right:4px;top:4px;bottom:4px;padding:0 10px;border-radius:6px;font-size:14px}
+html #home .pz.zb .pz-wr{gap:10px}
+html #home .pz.zb .pz-cols{gap:8px}
+html #home .pz.zb .pz-col{border:1px solid #e1e4e7!important;border-radius:10px;background:#fff!important;overflow:hidden}
+html #home .pz.zb .pz-col:last-child{border-right:1px solid #e1e4e7!important}
+html #home .pz.zb .pz-col.we{background:#fafbfb!important}
+html #home .pz.zb .pz-col.td{border-color:#e2c08a!important;box-shadow:inset 0 3px 0 #e2c08a}
+html #home .pz.zb .pz-col.td+.pz-col{border-left:1px solid #e1e4e7!important}
+html #home .pz.zb .pz-ax{gap:10px;padding:13px 12px 11px;border-bottom:1px solid #eceef0!important;min-height:58px;box-sizing:border-box}
+html #home .pz.zb .pz-ax .b{width:30px;height:30px;border:1.5px solid #cfd4d8!important;background:#fff!important;font:700 14px Barlow,Arial;color:#23292f!important}
+html #home .pz.zb .pz-col.td .pz-ax .b{background:#e2c08a!important;border-color:#e2c08a!important}
+html #home .pz.zb .pz-ax .n{font:700 16px Barlow,Arial;color:#23292f!important}html #home .pz.zb .pz-ax .n small{font:500 12.5px Barlow,Arial;color:#7a838c;margin-top:2px}
+html #home .pz.zb .pz-ax .c{font:600 12px Barlow,Arial;color:#5f6870;background:#f1f3f4;border-radius:999px;padding:2px 8px;margin-left:auto}
+html #home .pz.zb .pz-col.we .pz-ax .n{color:#5f6870!important}
+html #home .pz.zb .pz-sc{padding:10px 10px 12px}
+html #home .pz.zb .zn{display:flex;flex-direction:column;align-items:center}
+html #home .pz.zb .zn-in{display:flex;flex-direction:column;align-items:center;gap:12px;padding:13px 0}
+html #home .pz.zb .zn-in .b{width:30px;height:30px;border-radius:50%;border:1.5px solid #cfd4d8;display:flex;align-items:center;justify-content:center;font:700 14px Barlow,Arial;color:#7a838c;background:#fff}
+html #home .pz.zb .zn-in .v{writing-mode:vertical-rl;transform:rotate(180deg);font:600 14px Barlow,Arial;color:#8a929b;letter-spacing:.3px}
+html #home .pz.zb .zn .pz-l{flex:1;width:100%;min-height:80px}
+/* kartice */
+html #home .pz.zb .pz-card{border:1px solid #e6e8eb!important;border-left:3px solid #c9ced3!important;border-radius:7px!important;background:#fff!important;padding:9px 10px 9px 36px!important;margin:0 0 8px!important;min-height:0;box-shadow:0 1px 2px rgba(35,41,47,.04)}
+html #home .pz.zb .pz-card[data-v=etazni]{border-left-color:#2f6fd0!important}html #home .pz.zb .pz-card[data-v=legalizacija]{border-left-color:#c4610e!important}html #home .pz.zb .pz-card[data-v=energetski]{border-left-color:#2f8f5b!important}html #home .pz.zb .pz-card[data-v=idejni]{border-left-color:#7a9a2e!important}html #home .pz.zb .pz-card[data-v=projekt]{border-left-color:#0d9488!important}html #home .pz.zb .pz-card[data-v=statika]{border-left-color:#69727b!important}html #home .pz.zb .pz-card[data-v=procjena]{border-left-color:#c8331f!important}html #home .pz.zb .pz-card[data-v=savjetovanje]{border-left-color:#0f7c8c!important}html #home .pz.zb .pz-card[data-v=nadzor]{border-left-color:#d9822b!important}html #home .pz.zb .pz-card[data-v=tlocrt]{border-left-color:#4b5d70!important}html #home .pz.zb .pz-card[data-v=troskovnik]{border-left-color:#c2577f!important}
+html #home .pz.zb .pz-card .ck{left:10px!important;top:10px!important;width:17px;height:17px;border:1.5px solid #9aa3ab!important;border-radius:4px}
+html #home .pz.zb .pz-card b{font:600 14.5px Barlow,Arial;color:#1f2328;line-height:1.28}
+html #home .pz.zb .pz-card .m{margin-top:3px;font:500 12.5px Barlow,Arial;color:#6b747d;gap:2px 8px}
+html #home .pz.zb .pz-card .m .h{color:#23292f!important;font-weight:700}
+html #home .pz.zb .pz-card .m .d{color:#6b747d}html #home .pz.zb .pz-card.od .m .d{color:#b42318!important;font-weight:600}
+html #home .pz.zb .pz-card .m .pr{color:#4b545c!important;font-weight:500;text-decoration-color:#d5d9dd}
+html #home .pz.zb .pz-card .m .wt,html #home .pz.zb .pz-card .m .hk-vp{background:transparent!important;border:0!important;color:#6b747d!important;padding:0!important;font:500 12.5px Barlow,Arial!important}
+html #home .pz.zb .pz-card .m .fzc{display:none}html #home .pz.zb .pz-card .m .hk-vp{display:none!important}html #home .pz.zb .pz-card.a1{padding-right:40px!important}html #home .pz.zb .pz-card.a2{padding-right:76px!important}html #home .pz.zb .pz-card.a3{padding-right:112px!important}html #home .pz.zb .pz-card .ac{top:6px;right:4px}
+html #home .pz.zb .pz-card .izgo{background:none!important;color:#23292f!important;border:0!important;text-align:left;padding:5px 0 0!important;width:auto!important;font:700 13.5px Barlow,Arial!important;text-decoration:underline;text-underline-offset:3px;text-decoration-color:#c9ced3}
+html #home .pz.zb .z-ans{gap:4px 12px;margin:6px 0 0}html #home .pz.zb .z-ans button,html #home .pz.zb .z-ans button.g,html #home .pz.zb .z-ans button.e{border:0!important;background:none!important;color:#23292f!important;padding:2px 0!important;flex:none!important;font:700 13px Barlow,Arial!important;text-decoration:underline;text-underline-offset:3px;text-decoration-color:#c9ced3}
+html #home .pz.zb .pz-card .ac button{border:0!important;background:transparent!important;color:#9aa3ab!important}
+html.iz-pc #home .pz.zb .pz-card .ac{visibility:hidden}html.iz-pc #home .pz.zb .pz-card:hover .ac{visibility:visible}
+html.iz-pc #home .pz.zb .pz-card:hover{box-shadow:0 2px 8px rgba(35,41,47,.08)}
+html #home .pz.zb .pz-card.edn{border-left-color:#d9822b!important;padding:9px 10px!important;background:#fff!important}html #home .pz.zb .pz-card.edn b{font-size:14px}
+html #home .pz.zb .pz-card .ednp i{border-color:#9aa3ab!important}html #home .pz.zb .ednp.ok i{background:#69727b!important;border-color:#69727b!important}
+html #home .pz.zb .pz-od{display:flex;align-items:center;gap:6px;color:#b42318;font:700 12.5px Barlow,Arial;margin:0 0 6px}html #home .pz.zb .pz-od span{background:#fdecea;border-radius:999px;padding:0 7px}
+html #home .pz.zb .pz-l.od{border-bottom:1px dashed #eec5bf;margin-bottom:10px;padding-bottom:2px}
+html #home .pz.zb .pz-sub{border-top:1px solid #eceef0!important;color:#5f6870!important;font:700 12.5px Barlow,Arial;margin:12px 0 8px;padding-top:10px;gap:6px}html #home .pz.zb .pz-sub span{color:#8a929b}
+html #home .pz.zb .pz-emp{border:1px dashed #d5d9dd!important;border-radius:8px;color:#8a929b!important;font:500 13px Barlow,Arial;padding:18px 10px}
+html #home .pz.zb .pz-sat{display:flex;width:100%;align-items:center;justify-content:space-between;border:1px dashed #b9c0c6;background:#fff;border-radius:7px;padding:9px 12px;margin:0 0 8px;font:700 14px Barlow,Arial;color:#23292f;cursor:pointer}html #home .pz.zb .pz-sat b{font:700 12px Barlow,Arial;background:#f1f3f4;border-radius:999px;padding:1px 8px}
+/* desno: U tijeku */
+html #home .pz.zb .pz-ut{border:1px solid #e1e4e7!important;border-radius:10px;background:#fff!important;margin-top:0!important}
+html #home .pz.zb .pz-ut .pz-ax{border-bottom:1px solid #eceef0!important}html #home .pz.zb .pz-ut .pz-ax .n{font:700 17px Barlow,Arial}
+html #home .pz.zb .pz-ut .utx{margin-left:8px;border:1px solid #dde1e5!important;background:#fff;border-radius:6px;padding:2px 9px;font:700 14px Barlow,Arial;color:#5f6870}
+html #home .pz.zb .pz-ut .pz-sc{padding:4px 0 10px}
+html #home .pz.zb .zg{border-top:1px solid #eceef0}html #home .pz.zb .zg:first-child{border-top:0}
+html #home .pz.zb .zg-h{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;padding:11px 14px 9px;font:700 14.5px Barlow,Arial;color:#23292f;text-align:left;cursor:pointer}
+html #home .pz.zb .zg-h i{font-style:normal;color:#9aa3ab;width:10px;font-size:11px}html #home .pz.zb .zg-h span{margin-left:auto;font:600 12px Barlow,Arial;color:#5f6870;background:#f1f3f4;border-radius:999px;padding:1px 8px}
+html #home .pz.zb .zg .pz-l{min-height:0;padding:0 0 6px}
+html #home .pz.zb .pz-card.zr{display:flex;align-items:center;gap:10px;border:0!important;border-radius:7px!important;margin:0 6px 1px!important;padding:7px 8px 7px 10px!important;box-shadow:none;background:transparent!important;cursor:pointer}
+html #home .pz.zb .pz-card.zr:hover,html #home .pz.zb .pz-card.zr.on{background:#f4f5f6!important}
+html #home .pz.zb .zr>i{width:8px;height:8px;border-radius:50%;flex:none;align-self:flex-start;margin-top:7px}
+html #home .pz.zb .zr .t{flex:1;min-width:0}
+html #home .pz.zb .zr .t b{font:600 14px Barlow,Arial;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html #home .pz.zb .zr .t small{display:block;font:500 12.5px Barlow,Arial;color:#6b747d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+html #home .pz.zb .zr.on .t b,html #home .pz.zb .zr.on .t small{white-space:normal}
+html #home .pz.zb .zr .ag{flex:none;font:700 12px Barlow,Arial;border-radius:5px;padding:2px 7px}
+html #home .pz.zb .ag.r{background:#fdecea;color:#b42318}html #home .pz.zb .ag.o{background:#fbf1dc;color:#8a5a00}html #home .pz.zb .ag.g{background:#e8f3ec;color:#2f7d4f}
+html #home .pz.zb .zr .cv{flex:none;color:#b4bbc1;font-size:17px;width:10px;text-align:center}
+html #home .pz.zb .zdrop{display:none;margin:8px 10px 0;border:1.5px dashed #b9c0c6;border-radius:8px;min-height:54px;align-items:center;justify-content:center;font:600 13px Barlow,Arial;color:#7a838c}
+body.zdragging #home .pz.zb .zdrop{display:flex}
+html #home .pz.zb .pz-utc{margin-top:0;border:1px solid #e1e4e7;border-radius:10px;background:#fff;color:#23292f;width:44px}html #home .pz.zb .pz-utc b{background:#23292f;color:#fff}
+html #home .pz.zb .zb-ft{display:flex;justify-content:flex-end;margin-top:8px;flex:none}html #home .pz.zb .zb-ft button{border:0;background:none;font:600 13px Barlow,Arial;color:#6b747d;display:flex;gap:6px;align-items:center;cursor:pointer}html #home .pz.zb .zb-ft b{color:#23292f}
+html #home .pz.zb .pz-ph{border:1.5px dashed #9aa3ab;border-radius:7px}
+html .pz-ghost{border-radius:7px!important}
+html #home .pz.zb .pz-sc.fl{animation:pzfl 1.2s}@keyframes pzfl{0%,40%{background:#f4f5f6}100%{background:transparent}}
 /* v3.49: mirnije – kartica projekta sivo (računalo), Zadaci kao popis bez kartica (računalo i tablet; na računalu gumbi kad prijeđeš mišem) */
 html:root body .ip-w :is(.ip-ar .hd-ar i){background:#383f46!important;color:#a3abb3!important}
 html:root body .ip-w .ip-ar .hd-ar i.d{background:#30373d!important;color:#d5d9dc!important}
@@ -1444,45 +1556,6 @@ html:root body .ip-w .tj-ft button{border:1px solid #e2e5e8!important;color:#4b5
 html:root body .ip-w .tj-ft button.e{color:#4b545c!important}
 html:root body .ip-w .tj-h .tj-st .fzc{background:#69727b!important}
 html:root body .ip-w .ip-box .h{font-weight:700!important;color:#23292f}
-html #home .pz .pz-col,html #home .pz .pz-col.td,html #home .pz .pz-col.td+.pz-col,html #home .pz .pz-ut{background:transparent!important;border-left:1.5px solid #dfe2e5!important}
-html #home .pz .pz-col.we{background:repeating-linear-gradient(135deg,rgba(35,41,47,.03) 0 2px,transparent 2px 11px)!important}
-html #home .pz .pz-ax,html #home .pz .pz-col.td .pz-ax,html #home .pz .pz-ut .pz-ax{border-bottom:1.5px solid #dfe2e5!important}
-html #home .pz .pz-ax .b{border:1.5px solid #c9ced3!important;background:#fff!important;color:#23292f!important}
-html #home .pz .pz-col.td .pz-ax .b{background:#23292f!important;border-color:#23292f!important;color:#fff!important}
-html #home .pz .pz-ut .pz-ax .b{background:#fff!important;border-color:#c9ced3!important;color:#23292f!important}
-html #home .pz .pz-ut .pz-ax .n{color:#23292f!important}
-html #home .pz .pz-card,html #home .pz .pz-card.fz,html #home .pz .pz-card.fz.nud,html #home .pz .pz-card.edn,html #home .pz .pz-card.od{border:1px solid #e2e5e8!important;border-left-width:1px!important;background:#fff!important;border-radius:6px!important;padding-left:42px!important}
-html #home .pz .pz-card .ck{border-color:#9aa3ab!important;left:10px!important}
-html #home .pz .pz-card.edn{padding-left:12px!important}
-html #home .pz .pz-card .izgo{background:#fff!important;color:#23292f!important;border:1px solid #c9ced3!important;font:700 14px Barlow,Arial!important}
-html #home .pz .z-ans button,html #home .pz .z-ans button.g,html #home .pz .z-ans button.e{background:#fff!important;color:#23292f!important;border:1px solid #c9ced3!important;font-weight:600!important}
-html #home .pz .pz-card .m .wt,html #home .pz .pz-card .m .hk-vp{background:transparent!important;border:0!important;color:#69727b!important;padding:0!important;font:600 12.5px Barlow,Arial!important}
-html #home .pz .pz-card .m .pr,html #home .pz .pz-card .m .h,html #home .pz .pz-card .m a,html #home .pz .pz-kon{color:#4b545c!important}
-html #home .pz .pz-card .m .fzd.r,html #home .pz .pz-card.od .m .d{color:#b42318!important;font-weight:600!important}
-html #home .pz .fzc{background:#e9ebed!important;color:#4b545c!important}
-html #home .pz .pz-l.od{border-bottom:1px solid #e5e7ea!important}
-html #home .pz .pz-od{color:#b42318!important;font-weight:600!important}
-html #home .pz .pz-sub,html #home .pz .pz-sub.fzs{color:#69727b!important;border-top:1px solid #e5e7ea!important}
-html #home .pz .pz-emp{border:1px dashed #c9ced3!important;color:#69727b!important}
-html #home .pz .pz-card .ac button{border:1px solid #e2e5e8!important;color:#69727b!important}
-html #home .pz .ednp.ok i{background:#69727b!important}
-html #home .pz .pz-card .eds,html #home .pz .isto{color:#69727b!important}
-html #home .pz .pz-sc{padding:6px 12px!important}
-html #home .pz .pz-card,html #home .pz .pz-card.fz,html #home .pz .pz-card.fz.nud,html #home .pz .pz-card.edn,html #home .pz .pz-card.od{border:0!important;border-bottom:1px solid #eceef0!important;border-radius:0!important;background:transparent!important;margin:0!important;padding-top:10px!important;padding-bottom:10px!important}
-html.iz-pc #home .pz .pz-card .ac{visibility:hidden}html.iz-pc #home .pz .pz-card:hover .ac{visibility:visible}html:not(.iz-pc) #home .pz .pz-card .ac button{border:0!important;background:transparent!important;color:#9aa3ab!important}
-html.iz-pc #home .pz .pz-card:hover{background:#f7f8f9!important}
-html #home .pz .pz-card .izgo{border:0!important;background:none!important;text-align:left!important;padding:4px 0 0!important;text-decoration:underline;text-underline-offset:3px;width:auto!important}
-html #home .pz .z-ans{gap:4px 12px!important}html #home .pz .z-ans button,html #home .pz .z-ans button.g,html #home .pz .z-ans button.e{border:0!important;background:none!important;padding:2px 0!important;flex:none!important;text-decoration:underline;text-underline-offset:3px;font-size:13.5px!important}
-html #home .pz .pz-col{background:#fff!important}
-html #home .pz .pz-sub{margin:14px 0 2px!important}
-html #home .pz .pz-ut .pz-ax .b{display:none!important}
-html #home .pz .pz-card .m [data-u],html #home .pz .pz-card .m button{color:#4b545c!important}
-html #home .pz .pz-card .ednp i{border-color:#9aa3ab!important}
-html #home .pz .pz-card button[data-u]{color:#4b545c!important}html #home .pz .pz-col.td,html #home .pz .pz-col.td+.pz-col:not(.we),html #home .pz .pz-ut{background:#fff!important}
-html #home .pz .pz-tb{gap:4px;padding-right:4px}html #home .pz .pz-tb button[data-rt]{border:0;background:none;font:700 17px Barlow,Arial;color:#9aa3ab;padding:6px 4px 5px;border-bottom:2.5px solid transparent;border-radius:0;display:flex;align-items:baseline;gap:5px;cursor:pointer}html #home .pz .pz-tb button[data-rt].on{color:#23292f;border-bottom-color:#23292f}html #home .pz .pz-tb button[data-rt] b{font:600 13px Barlow,Arial;color:#69727b}html #home .pz .pz-tb .utx{margin-left:auto}
-html #home .pz .pz-sat{display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;border:1.5px dashed #b4bbc1;background:#fff;border-radius:6px;padding:10px 12px;margin:0 0 8px;font:700 15px Barlow,Arial;color:#23292f;cursor:pointer;text-align:left}html #home .pz .pz-sat b{font:700 13px Barlow,Arial;border:1.5px solid #c9ced3;border-radius:999px;padding:0 8px}
-html #home .pz .pz-sub.zp{margin-top:2px!important;color:#23292f!important}html #home .pz .pz-sc.fl{animation:pzfl 1.2s}@keyframes pzfl{0%,40%{background:#f4f5f6}100%{background:transparent}}
-html .pz-ghost{border:1px solid #c9ced3!important;border-left-width:1px!important;background:#fff!important;border-radius:6px!important}
 html body #appTop #hkProj{height:32px;display:inline-flex;align-items:center;gap:6px;margin-left:10px;padding:0 12px;border:1.5px solid #e2c08a!important;border-radius:6px!important;background:rgba(226,192,138,.14)!important;color:#f1e3c6!important;font:700 14.5px "Barlow Semi Condensed",Barlow,Arial!important;white-space:nowrap;max-width:min(440px,42vw);overflow:hidden;text-overflow:ellipsis;box-shadow:none!important}
 html body #appTop #hkProj em{font-style:normal;color:#e2c08a}html body.sun #appTop #hkProj{color:#5c4718!important;background:#fbf6ec!important}
 .hd-day{font:700 19px "Barlow Semi Condensed",Barlow,Arial;color:#23292f;margin:2px 2px 0}
