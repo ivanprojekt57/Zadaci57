@@ -374,7 +374,23 @@ body:not(.desk) main{padding-bottom:calc(150px + env(safe-area-inset-bottom))!im
 .nx1{display:flex;align-items:baseline;gap:6px;font:600 14px Barlow,Arial;color:#69727b;padding:2px 2px 10px;white-space:nowrap;overflow:hidden;cursor:pointer}.nx1 b{font:800 17px Barlow,Arial;color:#23292f}.nx1 span{overflow:hidden;text-overflow:ellipsis;color:#23292f}
 html body main .z.nxt .tm{color:#8a6a2e!important;font-weight:800}.nxb{display:inline-block;background:#e2c08a;color:#23292f;font:700 12px Barlow,Arial;padding:1px 6px;border-radius:4px;margin-left:6px;vertical-align:2px;white-space:nowrap}
 </style>
-</head><body>
+<style>/* v33: mirnije – popis bez kartica, bez ikonica u boji (kao Izmjera 57) */
+html:root body{background-image:none!important;background-color:#fff!important}
+html:root body main .z:after{border:0!important;border-bottom:1px solid #e6e8eb!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}
+html:root body main .z.drag:after,html:root body main .z.swp:after{background:#fff!important;box-shadow:0 8px 20px rgba(35,41,47,.18)!important}
+html:root body main .z .tm{color:#4b545c!important}html:root body main .z.od .tm{color:#b42318!important}
+html:root body main .z .ck{border-color:#9aa3ab!important}
+html:root body main .z .ac a,html:root body main .z .ac button{border:0!important;background:transparent!important;color:#9aa3ab!important}
+html:root body .tx .vp,html:root body .tx .wt,html:root body .bcard .vp,html:root body .bcard .wt{background:transparent!important;border:0!important;color:#69727b!important;padding:0!important;font-weight:600!important}
+html:root body .tx .pr,html:root body .bcard .pr,html:root body main .z .tx a,html:root body main .z .kline{color:#4b545c!important}
+html:root body .xask button,html:root body .xask button.g,html:root body .xask button.e,html:root body .xask button.w,html:root body .xans button,html:root body .xans button.g{background:#fff!important;color:#23292f!important;border:1px solid #c9ced3!important}
+html:root body .gh.dy .b{background:#fff!important;border:1.5px solid #c9ced3!important;color:#23292f!important}
+html:root body .gh.dy.td .b{background:#23292f!important;border-color:#23292f!important;color:#fff!important}html:root body .gh.dy.td .n{color:#23292f!important}
+html:root body .gh.dy.red .b{background:#fff!important;border-color:#b42318!important;color:#b42318!important}
+html:root body .fzc{background:#e9ebed!important;color:#4b545c!important}
+html:root body #tabs b{background:rgba(35,41,47,.14)!important;color:inherit!important}html:root body #tabs b.r{background:#b42318!important;color:#fff!important}
+html:root body .bcard,html:root body .bcard[data-v],html:root body .bcard.fz,html:root body .bcard.fz.nud{border:1px solid #e2e5e8!important;background:#fff!important;border-radius:6px!important}
+</style></head><body>
 <div class="hd"><div class="r1"><span class="lg"></span><div style="flex:1"><b>Zadaci</b><span class="off" id="off" onclick="netInfo()">bez veze</span><small id="dt"></small></div><button id="cmpB" onclick="cmpT()" title="Zbijeni prikaz">☰</button><button id="rfB" onclick="load()" title="Osvježi">⟳</button></div><div class="tabs" id="tabs"></div></div>
 <main>
  <div class="addw" id="addw"><div class="add" id="addb"><input id="q" placeholder="Npr. sutra 9:30 sastanak Perić" enterkeyhint="done" autocomplete="off"><button onclick="quick()">＋</button><button class="nu" onclick="noviUpit()" title="Novi upit – novi posao u registar">📁 Upit</button></div><div class="prev" id="qp"></div></div>
@@ -796,6 +812,11 @@ function row(x, P, g, cls, dz) { const p = x.b && P[x.b], ac = [];
 
 const mapU = a => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(a);
 const wDays = x => { const n = Math.max(0, Math.round((new Date(today() + 'T12:00:00') - new Date(x.w + 'T12:00:00')) / 864e5)); return n === 1 ? '1 dan' : n + ' dana'; };
+/* v33: bez ikonica u boji u popisu i karticama gore – tekst ostaje, samo emoji van (kao Izmjera 57) */
+const EMJ = /(?:[\u{1F300}-\u{1FAFF}]|[\u{2600}-\u{26FF}]|[⌚⌛⏩-⏳⏸-⏺]|✅|⭐)️?\s?/gu, CALM = '#tabs,#list,#addb';
+function calm(root) { if (!root) return; const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), L = []; while (tw.nextNode()) L.push(tw.currentNode);
+  L.forEach(n => { const p = n.parentElement, s0 = n.nodeValue; if (!p || p.closest('textarea,input,[contenteditable]')) return; let s = s0.replace(EMJ, ''); if (s === s0) return; if (!s.trim() && p.matches('a,button')) s = /^tel:/.test(p.getAttribute('href') || '') ? 'Nazovi' : ''; n.nodeValue = s; }); }
+new MutationObserver(R => { const S2 = new Set(); R.forEach(r => { const t = r.target.nodeType === 1 ? r.target : r.target.parentElement, c = t && t.closest(CALM); if (c) S2.add(c); r.addedNodes.forEach(n => { if (n.nodeType !== 1) return; if (n.matches(CALM)) S2.add(n); else n.querySelectorAll(CALM).forEach(q => S2.add(q)); }); }); S2.forEach(calm); }).observe(document.documentElement, { childList: true, subtree: true });
 let NXT = ''; /* v-mob: sljedeći zadatak (označen u popisu na mobitelu) */
 function render() { NXT = ''; mode(); const desk = document.body.classList.contains('desk'); document.getElementById('dt').textContent = 'tjedan ' + isoW(today()) + ' · ' + new Date().toLocaleDateString('hr', { weekday: 'long', day: 'numeric', month: 'long' });
   const t0 = today(), op = (S.tasks || []).filter(x => !x.done), nw = op.filter(x => x.w).length, wd = op.filter(x => x.w && x.d && x.d <= t0).length, od = op.filter(x => x.d && x.d < t0 && !x.w).length;
