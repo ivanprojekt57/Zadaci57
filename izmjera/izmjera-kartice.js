@@ -693,11 +693,11 @@ function newProj() { const old = $('npOv'); if (old) old.remove(); const ov = do
       const g2 = k => { const e = ov.querySelector('[data-k=' + k + ']'); return e ? (e.value || '').trim() : ''; }, leg = st.v.includes('legalizacija');
       ov.remove(); startIzm(null, { name: [inv, opis].filter(Boolean).join(' – '), inv, adr, vrsta: st.v, floors: st.fl, kc: leg ? g2('kc') : '', ko: leg ? g2('ko') : '', td: leg ? g2('td') : '', gradjevina: leg ? opis : '' }); } }); }
 /* v2.39: PROJEKT IZ TABLICE – pregled i uređivanje (sprema se u tablicu), izmjera, zadaci, mapa */
-/* v3.49: na računalu bez ikonica u boji – kartice gore, Zadaci, kartica projekta (tekst ostaje, samo emoji van) */
-const EMJ = /(?:[\u{1F300}-\u{1FAFF}]|[\u{2600}-\u{26FF}]|[\u231A\u231B\u23E9-\u23F3\u23F8-\u23FA]|\u2705|\u2B50)\uFE0F?\s?/gu, CALM = '#hkTabs,#home .pz,.ip-w';
+/* v3.49: bez ikonica u boji – kartice gore i Zadaci (tablet i računalo), kartica projekta (računalo); tekst ostaje, samo emoji van */
+const EMJ = /(?:[\u{1F300}-\u{1FAFF}]|[\u{2600}-\u{26FF}]|[\u231A\u231B\u23E9-\u23F3\u23F8-\u23FA]|\u2705|\u2B50)\uFE0F?\s?/gu, CALM = window.AndroidApp ? '#hkTabs,#home .pz' : '#hkTabs,#home .pz,.ip-w';
 function calm(root) { if (!root) return; const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), L = []; while (tw.nextNode()) L.push(tw.currentNode);
   L.forEach(n => { const p = n.parentElement, s0 = n.nodeValue; if (!p || p.closest('textarea,[contenteditable]')) return; let s = s0.replace(EMJ, ''); if (/^✓\s/.test(s) && p.closest('.ip-box .h')) s = s.replace(/^✓\s/, ''); if (s === s0) return; if (!s.trim() && p.matches('button')) s = /^tel:/.test(p.dataset.u || '') ? 'Nazovi' : ''; n.nodeValue = s; }); }
-if (!window.AndroidApp) new MutationObserver(R => { const S = new Set(); R.forEach(r => { const t = r.target.nodeType === 1 ? r.target : r.target.parentElement, c = t && t.closest(CALM); if (c) S.add(c); r.addedNodes.forEach(n => { if (n.nodeType !== 1) return; if (n.matches(CALM)) S.add(n); else n.querySelectorAll(CALM).forEach(q => S.add(q)); }); }); S.forEach(calm); }).observe(document.documentElement, { childList: true, subtree: true });
+new MutationObserver(R => { const S = new Set(); R.forEach(r => { const t = r.target.nodeType === 1 ? r.target : r.target.parentElement, c = t && t.closest(CALM); if (c) S.add(c); r.addedNodes.forEach(n => { if (n.nodeType !== 1) return; if (n.matches(CALM)) S.add(n); else n.querySelectorAll(CALM).forEach(q => S.add(q)); }); }); S.forEach(calm); }).observe(document.documentElement, { childList: true, subtree: true });
 /* v3.49: na računalu (širok prozor) – Za zahtjev, Zadaci i Tijek svaki u svom stupcu */
 const ipW = () => !window.AndroidApp && window.innerWidth >= 1200;
 function itEdit(id) { const R = RG(); if (!R) return; danCss(); let it0 = id ? R.item(id) : null; if (id && !it0) return; const x = Object.assign({ id: R.newId(), inv: '', opis: '', nar: '', ntel: '', nmail: '', ul: '', vrsta: [], status: id ? '' : 'Treba ponuda', fod: id ? '' : today(), cek: '', prov: '', adresa: '', kc: '', ko: '', tel: '', mail: '', sastanak: '', sent: '', iznos: '', rok: '', placeno: false, napomena: '' }, it0 || {}); x.vrsta = (x.vrsta || []).slice(); x.status = fN(x.status); const isNew = !it0;
@@ -1395,7 +1395,7 @@ html body #homeSide #hkSoon button i{font-style:normal;color:#e2c08a!important;f
 .ip-w .it-d{margin:0}
 .ip-top{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:12px;align-items:start;margin-bottom:12px}.ip-3{display:grid;gap:12px;align-items:start}.ip-bt{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:12px;align-items:start;margin-top:12px}
 .ip-tj .fz-ed{margin:0;padding:10px;border:0}.ip-3 .ip-c{gap:12px}.ip-3 .ip-seg{width:auto;flex-wrap:wrap}.ip-3 .ip-seg .hd-b{white-space:normal;text-align:left}
-/* v3.49: računalo – mirnije: kartica projekta sivo, Zadaci kao popis bez kartica (gumbi kad prijeđeš mišem) */
+/* v3.49: mirnije – kartica projekta sivo (računalo), Zadaci kao popis bez kartica (računalo i tablet; na računalu gumbi kad prijeđeš mišem) */
 html.iz-pc body .ip-w :is(.ip-ar .hd-ar i){background:#383f46!important;color:#a3abb3!important}
 html.iz-pc body .ip-w .ip-ar .hd-ar i.d{background:#30373d!important;color:#d5d9dc!important}
 html.iz-pc body .ip-w .ip-ar .hd-ar i.on{background:#f1f2f0!important;color:#23292f!important}
@@ -1424,42 +1424,42 @@ html.iz-pc body .ip-w .tj-ft button{border:1px solid #e2e5e8!important;color:#4b
 html.iz-pc body .ip-w .tj-ft button.e{color:#4b545c!important}
 html.iz-pc body .ip-w .tj-h .tj-st .fzc{background:#69727b!important}
 html.iz-pc body .ip-w .ip-box .h{font-weight:700!important;color:#23292f}
-html.iz-pc #home .pz .pz-col,html.iz-pc #home .pz .pz-col.td,html.iz-pc #home .pz .pz-col.td+.pz-col,html.iz-pc #home .pz .pz-ut{background:transparent!important;border-left:1.5px solid #dfe2e5!important}
-html.iz-pc #home .pz .pz-col.we{background:repeating-linear-gradient(135deg,rgba(35,41,47,.03) 0 2px,transparent 2px 11px)!important}
-html.iz-pc #home .pz .pz-ax,html.iz-pc #home .pz .pz-col.td .pz-ax,html.iz-pc #home .pz .pz-ut .pz-ax{border-bottom:1.5px solid #dfe2e5!important}
-html.iz-pc #home .pz .pz-ax .b{border:1.5px solid #c9ced3!important;background:#fff!important;color:#23292f!important}
-html.iz-pc #home .pz .pz-col.td .pz-ax .b{background:#23292f!important;border-color:#23292f!important;color:#fff!important}
-html.iz-pc #home .pz .pz-ut .pz-ax .b{background:#fff!important;border-color:#c9ced3!important;color:#23292f!important}
-html.iz-pc #home .pz .pz-ut .pz-ax .n{color:#23292f!important}
-html.iz-pc #home .pz .pz-card,html.iz-pc #home .pz .pz-card.fz,html.iz-pc #home .pz .pz-card.fz.nud,html.iz-pc #home .pz .pz-card.edn,html.iz-pc #home .pz .pz-card.od{border:1px solid #e2e5e8!important;border-left-width:1px!important;background:#fff!important;border-radius:6px!important;padding-left:42px!important}
-html.iz-pc #home .pz .pz-card .ck{border-color:#9aa3ab!important;left:10px!important}
-html.iz-pc #home .pz .pz-card.edn{padding-left:12px!important}
-html.iz-pc #home .pz .pz-card .izgo{background:#fff!important;color:#23292f!important;border:1px solid #c9ced3!important;font:700 14px Barlow,Arial!important}
-html.iz-pc #home .pz .z-ans button,html.iz-pc #home .pz .z-ans button.g,html.iz-pc #home .pz .z-ans button.e{background:#fff!important;color:#23292f!important;border:1px solid #c9ced3!important;font-weight:600!important}
-html.iz-pc #home .pz .pz-card .m .wt,html.iz-pc #home .pz .pz-card .m .hk-vp{background:transparent!important;border:0!important;color:#69727b!important;padding:0!important;font:600 12.5px Barlow,Arial!important}
-html.iz-pc #home .pz .pz-card .m .pr,html.iz-pc #home .pz .pz-card .m .h,html.iz-pc #home .pz .pz-card .m a,html.iz-pc #home .pz .pz-kon{color:#4b545c!important}
-html.iz-pc #home .pz .pz-card .m .fzd.r,html.iz-pc #home .pz .pz-card.od .m .d{color:#b42318!important;font-weight:600!important}
-html.iz-pc #home .pz .fzc{background:#e9ebed!important;color:#4b545c!important}
-html.iz-pc #home .pz .pz-l.od{border-bottom:1px solid #e5e7ea!important}
-html.iz-pc #home .pz .pz-od{color:#b42318!important;font-weight:600!important}
-html.iz-pc #home .pz .pz-sub,html.iz-pc #home .pz .pz-sub.fzs{color:#69727b!important;border-top:1px solid #e5e7ea!important}
-html.iz-pc #home .pz .pz-emp{border:1px dashed #c9ced3!important;color:#69727b!important}
-html.iz-pc #home .pz .pz-card .ac button{border:1px solid #e2e5e8!important;color:#69727b!important}
-html.iz-pc #home .pz .ednp.ok i{background:#69727b!important}
-html.iz-pc #home .pz .pz-card .eds,html.iz-pc #home .pz .isto{color:#69727b!important}
-html.iz-pc #home .pz .pz-sc{padding:6px 12px!important}
-html.iz-pc #home .pz .pz-card,html.iz-pc #home .pz .pz-card.fz,html.iz-pc #home .pz .pz-card.fz.nud,html.iz-pc #home .pz .pz-card.edn,html.iz-pc #home .pz .pz-card.od{border:0!important;border-bottom:1px solid #eceef0!important;border-radius:0!important;background:transparent!important;margin:0!important;padding-top:10px!important;padding-bottom:10px!important}
-html.iz-pc #home .pz .pz-card .ac{visibility:hidden}html.iz-pc #home .pz .pz-card:hover .ac{visibility:visible}
+html #home .pz .pz-col,html #home .pz .pz-col.td,html #home .pz .pz-col.td+.pz-col,html #home .pz .pz-ut{background:transparent!important;border-left:1.5px solid #dfe2e5!important}
+html #home .pz .pz-col.we{background:repeating-linear-gradient(135deg,rgba(35,41,47,.03) 0 2px,transparent 2px 11px)!important}
+html #home .pz .pz-ax,html #home .pz .pz-col.td .pz-ax,html #home .pz .pz-ut .pz-ax{border-bottom:1.5px solid #dfe2e5!important}
+html #home .pz .pz-ax .b{border:1.5px solid #c9ced3!important;background:#fff!important;color:#23292f!important}
+html #home .pz .pz-col.td .pz-ax .b{background:#23292f!important;border-color:#23292f!important;color:#fff!important}
+html #home .pz .pz-ut .pz-ax .b{background:#fff!important;border-color:#c9ced3!important;color:#23292f!important}
+html #home .pz .pz-ut .pz-ax .n{color:#23292f!important}
+html #home .pz .pz-card,html #home .pz .pz-card.fz,html #home .pz .pz-card.fz.nud,html #home .pz .pz-card.edn,html #home .pz .pz-card.od{border:1px solid #e2e5e8!important;border-left-width:1px!important;background:#fff!important;border-radius:6px!important;padding-left:42px!important}
+html #home .pz .pz-card .ck{border-color:#9aa3ab!important;left:10px!important}
+html #home .pz .pz-card.edn{padding-left:12px!important}
+html #home .pz .pz-card .izgo{background:#fff!important;color:#23292f!important;border:1px solid #c9ced3!important;font:700 14px Barlow,Arial!important}
+html #home .pz .z-ans button,html #home .pz .z-ans button.g,html #home .pz .z-ans button.e{background:#fff!important;color:#23292f!important;border:1px solid #c9ced3!important;font-weight:600!important}
+html #home .pz .pz-card .m .wt,html #home .pz .pz-card .m .hk-vp{background:transparent!important;border:0!important;color:#69727b!important;padding:0!important;font:600 12.5px Barlow,Arial!important}
+html #home .pz .pz-card .m .pr,html #home .pz .pz-card .m .h,html #home .pz .pz-card .m a,html #home .pz .pz-kon{color:#4b545c!important}
+html #home .pz .pz-card .m .fzd.r,html #home .pz .pz-card.od .m .d{color:#b42318!important;font-weight:600!important}
+html #home .pz .fzc{background:#e9ebed!important;color:#4b545c!important}
+html #home .pz .pz-l.od{border-bottom:1px solid #e5e7ea!important}
+html #home .pz .pz-od{color:#b42318!important;font-weight:600!important}
+html #home .pz .pz-sub,html #home .pz .pz-sub.fzs{color:#69727b!important;border-top:1px solid #e5e7ea!important}
+html #home .pz .pz-emp{border:1px dashed #c9ced3!important;color:#69727b!important}
+html #home .pz .pz-card .ac button{border:1px solid #e2e5e8!important;color:#69727b!important}
+html #home .pz .ednp.ok i{background:#69727b!important}
+html #home .pz .pz-card .eds,html #home .pz .isto{color:#69727b!important}
+html #home .pz .pz-sc{padding:6px 12px!important}
+html #home .pz .pz-card,html #home .pz .pz-card.fz,html #home .pz .pz-card.fz.nud,html #home .pz .pz-card.edn,html #home .pz .pz-card.od{border:0!important;border-bottom:1px solid #eceef0!important;border-radius:0!important;background:transparent!important;margin:0!important;padding-top:10px!important;padding-bottom:10px!important}
+html.iz-pc #home .pz .pz-card .ac{visibility:hidden}html.iz-pc #home .pz .pz-card:hover .ac{visibility:visible}html:not(.iz-pc) #home .pz .pz-card .ac button{border:0!important;background:transparent!important;color:#9aa3ab!important}
 html.iz-pc #home .pz .pz-card:hover{background:#f7f8f9!important}
-html.iz-pc #home .pz .pz-card .izgo{border:0!important;background:none!important;text-align:left!important;padding:4px 0 0!important;text-decoration:underline;text-underline-offset:3px;width:auto!important}
-html.iz-pc #home .pz .z-ans{gap:4px 12px!important}html.iz-pc #home .pz .z-ans button,html.iz-pc #home .pz .z-ans button.g,html.iz-pc #home .pz .z-ans button.e{border:0!important;background:none!important;padding:2px 0!important;flex:none!important;text-decoration:underline;text-underline-offset:3px;font-size:13.5px!important}
-html.iz-pc #home .pz .pz-col{background:#fff!important}
-html.iz-pc #home .pz .pz-sub{margin:14px 0 2px!important}
-html.iz-pc #home .pz .pz-ut .pz-ax .b{display:none!important}
-html.iz-pc #home .pz .pz-card .m [data-u],html.iz-pc #home .pz .pz-card .m button{color:#4b545c!important}
-html.iz-pc #home .pz .pz-card .ednp i{border-color:#9aa3ab!important}
-html.iz-pc #home .pz .pz-card button[data-u]{color:#4b545c!important}html.iz-pc #home .pz .pz-col.td,html.iz-pc #home .pz .pz-ut{background:#fff!important}
-html.iz-pc .pz-ghost{border:1px solid #c9ced3!important;border-left-width:1px!important;background:#fff!important;border-radius:6px!important}
+html #home .pz .pz-card .izgo{border:0!important;background:none!important;text-align:left!important;padding:4px 0 0!important;text-decoration:underline;text-underline-offset:3px;width:auto!important}
+html #home .pz .z-ans{gap:4px 12px!important}html #home .pz .z-ans button,html #home .pz .z-ans button.g,html #home .pz .z-ans button.e{border:0!important;background:none!important;padding:2px 0!important;flex:none!important;text-decoration:underline;text-underline-offset:3px;font-size:13.5px!important}
+html #home .pz .pz-col{background:#fff!important}
+html #home .pz .pz-sub{margin:14px 0 2px!important}
+html #home .pz .pz-ut .pz-ax .b{display:none!important}
+html #home .pz .pz-card .m [data-u],html #home .pz .pz-card .m button{color:#4b545c!important}
+html #home .pz .pz-card .ednp i{border-color:#9aa3ab!important}
+html #home .pz .pz-card button[data-u]{color:#4b545c!important}html #home .pz .pz-col.td,html #home .pz .pz-col.td+.pz-col:not(.we),html #home .pz .pz-ut{background:#fff!important}
+html .pz-ghost{border:1px solid #c9ced3!important;border-left-width:1px!important;background:#fff!important;border-radius:6px!important}
 html body #appTop #hkProj{height:32px;display:inline-flex;align-items:center;gap:6px;margin-left:10px;padding:0 12px;border:1.5px solid #e2c08a!important;border-radius:6px!important;background:rgba(226,192,138,.14)!important;color:#f1e3c6!important;font:700 14.5px "Barlow Semi Condensed",Barlow,Arial!important;white-space:nowrap;max-width:min(440px,42vw);overflow:hidden;text-overflow:ellipsis;box-shadow:none!important}
 html body #appTop #hkProj em{font-style:normal;color:#e2c08a}html body.sun #appTop #hkProj{color:#5c4718!important;background:#fbf6ec!important}
 .hd-day{font:700 19px "Barlow Semi Condensed",Barlow,Arial;color:#23292f;margin:2px 2px 0}
