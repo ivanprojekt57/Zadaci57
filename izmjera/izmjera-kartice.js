@@ -693,13 +693,13 @@ function newProj() { const old = $('npOv'); if (old) old.remove(); const ov = do
       const g2 = k => { const e = ov.querySelector('[data-k=' + k + ']'); return e ? (e.value || '').trim() : ''; }, leg = st.v.includes('legalizacija');
       ov.remove(); startIzm(null, { name: [inv, opis].filter(Boolean).join(' – '), inv, adr, vrsta: st.v, floors: st.fl, kc: leg ? g2('kc') : '', ko: leg ? g2('ko') : '', td: leg ? g2('td') : '', gradjevina: leg ? opis : '' }); } }); }
 /* v2.39: PROJEKT IZ TABLICE – pregled i uređivanje (sprema se u tablicu), izmjera, zadaci, mapa */
-/* v3.49: bez ikonica u boji – kartice gore i Zadaci (tablet i računalo), kartica projekta (računalo); tekst ostaje, samo emoji van */
-const EMJ = /(?:[\u{1F300}-\u{1FAFF}]|[\u{2600}-\u{26FF}]|[\u231A\u231B\u23E9-\u23F3\u23F8-\u23FA]|\u2705|\u2B50)\uFE0F?\s?/gu, CALM = window.AndroidApp ? '#hkTabs,#home .pz' : '#hkTabs,#home .pz,.ip-w';
+/* v3.49: bez ikonica u boji – kartice gore, Zadaci i kartica projekta (tablet i računalo); tekst ostaje, samo emoji van */
+const EMJ = /(?:[\u{1F300}-\u{1FAFF}]|[\u{2600}-\u{26FF}]|[\u231A\u231B\u23E9-\u23F3\u23F8-\u23FA]|\u2705|\u2B50)\uFE0F?\s?/gu, CALM = '#hkTabs,#home .pz,.ip-w';
 function calm(root) { if (!root) return; const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), L = []; while (tw.nextNode()) L.push(tw.currentNode);
   L.forEach(n => { const p = n.parentElement, s0 = n.nodeValue; if (!p || p.closest('textarea,[contenteditable]')) return; let s = s0.replace(EMJ, ''); if (/^✓\s/.test(s) && p.closest('.ip-box .h')) s = s.replace(/^✓\s/, ''); if (s === s0) return; if (!s.trim() && p.matches('button')) s = /^tel:/.test(p.dataset.u || '') ? 'Nazovi' : ''; n.nodeValue = s; }); }
 new MutationObserver(R => { const S = new Set(); R.forEach(r => { const t = r.target.nodeType === 1 ? r.target : r.target.parentElement, c = t && t.closest(CALM); if (c) S.add(c); r.addedNodes.forEach(n => { if (n.nodeType !== 1) return; if (n.matches(CALM)) S.add(n); else n.querySelectorAll(CALM).forEach(q => S.add(q)); }); }); S.forEach(calm); }).observe(document.documentElement, { childList: true, subtree: true });
-/* v3.49: na računalu (širok prozor) – Za zahtjev, Zadaci i Tijek svaki u svom stupcu */
-const ipW = () => !window.AndroidApp && window.innerWidth >= 1200;
+/* v3.49: širok prozor (računalo, tablet položeno) – Za zahtjev, Zadaci i Tijek svaki u svom stupcu */
+const ipW = () => window.innerWidth >= 1100; /* v3.51: i tablet (položeno) */
 function itEdit(id) { const R = RG(); if (!R) return; danCss(); let it0 = id ? R.item(id) : null; if (id && !it0) return; const x = Object.assign({ id: R.newId(), inv: '', opis: '', nar: '', ntel: '', nmail: '', ul: '', vrsta: [], status: id ? '' : 'Treba ponuda', fod: id ? '' : today(), cek: '', prov: '', adresa: '', kc: '', ko: '', tel: '', mail: '', sastanak: '', sent: '', iznos: '', rok: '', placeno: false, napomena: '' }, it0 || {}); x.vrsta = (x.vrsta || []).slice(); x.status = fN(x.status); const isNew = !it0;
   const old = $('itOv'); if (old) old.remove(); const ov = document.createElement('div'); ov.id = 'itOv'; ov.style.cssText = 'position:fixed;inset:0;z-index:91;background:rgba(35,41,47,.6);overflow:auto;padding:16px';
   const L = (t, h) => '<label style="display:block;margin-bottom:10px"><span style="font:700 12px Arial;color:#64748b">' + t + '</span>' + h + '</label>', I = (k, ph, ty, ex) => '<input data-k="' + k + '"' + (ty ? ' type="' + ty + '"' : '') + (ex || '') + ' style="' + IN0 + ';font-size:16px;padding:10px" placeholder="' + (ph || '') + '" value="' + esc(x[k] == null ? '' : String(x[k]).slice(0, ty === 'date' ? 10 : 999)) + '">';
@@ -1396,34 +1396,34 @@ html body #homeSide #hkSoon button i{font-style:normal;color:#e2c08a!important;f
 .ip-top{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:12px;align-items:start;margin-bottom:12px}.ip-3{display:grid;gap:12px;align-items:start}.ip-bt{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:12px;align-items:start;margin-top:12px}
 .ip-tj .fz-ed{margin:0;padding:10px;border:0}.ip-3 .ip-c{gap:12px}.ip-3 .ip-seg{width:auto;flex-wrap:wrap}.ip-3 .ip-seg .hd-b{white-space:normal;text-align:left}
 /* v3.49: mirnije – kartica projekta sivo (računalo), Zadaci kao popis bez kartica (računalo i tablet; na računalu gumbi kad prijeđeš mišem) */
-html.iz-pc body .ip-w :is(.ip-ar .hd-ar i){background:#383f46!important;color:#a3abb3!important}
-html.iz-pc body .ip-w .ip-ar .hd-ar i.d{background:#30373d!important;color:#d5d9dc!important}
-html.iz-pc body .ip-w .ip-ar .hd-ar i.on{background:#f1f2f0!important;color:#23292f!important}
-html.iz-pc body .ip-w .it-now{background:#fff!important;border:1.5px solid #dfe2e5!important;border-left:5px solid #23292f!important;border-radius:6px!important}
-html.iz-pc body .ip-w .it-now small{color:#69727b!important}
-html.iz-pc body .ip-w .it-now .b button{background:#fff!important;border:1.5px solid #c9ced3!important;color:#23292f!important;border-radius:6px!important}
-html.iz-pc body .ip-w .it-now .b button.p{background:#e2c08a!important;border-color:#e2c08a!important;color:#23292f!important}
-html.iz-pc body .ip-w .tj-alt button{background:#fff!important;border:1px solid #c9ced3!important;color:#4b545c!important;border-radius:5px!important}
-html.iz-pc body .ip-w .tj-alt button.on{background:#e9ebed!important;border-color:#9aa3ab!important;color:#23292f!important}
-html.iz-pc body .ip-w .hd-b{border-color:#c9ced3!important;color:#23292f!important}
-html.iz-pc body .ip-w .hd-b.s{background:#fff!important}
-html.iz-pc body .ip-w .hd-b.q{color:#69727b!important}
-html.iz-pc body .ip-w .ip-sq{border-color:#b4bbc1!important}
-html.iz-pc body .ip-w .ip-sq.y{background:#69727b!important;border-color:#69727b!important;color:#fff!important}
-html.iz-pc body .ip-w .ip-sq.w{border-color:#b4bbc1!important}
-html.iz-pc body .ip-w .ip-seg .hd-b{color:#69727b!important}
-html.iz-pc body .ip-w .ip-seg .hd-b.on{background:#e9ebed!important;color:#23292f!important;border-color:#9aa3ab!important}
-html.iz-pc body .ip-w .ip-box .r .t small.w,html.iz-pc body .ip-w .ip-box .r .t small.r{color:#69727b!important;font-weight:500!important}
-html.iz-pc body .ip-w .tj-s>i{--fc:#b4bbc1!important}
-html.iz-pc body .ip-w .tj-s.dn>i{background:#e9ebed!important;border-color:#e9ebed!important;color:#69727b!important}
-html.iz-pc body .ip-w .tj-s.cur>i{--fc:#23292f!important;box-shadow:none!important}
-html.iz-pc body .ip-w .tj-s.cur{background:#f4f5f6!important}
-html.iz-pc body .ip-w .tj-op button{background:#e2c08a!important;color:#23292f!important;border-radius:6px!important}
-html.iz-pc body .ip-w .tj-s .ab button{border-color:transparent!important;background:transparent!important;color:#b4bbc1!important}
-html.iz-pc body .ip-w .tj-ft button{border:1px solid #e2e5e8!important;color:#4b545c!important;background:#fff!important}
-html.iz-pc body .ip-w .tj-ft button.e{color:#4b545c!important}
-html.iz-pc body .ip-w .tj-h .tj-st .fzc{background:#69727b!important}
-html.iz-pc body .ip-w .ip-box .h{font-weight:700!important;color:#23292f}
+html:root body .ip-w :is(.ip-ar .hd-ar i){background:#383f46!important;color:#a3abb3!important}
+html:root body .ip-w .ip-ar .hd-ar i.d{background:#30373d!important;color:#d5d9dc!important}
+html:root body .ip-w .ip-ar .hd-ar i.on{background:#f1f2f0!important;color:#23292f!important}
+html:root body .ip-w .it-now{background:#fff!important;border:1.5px solid #dfe2e5!important;border-left:5px solid #23292f!important;border-radius:6px!important}
+html:root body .ip-w .it-now small{color:#69727b!important}
+html:root body .ip-w .it-now .b button{background:#fff!important;border:1.5px solid #c9ced3!important;color:#23292f!important;border-radius:6px!important}
+html:root body .ip-w .it-now .b button.p{background:#e2c08a!important;border-color:#e2c08a!important;color:#23292f!important}
+html:root body .ip-w .tj-alt button{background:#fff!important;border:1px solid #c9ced3!important;color:#4b545c!important;border-radius:5px!important}
+html:root body .ip-w .tj-alt button.on{background:#e9ebed!important;border-color:#9aa3ab!important;color:#23292f!important}
+html:root body .ip-w .hd-b{border-color:#c9ced3!important;color:#23292f!important}
+html:root body .ip-w .hd-b.s{background:#fff!important}
+html:root body .ip-w .hd-b.q{color:#69727b!important}
+html:root body .ip-w .ip-sq{border-color:#b4bbc1!important}
+html:root body .ip-w .ip-sq.y{background:#69727b!important;border-color:#69727b!important;color:#fff!important}
+html:root body .ip-w .ip-sq.w{border-color:#b4bbc1!important}
+html:root body .ip-w .ip-seg .hd-b{color:#69727b!important}
+html:root body .ip-w .ip-seg .hd-b.on{background:#e9ebed!important;color:#23292f!important;border-color:#9aa3ab!important}
+html:root body .ip-w .ip-box .r .t small.w,html:root body .ip-w .ip-box .r .t small.r{color:#69727b!important;font-weight:500!important}
+html:root body .ip-w .tj-s>i{--fc:#b4bbc1!important}
+html:root body .ip-w .tj-s.dn>i{background:#e9ebed!important;border-color:#e9ebed!important;color:#69727b!important}
+html:root body .ip-w .tj-s.cur>i{--fc:#23292f!important;box-shadow:none!important}
+html:root body .ip-w .tj-s.cur{background:#f4f5f6!important}
+html:root body .ip-w .tj-op button{background:#e2c08a!important;color:#23292f!important;border-radius:6px!important}
+html:root body .ip-w .tj-s .ab button{border-color:transparent!important;background:transparent!important;color:#b4bbc1!important}
+html:root body .ip-w .tj-ft button{border:1px solid #e2e5e8!important;color:#4b545c!important;background:#fff!important}
+html:root body .ip-w .tj-ft button.e{color:#4b545c!important}
+html:root body .ip-w .tj-h .tj-st .fzc{background:#69727b!important}
+html:root body .ip-w .ip-box .h{font-weight:700!important;color:#23292f}
 html #home .pz .pz-col,html #home .pz .pz-col.td,html #home .pz .pz-col.td+.pz-col,html #home .pz .pz-ut{background:transparent!important;border-left:1.5px solid #dfe2e5!important}
 html #home .pz .pz-col.we{background:repeating-linear-gradient(135deg,rgba(35,41,47,.03) 0 2px,transparent 2px 11px)!important}
 html #home .pz .pz-ax,html #home .pz .pz-col.td .pz-ax,html #home .pz .pz-ut .pz-ax{border-bottom:1.5px solid #dfe2e5!important}
