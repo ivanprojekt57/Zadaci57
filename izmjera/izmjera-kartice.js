@@ -517,6 +517,11 @@ function ecAdd(ov) { const g = k => ((ov.querySelector('[data-e="' + k + '"]') |
   const T = tNew(it, 'cert'); T.s.forEach(z => { if (z.id === 'cij') z.d = today(); if (z.id === 'prh') z.sk = 1; }); T.cur = 'izm'; it.tj = T; it.korak = (T.s.find(z => z.id === 'izm') || {}).t || 'Izmjera'; R.saveItem(it);
   try { const r = fTask(it, d.d || '', null, 1); if (r && r.x) { if (/^\d{1,2}:\d\d$/.test(d.h)) r.x.h = d.h; Object.assign(r.x, { ime: d.inv, tel: d.tel, adr: d.adr }); setZ(r.Z); } } catch (e) { }
   toast('⚡ Certifikat dodan – ' + (d.opis || d.inv)); return true; }
+/* v3.55: brisanje certifikata (npr. upisan dvaput) – red iz tablice i njegovi otvoreni zadaci */
+function ecDel(iid) { const R = RG(), it = R && R.item(iid); if (!it) return; const nm = [it.inv, it.opis].filter(Boolean).join(' – ') || fNm(it);
+  if (!confirm('Obrisati certifikat „' + nm + '”?\n\nBriše se iz tablice zajedno s njegovim otvorenim zadacima.')) return;
+  const Z = getZ(), t = Date.now(); let n = 0; Z.forEach(q => { if (!q.del && !q.done && (q.b === it.id || (it.broj && q.b === it.broj) || fPid(q.id) === it.id)) { q.del = true; q.mod = t; n++; } }); if (n) setZ(Z);
+  R.delItem(iid); soon(); render(); toast('🗑 Certifikat obrisan – ' + nm); }
 function renderEc(v) { const R = RG(); if (!(R && R.on())) { v.innerHTML = '<div style="background:#fff;border-radius:14px;padding:18px;color:#334155">Certifikati dolaze iz Google tablice – poveži registar (⚙ Postavke → 🔗 Registar).</div>'; return; }
   const L = ecLive(), Z = getZ().filter(q => !q.del && !q.done), t0 = today(), idx = it => { const I = tInfo(it); return EC_ST.findIndex(z => z[0] === (I.s && I.s.id)); };
   L.sort((a, b) => idx(b) - idx(a) || String(fNm(a)).localeCompare(String(fNm(b)), 'hr'));
@@ -531,12 +536,13 @@ function renderEc(v) { const R = RG(); if (!(R && R.on())) { v.innerHTML = '<div
     const lbl = i < 0 ? (I.s ? I.s.t : 'Dalje') : cur === 'izm' ? (I.s && I.s.a ? 'Podaci stigli' : 'Izmjereno') : cur === 'izr' ? 'Certifikat gotov' : 'Poslano s računom';
     return '<div style="' + bx + ';display:grid;grid-template-columns:minmax(0,1.3fr) minmax(200px,1fr) auto;gap:8px 14px;align-items:center;padding:10px 12px;margin:0 0 7px"><div style="min-width:0"><b style="display:block;font:800 16px Arial;color:#23292f">' + esc(nm) + (it.iznos !== '' && it.iznos != null ? ' <span style="font-weight:700;color:#69727b">· ' + esc(String(it.iznos)) + ' €</span>' : '') + '</b>' + (kont ? '<small style="display:block;font:600 13px Arial;color:#69727b">' + esc(kont) + '</small>' : '') + (kad || (dn && cur !== 'izm') ? '<small style="display:block;font:700 13px Arial;color:' + (late ? '#b91c1c' : '#69727b') + '">' + esc(kad) + (dn && cur !== 'izm' ? (kad ? ' · ' : '') + (dn === 1 ? '1 dan' : dn + ' dana') + ' na koraku' : '') + '</small>' : '') + '</div>' +
       '<div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:3px">' + EC_ST.map((z, k) => '<i style="height:7px;border-radius:4px;background:' + (k < ii ? '#23292f' : k === ii ? '#e2c08a' : '#e7e9eb') + '"></i>').join('') + '</div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:3px;font:700 11.5px Arial;color:#69727b;margin-top:3px">' + EC_ST.map((z, k) => '<span style="' + (k === ii ? 'color:#23292f' : '') + '">' + z[1] + '</span>').join('') + '</div></div>' +
-      '<div style="display:flex;gap:6px">' + (cur === 'pos' ? '<button type="button" data-ecrac="' + esc(it.id) + '" style="border:1.5px solid #23292f;border-radius:6px;background:#fff;color:#23292f;font:800 15px Arial;padding:9px 12px;white-space:nowrap">🧾 Za račun</button>' : '') + '<button type="button" data-ecgo="' + esc(it.id) + '" style="border:0;border-radius:6px;background:#e2c08a;color:#23292f;font:800 15px Arial;padding:11px 14px;white-space:nowrap">✓ ' + esc(lbl) + '</button></div>' + (zAsk === 'fz:' + it.id ? '<div style="grid-column:1/-1">' + fzAskH(it) + '</div>' : '') + '</div>'; }).join('');
+      '<div style="display:flex;gap:6px">' + (cur === 'pos' ? '<button type="button" data-ecrac="' + esc(it.id) + '" style="border:1.5px solid #23292f;border-radius:6px;background:#fff;color:#23292f;font:800 15px Arial;padding:9px 12px;white-space:nowrap">🧾 Za račun</button>' : '') + '<button type="button" data-ecgo="' + esc(it.id) + '" style="border:0;border-radius:6px;background:#e2c08a;color:#23292f;font:800 15px Arial;padding:11px 14px;white-space:nowrap">✓ ' + esc(lbl) + '</button><button type="button" data-ecdel="' + esc(it.id) + '" title="Obriši certifikat (npr. upisan dvaput)" style="border:1.5px solid #e5c7c2;border-radius:6px;background:#fff;color:#b42318;font:800 15px Arial;padding:9px 11px">🗑</button></div>' + (zAsk === 'fz:' + it.id ? '<div style="grid-column:1/-1">' + fzAskH(it) + '</div>' : '') + '</div>'; }).join('');
   if (!L.length) h += '<p style="color:#69727b;font:600 14px Arial;padding:10px 2px">Nema certifikata u tijeku. Dodaj ga ovdje ili upiši zadatak s „ec” u nazivu (npr. „izmjera ec stan Ilica”).</p>';
   h += '<p style="color:#69727b;font:600 12.5px Arial;margin:10px 2px">Zadatak s „ec”, „certifikat”, „energetski” ili „encert” u nazivu (mobitel, tablet, računalo) sam postaje certifikat. Kvačica ili gumb pomiče certifikat dalje i dodaje sljedeći zadatak; „Poslano s računom” ga skida s popisa.</p>';
   v.innerHTML = h;
   v.querySelectorAll('[data-ec]').forEach(b => b.onclick = () => { if (b.dataset.ec === 'new') { ecOpen = !ecOpen; render(); if (ecOpen) { const e = v.querySelector('[data-e="opis"]'); if (e) e.focus(); } return; } if (ecAdd($('ecForm'))) { ecOpen = false; soon(); } });
   v.querySelectorAll('[data-ecgo]').forEach(b => b.onclick = () => ecGo(b.dataset.ecgo));
+  v.querySelectorAll('[data-ecdel]').forEach(b => b.onclick = () => ecDel(b.dataset.ecdel));
   v.querySelectorAll('[data-ecrac]').forEach(b => b.onclick = () => { const x = RG().item(b.dataset.ecrac); if (x) cpT(racTxt(x), '🧾 Podaci za račun su kopirani – zalijepi ih u Parru'); });
   v.querySelectorAll('[data-fzto]').forEach(b => b.onclick = () => { const k = b.dataset.fzto, iid = (zAsk || '').replace(/^fz:/, ''); if (k === '__x') { zAsk = null; render(); return; } if (iid) fGo(iid, k); }); }
 /* v2.17: lijeva traka – glavni gumb po kartici, bez praznih vrsta, datoteke pod ⚙ */
@@ -604,7 +610,7 @@ function renderSrch(v, q0) { const W = srN(q0).split(/\s+/).filter(Boolean), hit
 function view() { let v = $('hkView'); if (!v) { v = document.createElement('div'); v.id = 'hkView'; const pl = $('projectlist'); if (pl) pl.after(v); } return v; }
 function render() { const H = $('home'); if (!H || !$('homeMain')) return; css(); pnAuto(); { const T = TJ(); if (T && !T._k3) { const o0 = T.ignoreDone; T.ignoreDone = () => tab() === 'izm' || (o0 ? o0() : false); T._k3 = 1; } } /* v2.40: u Izmjerama sve izmjere, i završene */ const t = tab(); H.classList.remove('hk-reg'); H.classList.toggle('hk-izm', t === 'izm'); H.classList.toggle('hk-pro', t === 'pro' || t === 'ec'); H.classList.toggle('hk-ec', t === 'ec'); H.classList.toggle('hk-zad', t === 'zad'); H.classList.toggle('hk-dan', t === 'dan' || t === 'bj'); H.classList.toggle('hk-bj', t === 'bj'); if (window.AndroidApp) document.body.classList.add('iz-and'); side(H); danCss(); danSide(); if (!lpEnsure._t) lpEnsure._t = setTimeout(() => { lpEnsure._t = 0; try { if (lpEnsure()) render(); } catch (e) { } }, 400); { const np = $('newproject'); if (np && t === 'izm') np.textContent = '＋ Nova izmjera'; }
   tabsBar(); const v = view(); const q = $('projectSearch'); if (q) q.placeholder = t === 'zad' ? 'Pretraži zadatke…' : 'Pretraži: naziv, broj, adresa, investitor…';
-  H.classList.remove('hk-pz'); v.classList.remove('pz'); { const qs = ((q && q.value) || '').trim(); H.classList.toggle('hk-srch', qs.length >= 2); if (qs.length >= 2) { renderSrch(v, qs); return; } } if (t === 'zad') renderZad(v); else if (t === 'ec') renderEc(v); else if (t === 'pro') renderPro(v); else if (t === 'dan') renderDan(v); else if (t === 'bj') renderBj(v); else if (t === 'izm') izmDeco();
+  H.classList.remove('hk-pz'); v.classList.remove('pz', 'zb'); if (q) q.style.display = ''; { const qs = ((q && q.value) || '').trim(), gs = qs.length >= 2 && t !== 'zad'; H.classList.toggle('hk-srch', gs); if (gs) { renderSrch(v, qs); return; } } if (t === 'zad') renderZad(v); else if (t === 'ec') renderEc(v); else if (t === 'pro') renderPro(v); else if (t === 'dan') renderDan(v); else if (t === 'bj') renderBj(v); else if (t === 'izm') izmDeco();
 }
 const VC = { etazni: '#3b82f6', legalizacija: '#f59e0b', energetski: '#22c55e', idejni: '#65a30d', projekt: '#0d9488', statika: '#e11d48', procjena: '#0891b2', savjetovanje: '#475569', nadzor: '#ea580c', tlocrt: '#1e3a5f', troskovnik: '#be185d', ostalo: '#92400e' };
 const VN = { etazni: 'Etažni', legalizacija: 'Legalizacija', energetski: 'Energetski', idejni: 'Idejni', projekt: 'Projektiranje', statika: 'Statika', procjena: 'Procjena', savjetovanje: 'Savjetovanje', nadzor: 'Nadzor', tlocrt: 'Tlocrt', troskovnik: 'Troškovnik', ostalo: 'Ostalo' };
@@ -1079,7 +1085,7 @@ function pzCard(x, byB, sd, od) { const p = x.b && byB[x.b], tel = p && p.tel, p
 const PVC = { etazni: '#2f6fd0', legalizacija: '#c4610e', energetski: '#2f8f5b', idejni: '#7a9a2e', projekt: '#0d9488', statika: '#69727b', procjena: '#c8331f', savjetovanje: '#0f7c8c', nadzor: '#d9822b', tlocrt: '#4b5d70', troskovnik: '#c2577f', ostalo: '#a3aab1' };
 const PVN = { etazni: 'Etažni', legalizacija: 'Legalizacija', energetski: 'Certifikat', idejni: 'Idejni', projekt: 'Projekt', statika: 'Statika', procjena: 'Procjena', savjetovanje: 'Savjetovanje', nadzor: 'Nadzor', tlocrt: 'Tlocrt', troskovnik: 'Troškovnik', ostalo: 'Ostalo' };
 const MJG = ['siječnja', 'veljače', 'ožujka', 'travnja', 'svibnja', 'lipnja', 'srpnja', 'kolovoza', 'rujna', 'listopada', 'studenoga', 'prosinca'];
-let zRowO = '';
+let zRowO = '', zbQF = 0;
 function zGrpO() { const d = { nr: 1, zp: 1, ck: 0, pd: 0, np: 0, ut: 0 }; try { return Object.assign(d, JSON.parse(ls.get('izmjera-zad-grp', '{}'))); } catch (e) { return d; } }
 const zAgH = n => n == null ? '' : '<span class="ag ' + (n >= 14 ? 'r' : n >= 7 ? 'o' : 'g') + '">' + n + ' d</span>';
 function renderZadB(v, W) { const H = $('home'), M = $('homeMain'); H.classList.add('hk-pz'); v.classList.add('pz', 'zb');
@@ -1105,8 +1111,9 @@ function renderZadB(v, W) { const H = $('home'), M = $('homeMain'); H.classList.
   const sx = v.querySelector('.pz-bd') ? v.querySelector('.pz-bd').scrollLeft : 0, sc = {}; v.querySelectorAll('.pz-sc').forEach(e => sc[e.dataset.c] = e.scrollTop);
   const d6 = dn0(last), wk = dn0(t0).getDate() + '.' + (dn0(t0).getMonth() !== d6.getMonth() ? ' ' + MJG[dn0(t0).getMonth()] : '') + ' – ' + d6.getDate() + '. ' + MJG[d6.getMonth()] + ' ' + d6.getFullYear() + '.';
   const dnN = all.filter(x => x.done && (x.doneAt || 0) > Date.now() - 7 * 864e5).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
-  let h = '<div class="zb-hd"><div class="zb-wk"><b>' + wk + '</b><span>' + isoW(t0) + '. tjedan</span></div><div class="zb-ch"><button type="button" data-fv="" class="' + (zFv ? '' : 'on') + '">Sve<span>' + (open.length + FL0.length) + '</span></button>' + Object.keys(PVC).filter(k => cnt[k]).map(k => '<button type="button" data-fv="' + k + '" class="' + (zFv === k ? 'on' : '') + '"><i style="background:' + PVC[k] + '"></i>' + PVN[k] + '<span>' + cnt[k] + '</span></button>').join('') + '</div>' +
-    '<div class="pz-add"><input id="hkQ" enterkeyhint="done" autocomplete="off" placeholder="Dodaj zadatak… npr. sutra 12:30 Decathlon"><button type="button" id="hkGo" class="go" hidden>✓ Dodaj</button><button type="button" id="hkNew" title="Novi zadatak">＋</button></div></div>' + zSrchBar();
+  const SVQ = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="6.8" cy="6.8" r="4.6" fill="none" stroke="#8a929b" stroke-width="1.7"/><path d="M10.3 10.3 14 14" stroke="#8a929b" stroke-width="1.7" stroke-linecap="round"/></svg>', qv = (($('projectSearch') || {}).value || '');
+  let h = '<div class="zb-add"><div class="pz-add"><span class="pl">＋</span><input id="hkQ" enterkeyhint="done" autocomplete="off" placeholder="Novi zadatak – upiši i pritisni Enter (npr. sutra 12:30 Decathlon)"><button type="button" id="hkGo" class="go" hidden>✓ Dodaj</button><button type="button" id="hkNew" title="Novi zadatak s detaljima">＋ Zadatak</button></div></div>' +
+    '<div class="zb-hd"><div class="zb-wk"><b>' + wk + '</b><span>' + isoW(t0) + '. tjedan</span></div><div class="zb-ch"><button type="button" data-fv="" class="' + (zFv ? '' : 'on') + '">Sve<span>' + (open.length + FL0.length) + '</span></button>' + Object.keys(PVC).filter(k => cnt[k]).map(k => '<button type="button" data-fv="' + k + '" class="' + (zFv === k ? 'on' : '') + '"><i style="background:' + PVC[k] + '"></i>' + PVN[k] + '<span>' + cnt[k] + '</span></button>').join('') + '</div><label class="zb-s" title="Traži među zadacima">' + SVQ + '<input id="zbQ" type="search" autocomplete="off" placeholder="Traži zadatak" value="' + esc(qv) + '"></label></div>' + zSrchBar();
   if (!(window.IzmjeraRegistar && IzmjeraRegistar.on())) h += '<p class="pz-note">Poveži registar da se zadaci vide i na mobitelu i računalu.</p>';
   const tw = DI.reduce((a, o) => a + (o.nar ? NW : cw) + GAP, 0) + cw;
   h += '<div class="pz-wr"><div class="pz-bd"><div class="pz-tr" style="width:' + tw + 'px"><div class="pz-cols">';
@@ -1135,7 +1142,8 @@ function renderZadB(v, W) { const H = $('home'), M = $('homeMain'); H.classList.
   if (dnN.length) h += '<div class="zb-ft"><button type="button" data-dn="1">Gotovo zadnjih 7 dana<b>' + dnN.length + '</b>' + (openDone.v ? ' ▾' : ' ▸') + '</button></div>';
   if (openDone.v && dnN.length) h += '<div class="pz-dn">' + dnN.map(x => zRow(x, byB, 'done')).join('') + '</div>';
   v.innerHTML = h; const bd = v.querySelector('.pz-bd'); bd.scrollLeft = sx; v.querySelectorAll('.pz-sc').forEach(e => { if (sc[e.dataset.c]) e.scrollTop = sc[e.dataset.c]; });
-  zQuickWire(v, t0);
+  zQuickWire(v, t0); { const ps0 = $('projectSearch'); if (ps0) ps0.style.display = 'none'; } /* v3.55: na Zadacima nema velikog traženja (pisao si u njega umjesto novog zadatka) – malo traženje je u retku s filterima */
+  { const zq = v.querySelector('#zbQ'); if (zq) { zq.oninput = () => { const ps = $('projectSearch'); if (ps) ps.value = zq.value; zbQF = 1; render(); }; if (zbQF) { zbQF = 0; zq.focus(); const n = zq.value.length; try { zq.setSelectionRange(n, n); } catch (e) { } } } }
   v.querySelectorAll('[data-fv]').forEach(b => b.onclick = () => { zFv = b.dataset.fv; try { localStorage.setItem('izmjera-zad-fv', zFv); } catch (e) { } render(); });
   v.querySelectorAll('[data-dn]').forEach(b => b.onclick = () => { openDone.v = !openDone.v; render(); });
   v.querySelectorAll('[data-utc]').forEach(b => b.onclick = () => { ls.set('izmjera-zad-ut', utO ? '0' : '1'); render(); });
@@ -1454,11 +1462,17 @@ html #home .pz.zb .zb-ch button{flex:none;display:flex;align-items:center;gap:7p
 html #home .pz.zb .zb-ch button i{width:8px;height:8px;border-radius:50%;flex:none}
 html #home .pz.zb .zb-ch button span{color:#8a929b;font-weight:600;margin-left:1px}
 html #home .pz.zb .zb-ch button.on{background:#23292f;border-color:#23292f;color:#fff}html #home .pz.zb .zb-ch button.on span{color:#b9c0c6}
-html #home .pz.zb .pz-add{flex:none;width:min(320px,28%);margin:0;gap:0;position:relative}
-html #home .pz.zb .pz-add input{border:1px solid #dde1e5;border-radius:8px;background:#fff;padding:9px 46px 9px 12px;font:500 15px Barlow,Arial}
-html #home .pz.zb .pz-add input:focus{border-color:#9aa3ab}
-html #home .pz.zb .pz-add #hkNew{position:absolute;right:4px;top:4px;bottom:4px;width:34px;padding:0;border-radius:6px;background:#e2c08a;color:#23292f;font:700 18px Barlow,Arial}
-html #home .pz.zb .pz-add #hkGo{position:absolute;right:4px;top:4px;bottom:4px;padding:0 10px;border-radius:6px;font-size:14px}
+html #home .pz.zb .zb-add{flex:none;margin:0 0 12px}
+html #home .pz.zb .zb-add .pz-add{width:100%;margin:0;gap:8px;position:relative;display:flex;align-items:stretch}
+html #home .pz.zb .zb-add .pl{position:absolute;left:15px;top:50%;transform:translateY(-50%);font:700 21px Barlow,Arial;color:#b08a4a;pointer-events:none}
+html #home .pz.zb .zb-add input#hkQ{flex:1;min-width:0;height:50px;box-sizing:border-box;border:1.5px solid #c3c9ce;border-radius:10px;background:#fff;padding:0 14px 0 42px;font:600 17px Barlow,Arial;color:#23292f;box-shadow:0 1px 2px rgba(35,41,47,.05)}
+html #home .pz.zb .zb-add input#hkQ::placeholder{color:#8a929b;font-weight:500}
+html #home .pz.zb .zb-add input#hkQ:focus{border-color:#23292f;outline:0;box-shadow:0 0 0 3px rgba(226,192,138,.5)}
+html #home .pz.zb .zb-add #hkGo{flex:none;height:50px;padding:0 20px;border-radius:10px;background:#23292f;color:#fff;font:700 16px Barlow,Arial;border:0;cursor:pointer}
+html #home .pz.zb .zb-add #hkNew{flex:none;height:50px;padding:0 18px;border-radius:10px;background:#e2c08a;color:#23292f;font:700 16px Barlow,Arial;border:0;white-space:nowrap;cursor:pointer}
+html #home .pz.zb .zb-s{flex:none;display:flex;align-items:center;gap:7px;border:1px solid #dde1e5;background:#fff;border-radius:999px;padding:0 12px;height:32px;width:180px;box-sizing:border-box;cursor:text}
+html #home .pz.zb .zb-s input{border:0!important;outline:0;background:none!important;box-shadow:none!important;border-radius:0!important;-webkit-appearance:none;appearance:none;font:500 14px Barlow,Arial;color:#23292f;width:100%;min-width:0;padding:0;height:100%}
+html #home .pz.zb .zb-s:focus-within{border-color:#9aa3ab}
 html #home .pz.zb .pz-wr{gap:10px}
 html #home .pz.zb .pz-cols{gap:8px}
 html #home .pz.zb .pz-col{border:1px solid #e1e4e7!important;border-radius:10px;background:#fff!important;overflow:hidden}
