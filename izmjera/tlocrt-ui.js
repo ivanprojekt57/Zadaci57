@@ -72,7 +72,7 @@ function persist() {
 function ensureDom() {
   if ($('tlWiz')) return;
   const d = document.createElement('div'); d.id = 'tlWiz'; d.hidden = true;
-  d.innerHTML = '<div class="tl-head"><b>Tlocrt → DXF</b><span class="tl-ver">v3.57</span><span id="tlFloor"></span><div class="tl-steps" id="tlSteps"></div><button id="tlClose" class="tl-btn">✕ Zatvori</button></div><div id="tlFlow" hidden style="background:#12305e;padding:6px 12px"></div>' +
+  d.innerHTML = '<div class="tl-head"><b>Tlocrt → DXF</b><span class="tl-ver">v3.58</span><span id="tlFloor"></span><div class="tl-steps" id="tlSteps"></div><button id="tlClose" class="tl-btn">✕ Zatvori</button></div><div id="tlFlow" hidden style="background:#12305e;padding:6px 12px"></div>' +
     '<div class="tl-body"><div class="tl-view"><canvas id="tlCanvas"></canvas><div class="tl-zoom"><button id="tlFit" class="tl-btn" title="Prikaži sve">⤢</button></div><div id="tlWallPop" class="tl-pop" hidden></div></div><div class="tl-panel" id="tlPanel"></div></div>';
   document.body.appendChild(d);
   $('tlClose').onclick = close; $('tlFit').onclick = () => { W.view = null; draw(); };
@@ -437,7 +437,7 @@ function stepQuestions() {
   let h = '<h3>Pitanje</h3><p class="tl-q">' + esc(q.text) + '</p><p class="tl-note">' + esc(q.hint) + '</p>';
   if (q.type === 'gap') {
     h += '<label class="tl-field">Razmak (cm)<input id="tlAns" type="number" inputmode="decimal" min="0" placeholder="' + q.est + '"></label>' +
-      '<div class="tl-actions"><button id="tlSame" class="tl-btn">Ista linija (0) — to je jedan zid</button></div>' +
+      (q.stub ? '' : '<div class="tl-actions"><button id="tlSame" class="tl-btn">Ista linija (0) — to je jedan zid</button></div>') +
       '<div class="tl-actions"><button id="tlOk" class="tl-btn primary">Potvrdi</button><button id="tlSkip" class="tl-btn">Preskoči (procjena ' + C.fmt(q.est) + ')</button></div>';
   } else if (q.type === 'viol' && q.chain) {
     const lb = q.label; h += '<p class="tl-note">' + C.fmt(lb.va) + ' + ' + C.fmt(lb.w) + ' + ' + C.fmt(lb.vb) + ' = ' + C.fmt(q.value) + ' cm, a prema ukupnim mjerama treba biti ' + C.fmt(q.should, 1) + ' cm.</p>' +
@@ -813,6 +813,7 @@ function drawQuestion(q) {
     for (const s of [q.si, q.sj]) { const a = tr(q.ax === 'X' ? { x: s, y: all.y0 - 20 } : { x: all.x0 - 20, y: s }), b = tr(q.ax === 'X' ? { x: s, y: all.y1 + 20 } : { x: all.x1 + 20, y: s }); cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(b.x, b.y); cx.stroke(); }
     cx.setLineDash([]);
     const ax = q.ax === 'X' ? 'V' : 'H';
+    if (q.stub) { const S = q.stub, a = tr(S.o === 'H' ? { x: S.e0, y: S.at } : { x: S.at, y: S.e0 }), b = tr(S.o === 'H' ? { x: S.e1, y: S.at } : { x: S.at, y: S.e1 }); cx.lineWidth = 6; cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(b.x, b.y); cx.stroke(); }
     for (const w of m.walls) if (w.o === ax && (Math.abs(w.c - q.si) < 1 || Math.abs(w.c - q.sj) < 1)) { const a = tr(w.o === 'H' ? { x: w.e0, y: w.c } : { x: w.c, y: w.e0 }), b = tr(w.o === 'H' ? { x: w.e1, y: w.c } : { x: w.c, y: w.e1 }); cx.lineWidth = 6; cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(b.x, b.y); cx.stroke(); }
     const mid = (q.si + q.sj) / 2, y = q.ax === 'X' ? all.y0 - 10 : all.x0 - 10, a = tr(q.ax === 'X' ? { x: q.si, y } : { x: y, y: q.si }), b = tr(q.ax === 'X' ? { x: q.sj, y } : { x: y, y: q.sj }), c = tr(q.ax === 'X' ? { x: mid, y } : { x: y, y: mid });
     cx.lineWidth = 2; cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(b.x, b.y); cx.stroke(); cx.fillStyle = col; cx.font = '800 18px Arial'; cx.textAlign = 'center'; cx.fillText('?', c.x, c.y - 12); cx.textAlign = 'start';

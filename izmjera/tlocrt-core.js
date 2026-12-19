@@ -1580,13 +1580,33 @@ function nextQuestion(m, st) {
     const sizes = new Map(); comp.forEach(c => sizes.set(c, (sizes.get(c) || 0) + 1));
     let main = null, best = -1; for (const c of new Set(comp)) { const sc = (cnt.get(c) || 0) * 1000 + sizes.get(c); if (sc > best) { best = sc; main = c; } }
     const order = [...A.keys()].sort((p, q) => A[p].s - A[q].s);
-    let pair = null, pd = Infinity;
-    for (let k = 1; k < order.length; k++) { const i = order[k - 1], j = order[k]; if (comp[i] === comp[j]) continue; if (comp[i] !== main && comp[j] !== main) continue; const d = A[j].s - A[i].s; if (d < pd) { pd = d; pair = [i, j]; } }
-    if (!pair) { for (let k = 1; k < order.length; k++) { const i = order[k - 1], j = order[k]; if (comp[i] !== comp[j]) { pair = [i, j]; break; } } }
+    /* v3.57: zid koji strši u prostoriju (jedan kraj na zidu, drugi slobodan) – pita se njegova duljina (od lica zida do kraja), a ne razmak do nekog dalekog zida */
+    const stubs = []; { const so = ax === 'X' ? 'H' : 'V', po = ax === 'X' ? 'V' : 'H', E = m.E;
+      for (const w of m.walls) { if (w.o !== so || w.view || w.obj || !w.snapped || w.snapped[0] === w.snapped[1]) continue; const kf = w.snapped[0] ? 1 : 0, f = w.end[kf]; let s = w.end[1 - kf];
+        if (f == null || s == null || f === s || !A[f] || A[f].kind !== 'end' || !A[s]) continue;
+        /* mjeri se od najbližeg poprečnog zida koji dira taj zid (zadnji dio do kraja), inače od zida na koji se naslanja */
+        const fs = A[f].s, lo = Math.min(A[s].s, fs), hi = Math.max(A[s].s, fs); let L = hi - lo;
+        for (const q of m.walls) { if (q.o !== po || q.view || q.obj || q.lineAxis == null || q.lineAxis === f || !A[q.lineAxis]) continue; const xs = A[q.lineAxis].s; if (xs <= lo + 0.5 * E || xs >= hi - 0.5 * E || w.c < q.e0 - E || w.c > q.e1 + E) continue; const d = Math.abs(xs - fs); if (d < L) { L = d; s = q.lineAxis; } }
+        if (comp[f] === comp[s]) continue;
+        if (L * B.scale - axisT(m, ax, s, st) / 2 < 30) continue; /* vrlo kratak komad – ostaje staro pitanje (isti zid / koliko) */
+        /* kraj skoro u liniji s drugim zidom (< 45 cm) koji je blizu – ostaje pitanje „isti zid / koliko uvučen” */ const k = order.indexOf(f), nb = [order[k - 1], order[k + 1]].filter(x => x != null && x !== s && comp[x] !== comp[f]);
+        const nearW = x => m.walls.some(q => q.o === po && !q.view && q.lineAxis === x && Math.max(0, q.e0 - w.c, w.c - q.e1) * B.scale < 300); if (nb.some(x => Math.abs(A[x].s - fs) * B.scale - axisT(m, ax, x, st) / 2 < 45 && nearW(x))) continue;
+        stubs.push({ w, f, s, L }); } }
+    const sEnd = new Set(stubs.map(x => x.f));
+    let pair = null, pd = Infinity, stub = stubs.filter(x => comp[x.s] === main).sort((a, b) => a.L - b.L)[0] || null;
+    if (!stub) { for (let k = 1; k < order.length; k++) { const i = order[k - 1], j = order[k]; if (comp[i] === comp[j] || sEnd.has(i) || sEnd.has(j)) continue; if (comp[i] !== main && comp[j] !== main) continue; const d = A[j].s - A[i].s; if (d < pd) { pd = d; pair = [i, j]; } }
+      if (!pair) { for (let k = 1; k < order.length; k++) { const i = order[k - 1], j = order[k]; if (comp[i] !== comp[j] && !sEnd.has(i) && !sEnd.has(j)) { pair = [i, j]; break; } } }
+      if (!pair && stubs.length) stub = stubs.slice().sort((a, b) => a.L - b.L)[0];
+      if (!pair && !stub) { for (let k = 1; k < order.length; k++) { const i = order[k - 1], j = order[k]; if (comp[i] !== comp[j]) { pair = [i, j]; break; } } } }
+    if (stub) pair = A[stub.f].s < A[stub.s].s ? [stub.f, stub.s] : [stub.s, stub.f];
     if (pair) {
       const [i, j] = pair, key = 'gap:' + ax + ':' + Math.round(A[i].s) + ':' + Math.round(A[j].s);
       const add = axisT(m, ax, i, st) / 2 + axisT(m, ax, j, st) / 2;
-      const est = Math.max(1, Math.round((A[j].s - A[i].s) * B.scale - add));
+      let est = Math.max(1, Math.round((A[j].s - A[i].s) * B.scale - add));
+      if (stub) { /* procjena iz položaja susjednih izmjerenih zidova (skica nije u mjerilu), ne iz prosječnog mjerila */ const X = sol[ax].x, fsv = A[stub.f].s; let a = -1, b = -1; for (const k of order) { if (comp[k] !== main || k === stub.f) continue; if (A[k].s <= fsv) a = k; else if (b < 0) b = k; }
+        let xf = NaN; if (a >= 0 && b >= 0 && A[b].s > A[a].s) xf = X[a] + (fsv - A[a].s) / (A[b].s - A[a].s) * (X[b] - X[a]); else if (a >= 0) xf = X[a] + (fsv - A[a].s) * B.scale; else if (b >= 0) xf = X[b] - (A[b].s - fsv) * B.scale;
+        if (Number.isFinite(xf) && Number.isFinite(X[stub.s])) est = Math.max(1, Math.round(Math.abs(xf - X[stub.s]) - add)); }
+      if (stub) return { type: 'gap', key, ax, i, j, si: A[i].s, sj: A[j].s, est, stub: { wid: stub.w.id, o: stub.w.o, at: stub.w.c, e0: stub.w.e0, e1: stub.w.e1, fs: A[stub.f].s }, text: 'Duljina zida koji strši u prostoriju nije izmjerena.', hint: 'Upiši duljinu zida od lica zida na koji se naslanja do njegova kraja (cm). Procjena iz skice: ' + fmt(est) + ' cm.' };
       return { type: 'gap', key, ax, i, j, si: A[i].s, sj: A[j].s, est, text: (ax === 'X' ? 'Vodoravni' : 'Okomiti') + ' razmak između označenih linija nije izmjeren.', hint: 'Upiši svijetlu mjeru između zidova (cm). Procjena iz skice: ' + fmt(est) + ' cm.' };
     }
   }

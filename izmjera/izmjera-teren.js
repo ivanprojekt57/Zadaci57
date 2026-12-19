@@ -189,7 +189,7 @@ function collectMissing(silent) {
   // simulacija pitanja s procjenama da se nađu svi nedostaci (ništa se ne sprema)
   const st = JSON.parse(JSON.stringify(T.st)); st.settings = T.st.settings; let q, n = 0;
   while (n++ < 80) { try { q = C.nextQuestion(m, st); } catch (e) { break; } if (!q) break;
-    if (q.type === 'gap') { const p = gapPoint(q); add(p, (q.ax === 'X' ? 'Vodoravni' : 'Okomiti') + ' razmak između zidova nije izmjeren (procjena ' + C.fmt(q.est) + ' cm).', 'gap'); st.answers[q.key] = { ax: q.ax, si: q.si, sj: q.sj, value: q.est, est: true }; }
+    if (q.type === 'gap') { const p = gapPoint(q); add(p, q.stub ? 'Duljina zida koji strši u prostoriju nije izmjerena (procjena ' + C.fmt(q.est) + ' cm).' : (q.ax === 'X' ? 'Vodoravni' : 'Okomiti') + ' razmak između zidova nije izmjeren (procjena ' + C.fmt(q.est) + ' cm).', 'gap'); st.answers[q.key] = { ax: q.ax, si: q.si, sj: q.sj, value: q.est, est: true }; }
     else if (q.type === 'viol') { add({ x: q.label.cx, y: q.label.cy }, q.text + (q.should > 0 ? ' Prema ostalima oko ' + C.fmt(q.should, 0) + ' cm' : '') + ' – izmjeri ponovno.', 'viol'); st.decisions[q.key] = 'accept'; }
     else if (q.type === 'od') { add({ x: q.label.cx, y: q.label.cy }, q.text, 'viol'); st.offPick[q.key] = 'avg'; }
     else if (q.type === 'ow') { const w = m.walls[q.op.wall], u = (q.op.s0 + q.op.s1) / 2; add(w.o === 'H' ? { x: u, y: w.c } : { x: w.c, y: u }, q.text, 'otvor'); st.openings[q.key] = { w: q.est, est: true }; }
@@ -218,6 +218,7 @@ function hRule() { const I = window.projectInfo || {}, v = Array.isArray(I.vrsta
   return { need: false, par: false, ask: false }; }
 function num0(v) { const x = parseFloat(String(v == null ? '' : v).replace(',', '.')); return Number.isFinite(x) ? x : 0; }
 function gapPoint(q) {
+  if (q.stub) { const u = (q.si + q.sj) / 2; return q.ax === 'X' ? { x: u, y: q.stub.at } : { x: q.stub.at, y: u }; } /* v3.57: zid koji strši – oznaka na njemu */
   const m = T.m, o = q.ax === 'X' ? 'V' : 'H', wi = m.walls.filter(w => w.o === o && Math.abs(w.c - q.si) < 1), wj = m.walls.filter(w => w.o === o && Math.abs(w.c - q.sj) < 1);
   let best = null; for (const a of wi) for (const b of wj) { const lo = Math.max(a.e0, b.e0), hi = Math.min(a.e1, b.e1); if (hi > lo && (!best || hi - lo > best.hi - best.lo)) best = { lo, hi }; }
   /* v2.62: zidovi se ne preklapaju (npr. dva dijela pročelja skoro u istoj liniji) – oznaka između njihovih najbližih krajeva, ne na sredini crteža */
